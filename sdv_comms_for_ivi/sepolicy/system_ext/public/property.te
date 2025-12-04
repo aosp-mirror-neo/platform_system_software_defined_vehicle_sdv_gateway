@@ -1,0 +1,12 @@
+# Copyright 2024 Google LLC
+
+# A vendor property stating wether the RPC network interface is ready.
+vendor_internal_prop(vendor_sdv_rpc_ethernet_ready_prop)
+get_prop(vendor_init, vendor_sdv_rpc_ethernet_ready_prop)
+vendor_internal_prop(vendor_sdv_rpc_ethernet_available_prop)
+get_prop(vendor_init, vendor_sdv_rpc_ethernet_available_prop)
+
+# A property stating wether the ethernet setup is ready as a /system-owned property which can only
+# be written by init and vendor_init.
+vendor_internal_prop(vendor_sdv_ethernet_ready_prop)
+set_prop(vendor_init, vendor_sdv_ethernet_ready_prop)

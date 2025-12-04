@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2025 Google LLC -->
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  package="com.google.sdv.comms.init_open_dice">
+  <!-- APEX does not have classes.dex -->
+  <application android:hasCode="false" />
+
+  <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="35" />
+</manifest>

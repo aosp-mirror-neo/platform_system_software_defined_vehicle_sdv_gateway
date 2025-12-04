@@ -1,0 +1,7 @@
+# Copyright 2025 Google LLC
+
+# Defines SDV Gateway service.
+type sdv_gateway_service, protected_service, service_manager_type;
+
+# Defines SDV Privileged Gateway service.
+type sdv_privileged_gatewaynetworking_service, protected_service, service_manager_type;

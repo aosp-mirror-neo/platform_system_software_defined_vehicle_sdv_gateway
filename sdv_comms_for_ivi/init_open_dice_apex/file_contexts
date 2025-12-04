@@ -1,0 +1,6 @@
+# Copyright 2025 Google LLC
+
+(/.*)?                  u:object_r:vendor_file:s0
+/etc(/.*)?              u:object_r:vendor_configs_file:s0
+/lib(64)?(/.*)?         u:object_r:vendor_file:s0
+/bin/init_open_dice     u:object_r:init_open_dice_vendor_exec:s0

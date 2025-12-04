@@ -1,0 +1,11 @@
+# Copyright 2025 Google LLC
+
+# Mesh agent is a core service and system process.
+core_service(sdv_mesh_default_vendor)
+typeattribute sdv_mesh_default_vendor sdv_mesh_server;
+
+# Mesh agent can use sockets for Binder RPC
+net_domain(sdv_mesh_default_vendor)
+
+# Mesh agent can read the CID of the VM.
+allow sdv_mesh_default_vendor vsock_device:chr_file { ioctl open read };

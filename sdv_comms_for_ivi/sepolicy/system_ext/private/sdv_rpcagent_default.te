@@ -1,0 +1,17 @@
+# Copyright 2024 Google LLC
+
+# RPC agent is a core service.
+core_service(sdv_rpcagent_default_vendor)
+
+typeattribute sdv_rpcagent_default_vendor sdv_rpcagent_server;
+
+# Allow the sample to use Service Discovery.
+typeattribute sdv_rpcagent_default_vendor sdv_sd_client;
+# Additionally allow Data Tunnel Agent to use Transport Support Service
+allow sdv_rpcagent_default_vendor sdv_transport_support_service:service_manager find;
+
+# RPC agent can create sockets.
+net_domain(sdv_rpcagent_default_vendor)
+
+# The clients of the rpc agent only call it to obtain sockets, hence, they always need these socket permissions
+allow sdv_rpcagent_client sdv_rpcagent_server:tcp_socket { listen read write accept getattr shutdown getopt setopt};

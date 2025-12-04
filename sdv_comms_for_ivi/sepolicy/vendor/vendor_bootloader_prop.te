@@ -1,0 +1,13 @@
+# Copyright 2024 Google LLC
+
+# A type for ro.boot. properties that are owned by vendor, because only those types that can be
+# used in a vendor property_contexts file that has the vendor_ prefix. See
+# https://source.corp.google.com/h/googleplex-android/platform/superproject/main/+/main:system/sepolicy/build/soong/selinux_contexts.go;l=403;drc=48966b6105be61ea89f42310532582a2059f2b89.
+vendor_restricted_prop(vendor_bootloader_prop)
+
+# The same permissions and neverallow rules that the bootloader_prop types has: all domains can
+# read (vendor owned) ro.boot. properties.
+get_prop(domain, vendor_bootloader_prop)
+
+# Only init and vendor_init can write (vendor owned) ro.boot. properties.
+neverallow { domain -init -vendor_init } vendor_bootloader_prop:property_service set;

@@ -1,0 +1,85 @@
+# Copyright 2024 Google LLC
+
+# SDV Gateway Service is a core service.
+type sdv_gateway, domain;
+typeattribute sdv_gateway mlstrustedsubject;
+type sdv_gateway_exec, exec_type, file_type, vendor_file_type;
+init_daemon_domain(sdv_gateway)
+
+typeattribute sdv_gateway sdv_gateway_server;
+
+# SDV Gateway can register the ISdvGateway service.
+add_service(sdv_gateway_server, sdv_gateway_service)
+# SDV Gateway can register the IPrivilegedGatewayNetworking service.
+add_service(sdv_gateway_server, sdv_privileged_gatewaynetworking_service)
+
+# Allow the SDV Gateway domain to use Binder IPC
+binder_use(sdv_gateway_server);
+
+# The SDV Gateway server is a client for SDV Comms stack agents on IVI.
+typeattribute sdv_gateway sdv_sd_client;
+typeattribute sdv_gateway sdv_rpcagent_client;
+typeattribute sdv_gateway sdv_dt_client;
+
+# The SDV Gateway server is a privileged client for SDV Comms stack agents on IVI.
+typeattribute sdv_gateway sdv_privileged_sd_client;
+
+# The SDV Gateway server is a client of the Package Manager proxy service.
+typeattribute sdv_gateway packagemanagerproxy_client;
+
+# The SDV DT client is also a SDV Gateway client on IVI because DT server runs
+# in the sdv_gateway process.
+# Allow SDV Gateway to use Transport Support Service
+allow sdv_gateway sdv_transport_support_service:service_manager find;
+# SDV DT client and server can use Binder IPC (using SDV Gateway).
+binder_call(sdv_dt_client, sdv_gateway_server)
+binder_call(sdv_gateway_server, sdv_dt_client)
+# SDV DT client and server can find the IPC service (using SDV Gateway).
+allow sdv_dt_client sdv_gateway_service:service_manager find;
+
+allow sdv_dt_client sdv_gateway_service:fifo_file { read write };
+allow sdv_dt_client sdv_gateway_service:fd use;
+allow sdv_dt_client sdv_gateway:fifo_file { read write };
+allow sdv_dt_client sdv_gateway:fd use;
+
+# SDV Gateway gets and sets the value of ethernet ready related properties.
+get_prop(sdv_gateway, vendor_sdv_ethernet_ready_prop)
+set_prop(sdv_gateway, vendor_sdv_rpc_ethernet_ready_prop)
+set_prop(sdv_gateway, vendor_sdv_rpc_ethernet_available_prop)
+
+# SDV Gateway Agent can use sockets
+net_domain(sdv_gateway)
+
+# SDV Gateway Agent can access proc_net to read the somaxconn value of the process.
+allow sdv_gateway proc_net:file { getattr open read };
+
+# The SDV Gateway client
+
+# SDV Gateway client can access proc_net to read the somaxconn value of the process.
+allow sdv_gateway_client proc_net:file { getattr open read };
+# Allow the SDV Gateway client to use Binder IPC
+binder_use(sdv_gateway_client);
+# The SDV Gateway client and agent can call each other via Binder IPC.
+binder_call(sdv_gateway_client, sdv_gateway_server)
+binder_call(sdv_gateway_server, sdv_gateway_client)
+# The SDV Gateway client must be able to directly call Service Discovery
+# via Binder IPC until after b/379062170 and b/379274496 are fixed.
+binder_call(sdv_gateway_client, sdv_sd_server)
+binder_call(sdv_sd_server, sdv_gateway_client)
+# The SDV Gateway client has direct access to Service Discovery
+# via Binder IPC service until after b/379062170 and b/379274496 are fixed.
+allow sdv_gateway_client sdv_sd_service:service_manager find;
+
+# The SDV Gateway client has access to the ISdvGateway Binder IPC service.
+allow sdv_gateway_client sdv_gateway_service:service_manager find;
+
+# The SDV Gateway client can use FMQ and pipes.
+allow sdv_gateway_client sdv_gateway_service:fifo_file { read write };
+allow sdv_gateway_client sdv_gateway_service:fd use;
+allow sdv_gateway_client sdv_gateway:fifo_file { read write };
+allow sdv_gateway_client sdv_gateway:fd use;
+
+# The SDV Gateway client must NOT bypass the SDV Gateway.
+# TODO: b/391793350 - Remove the rules if they become redundant.
+neverallow sdv_gateway_client sdv_id_service:service_manager find;
+neverallow sdv_gateway_client sdv_privileged_sd_client:service_manager find;

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2025 Google LLC -->
+<permissions>
+    <privapp-permissions package="com.google.sdv.gateway.networking">
+        <permission name="android.car.permission.CAR_POWER"/>
+        <!-- The following one will be rejected by system because it doesn't support vendor -->
+        <!-- But it's required by a permission policy check before the rejection -->
+        <permission name="android.permission.CONNECTIVITY_USE_RESTRICTED_NETWORKS"/>
+    </privapp-permissions>
+</permissions>

@@ -1,0 +1,5 @@
+# Copyright 2024 Google LLC
+
+# Used by SDV's init script to notify that apexd-bootstrap has completed, so init_open_dice can
+# execute.
+vendor_internal_prop(vendor_sdv_apex_bootstrap_ready_prop)

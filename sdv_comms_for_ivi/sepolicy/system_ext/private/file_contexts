@@ -1,0 +1,5 @@
+# Copyright 2024 Google LLC
+
+/vendor/bin/ethernet/ethernet(.*)\.sh        u:object_r:sdv_ethernet_setup_exec:s0
+/vvmtruststore(/.*)?    u:object_r:vvmtruststorefs:s0
+/vvmtruststore/uds_pubs    u:object_r:uds_pubs_file:s0

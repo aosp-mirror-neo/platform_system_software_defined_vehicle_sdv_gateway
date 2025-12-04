@@ -1,0 +1,4 @@
+# Copyright 2024 Google LLC
+
+# type to be used for all sample executable files.
+type sdv_sample_exec, exec_type, file_type, vendor_file_type;

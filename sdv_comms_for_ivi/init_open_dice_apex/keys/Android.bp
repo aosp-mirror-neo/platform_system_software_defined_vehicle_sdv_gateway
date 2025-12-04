@@ -1,0 +1,16 @@
+// Copyright 2025 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+apex_key {
+    name: "com.google.sdv.comms.init_open_dice.key",
+    public_key: "com.google.sdv.comms.init_open_dice.avbpubkey",
+    private_key: "com.google.sdv.comms.init_open_dice.pem",
+}
+
+android_app_certificate {
+    name: "com.google.sdv.comms.init_open_dice.certificate",
+    certificate: "com.google.sdv.comms.init_open_dice",
+}

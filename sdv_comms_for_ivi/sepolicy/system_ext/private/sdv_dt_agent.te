@@ -1,0 +1,18 @@
+# Copyright 2024 Google LLC
+
+core_service(sdv_dt_agent)
+typeattribute sdv_dt_agent sdv_dt_server;
+
+# Allow the Data Tunnel Agent to use Service Discovery.
+typeattribute sdv_dt_agent sdv_sd_client;
+# Additionally allow Data Tunnel Agent to use Transport Support Service
+allow sdv_dt_agent sdv_transport_support_service:service_manager find;
+
+# Allow the Data Tunnel Agent to use the RPC Agent.
+typeattribute sdv_dt_agent sdv_rpcagent_client;
+
+allow sdv_dt_client sdv_dt_agent:fifo_file { read write };
+allow sdv_dt_client sdv_dt_agent:fd use;
+
+# Data Tunnel Agent can use sockets
+net_domain(sdv_dt_agent)

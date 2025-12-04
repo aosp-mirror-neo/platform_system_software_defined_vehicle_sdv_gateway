@@ -1,0 +1,40 @@
+# Copyright 2024 Google LLC
+
+service sdv_sd_agent /apex/com.google.sdv.comms/bin/sdv_sd_agent
+    class core
+    user system
+    group system
+    disabled
+    enter_namespace net /mnt/run/sd_mesh_ns
+
+# This alternative path (subdir) is needed as this service is created with the
+# sdv_gateway_for_a15 module, which has the same file name but a different installation path.
+service sdv_gateway /apex/com.google.sdv.comms/bin/subdir/sdv_gateway
+    class core
+    user system
+    group system
+    disabled
+    enter_namespace net /mnt/run/sdv_dt_ns
+
+service rpcagent /apex/com.google.sdv.comms/bin/rpcagent
+    class core
+    user system
+    group system
+    disabled
+
+# The sdv_gateway does the following steps:
+# 1. Immediately starts the IPrivilegedGatewayNetworking AIDL service.
+# 2. Sets ro.vendor.sdv.rpc.network.ready=true once it receives
+#    the network handle from sdv_gatewaynetworking_service.
+# 3. Waits for ro.vendor.sdv.ethernet.ready to be set and starts the Data Tunnel
+#    and Gateway AIDL services.
+on boot
+    start sdv_gateway
+
+# The SDV Gateway process waits for ro.vendor.sdv.ethernet.ready (on A15)
+# to be set before starting. The Gateway process waits for the SD and RPC agent
+# services before fully starting, making the start order of the individual
+# processes unimportant.
+on property:ro.vendor.sdv.ethernet.ready=true
+    start sdv_sd_agent
+    start rpcagent

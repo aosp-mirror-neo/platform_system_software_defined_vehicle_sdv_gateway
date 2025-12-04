@@ -1,0 +1,11 @@
+# Copyright 2024 Google LLC
+
+# SDV RPC client and server can use Binder IPC.
+binder_call(sdv_rpcagent_client, sdv_rpcagent_server)
+binder_call(sdv_rpcagent_server, sdv_rpcagent_client)
+
+# SDV RPC client can find the IPC service.
+allow sdv_rpcagent_client sdv_rpcagent_service:service_manager find;
+
+# SDV RPC server can register the IPC service.
+add_service(sdv_rpcagent_server, sdv_rpcagent_service)
