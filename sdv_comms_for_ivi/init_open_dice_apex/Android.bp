@@ -1,0 +1,21 @@
+// Copyright 2025 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+prebuilt_etc {
+    name: "com.google.sdv.comms.init_open_dice.rc",
+    src: "init.rc",
+    installable: false,
+}
+
+apex {
+    name: "com.google.sdv.comms.init_open_dice",
+    defaults: ["defaults@sdv_comms_for_ivi_apex"],
+    key: "com.google.sdv.comms.init_open_dice.key",
+    certificate: ":com.google.sdv.comms.init_open_dice.certificate",
+    binaries: [
+        "init_open_dice_vendor",
+    ],
+}

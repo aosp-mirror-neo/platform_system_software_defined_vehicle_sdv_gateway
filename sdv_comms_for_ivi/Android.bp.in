@@ -1,0 +1,108 @@
+// Copyright 2024 Google LLC
+//
+// This file is auto-generated. Do NOT manually modify.
+prebuilt_apex {
+    name: "sdv_comms_for_ivi.com.google.sdv.comms",
+    src: "com.google.sdv.comms.apex",
+    vintf_fragments: [
+        "google.sdv.data_tunnel-service.xml",
+        "google.sdv.gateway.xml",
+        "google.sdv.rpc-service.xml",
+        "google.sdv.sd-service.xml",
+        "google.sdv.privileged.gatewaynetworking.xml",
+    ],
+    vendor: true,
+}
+
+prebuilt_apex {
+    name: "sdv_comms_for_ivi.com.google.sdv.comms_samples",
+    src: "com.google.sdv.comms_samples.apex",
+    vendor: true,
+}
+
+prebuilt_apex {
+    name: "sdv_comms_for_ivi.com.google.sdv.comms.init_open_dice",
+    src: "com.google.sdv.comms.init_open_dice.apex",
+    vendor: true,
+    init_rc: ["com.google.sdv.comms.init_open_dice.rc"],
+}
+
+prebuilt_apex {
+    name: "sdv_comms_for_ivi.com.sdv.google.gateway.client",
+    src: "com.sdv.google.gateway.client.apex",
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "sdv_comms_for_ivi.vvmconfig.example_prebuilt",
+    src: "vvmconfig.example",
+    filename_from_src: true,
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "sdv_comms_for_ivi.sample_dice_handover_file_vendor",
+    src: "sample_dice_handover_file_vendor",
+    filename_from_src: true,
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "sdv_comms_for_ivi.dice_handover_instance1_vendor",
+    src: "dice_handover_instance1_vendor",
+    // A convenience rename to avoid specifying a --dice_handover parameter for sdv-cf script.
+    filename: "dice_handover_instance1",
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "sdv_comms_for_ivi.dice_handover_instance2_vendor",
+    src: "dice_handover_instance2_vendor",
+    // A convenience rename to avoid specifying a --dice_handover parameter for sdv-cf script.
+    filename: "dice_handover_instance2",
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "sdv_comms_for_ivi.dice_handover_instance3_vendor",
+    src: "dice_handover_instance3_vendor",
+    // A convenience rename to avoid specifying a --dice_handover parameter for sdv-cf script.
+    filename: "dice_handover_instance3",
+    vendor: true,
+}
+
+// File with the ACL policy for SDV Data Tunnel is stored in the /vendor/etc folder.
+prebuilt_etc {
+    name: "sdv_comms_for_ivi.sdv_dt_agent_acl_textproto",
+    sub_dir: "sdv_authz_acls/google.sdv.dt",
+    src: "sdv_dt_agent_acl_textproto/android_x86_64_silvermont/IDataTunnelAgent.textproto",
+    filename: "IDataTunnelAgent.textproto",
+    vendor: true,
+}
+
+// File with the ACL policy for the SdvCarMonitorTestApp is stored in the /vendor/etc folder.
+prebuilt_etc {
+    name: "sdv_comms_for_ivi.sdv_car_monitor_test_app_acl_policy_vendor",
+    sub_dir: "sdv_authz_acls/com.android.testapp.sdvcarmonitor",
+    src: "sdv_car_monitor_test_app_acl_policy_vendor/android_vendor_x86_64_silvermont/SdvCarMonitorTestApp.textproto",
+    filename_from_src: true,
+    vendor: true,
+}
+
+// File with the ACL policy for the Sunroof gRPC server is stored in the /vendor/etc folder.
+prebuilt_etc {
+    name: "sdv_comms_for_ivi.sunroof_server_acl_policy",
+    sub_dir: "sdv_authz_acls/android.sdv.samples.gateway",
+    src: "sunroof_server_acl_policy/android_vendor_x86_64_silvermont/SunroofServer.textproto",
+    filename_from_src: true,
+    vendor: true,
+}
+
+// File with the ACL policy for the NativeTestApp is stored in the /vendor/etc folder.
+prebuilt_etc {
+    name: "sdv_comms_for_ivi.native_test_app_acl_policy",
+    sub_dir: "sdv_authz_acls/android.sdv.samples.gateway",
+    src: "native_test_app_acl_policy/android_vendor_x86_64_silvermont/NativeTestApp.textproto",
+    filename_from_src: true,
+    vendor: true,
+}

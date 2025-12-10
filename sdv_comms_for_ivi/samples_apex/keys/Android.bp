@@ -1,0 +1,16 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+apex_key {
+    name: "com.google.sdv.comms_samples.key",
+    public_key: "com.google.sdv.comms_samples.avbpubkey",
+    private_key: "com.google.sdv.comms_samples.pem",
+}
+
+android_app_certificate {
+    name: "com.google.sdv.comms_samples.certificate",
+    certificate: "com.google.sdv.comms_samples",
+}

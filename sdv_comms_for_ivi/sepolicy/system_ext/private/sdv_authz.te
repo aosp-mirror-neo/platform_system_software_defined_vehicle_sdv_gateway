@@ -1,0 +1,13 @@
+# Copyright 2024 Google LLC
+
+vendor_restricted_prop(vendor_sdv_authz_enable_prop)
+# service discovery agent can read the value of the property
+get_prop(sdv_sd_server, vendor_sdv_authz_enable_prop)
+
+neverallow {
+  domain
+  -init
+  -vendor_init
+} vendor_sdv_authz_enable_prop:property_service set;
+
+set_prop(vendor_init, vendor_sdv_authz_enable_prop)

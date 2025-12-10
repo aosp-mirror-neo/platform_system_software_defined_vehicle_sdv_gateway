@@ -1,0 +1,15 @@
+# Copyright 2024 Google LLC
+
+#####################################
+# core_service(service_domain)
+# Declare service_domain as a non-system process
+# Declare (service_domain)_exec as an executable vendor file
+# Allow service_domain to start via init
+# Allow service_domain to use Binder IPC
+define(`core_service', `
+type $1, domain;
+typeattribute $1 mlstrustedsubject;
+type $1_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain($1)
+binder_use($1)
+')

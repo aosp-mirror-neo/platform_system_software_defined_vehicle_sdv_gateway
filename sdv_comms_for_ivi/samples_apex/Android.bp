@@ -1,0 +1,28 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+prebuilt_etc {
+    name: "native_sdv_gateway_test_app.rc",
+    src: "native_sdv_gateway_test_app.rc",
+}
+
+apex {
+    name: "com.google.sdv.comms_samples",
+    defaults: ["defaults@sdv_comms_for_ivi_apex"],
+    key: "com.google.sdv.comms_samples.key",
+    certificate: ":com.google.sdv.comms_samples.certificate",
+    apps: [
+        "SdvCarMonitorTestApp_vendor",
+    ],
+    binaries: [
+        "native_sdv_gateway_test_app",
+        "sdv_provisioning_tool",
+    ],
+    prebuilts: [
+        "allowed_privapp_com.android.testapp.sdvcarmonitor_vendor",
+        "native_sdv_gateway_test_app.rc",
+    ],
+}

@@ -1,0 +1,7 @@
+# Copyright 2024 Google LLC
+
+# SdvCarMonitorTestApp is a client of the SDV Gateway and calls Binder API.
+typeattribute priv_app sdv_gateway_client;
+
+# Enable the SDV Gateway Networking service to find IPrivilegedGatewayNetworking AIDL service.
+allow priv_app sdv_privileged_gatewaynetworking_service:service_manager find;

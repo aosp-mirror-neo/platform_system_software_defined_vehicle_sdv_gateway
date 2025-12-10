@@ -1,0 +1,13 @@
+# Copyright 2024 Google LLC
+
+type vvmtruststorefs, fs_type;
+
+# Let init mount a partition in the /vvmtruststore directory
+allow init vvmtruststorefs:dir { mounton relabelto };
+allow vvmtruststorefs labeledfs:filesystem associate;
+
+# init can relabel (i.e. initialize the SELinux labels) the content of the /vvmtruststore partition
+allow vendor_init vvmtruststorefs:file relabelto;
+allow vendor_init vvmtruststorefs:dir relabelto;
+
+type uds_pubs_file, file_type;

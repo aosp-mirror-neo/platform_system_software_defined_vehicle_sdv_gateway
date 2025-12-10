@@ -1,0 +1,38 @@
+# Copyright 2024 Google LLC
+
+core_service(init_open_dice_vendor)
+
+init_daemon_domain(init_open_dice_vendor)
+
+# Allow init_open_dice to read and wipe the content of the /dev/open-dice0.
+allow init_open_dice_vendor open_dice_device:chr_file rw_file_perms;
+# No other domain should have access to the open-dice device, because it contains highly sensitive
+# data for the Android device. These rules forbid all permissions except a few that is granted to
+# init, vendor_init and ueventd.
+neverallow { domain -init_open_dice_vendor } open_dice_device:chr_file ~{ create getattr setattr unlink };
+neverallow { domain -init_open_dice_vendor -ueventd } open_dice_device:chr_file { create unlink };
+
+# init_open_dice runs before logd is started, so allow it to log to /dev/kmsg_debug instead (using
+# the stdio_to_kmsg init service option.) Limiting the rule to userdebug_or_eng, because
+# /dev/kmsg_debug is only enabled in userdebug and eng builds anyways and the absence of this
+# permission doesn't make init_open_dice fail with an error, just the logging won't work.
+userdebug_or_eng(`
+  allow init_open_dice_vendor kmsg_debug_device:chr_file { w_file_perms getattr ioctl };
+')
+
+# vendor_init_open_dice_device_wiped_prop is used by init_open_dice to notify init
+# that the boot sequence can continue.
+vendor_internal_prop(vendor_init_open_dice_device_wiped_prop)
+set_prop(init_open_dice_vendor, vendor_init_open_dice_device_wiped_prop)
+
+binder_use(init_open_dice_vendor)
+
+# init_open_dice provides the DICE chain it reads from /dev/open-dice0 in a
+# binder service.
+add_service(init_open_dice_vendor, sdv_dice_chain_provider_service)
+
+# init_open_dice issues certificates with CDI_Leaf in a binder service.
+#
+# TODO: b/392558367 - Add further enforcements to this restriction,
+# given the sensitive nature of this interface.
+add_service(init_open_dice_vendor, sdv_dice_certifier_service)
