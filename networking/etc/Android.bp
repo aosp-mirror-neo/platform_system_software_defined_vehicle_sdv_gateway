@@ -1,0 +1,13 @@
+// Copyright 2025 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+prebuilt_etc {
+    name: "allowed_privapp_com.google.sdv.gateway.networking",
+    sub_dir: "permissions",
+    src: "com.google.sdv.gateway.networking.xml",
+    filename_from_src: true,
+    vendor: true,
+}

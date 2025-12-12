@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2024 Google LLC -->
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  package="com.sdv.google.gateway.client">
+  <!-- APEX does not have classes.dex -->
+  <application android:hasCode="false" />
+
+  <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="35" />
+</manifest>

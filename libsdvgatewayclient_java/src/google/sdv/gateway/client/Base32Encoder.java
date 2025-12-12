@@ -1,0 +1,39 @@
+// Copyright 2025 Google LLC
+package google.sdv.gateway.client;
+
+class Base32Encoder {
+
+  // The alphabet is the same as one used in Rust.
+  // https://doc.servo.org/data_encoding/constant.BASE32_DNSSEC.html
+  private static final String ALPHABET = "0123456789abcdefghijklmnopqrstuv";
+
+  // Encodes the string with base32 dns encoding.
+  public String base32DnsSec(String input) {
+    if (input == null) {
+      return null;
+    }
+
+    StringBuilder result = new StringBuilder();
+    int buffer = 0;
+    int bitsLeft = 0;
+
+    for (int i = 0; i < input.length(); i++) {
+      char c = input.charAt(i);
+      buffer = (buffer << 8) | (c & 0xFF);
+      bitsLeft += 8;
+
+      while (bitsLeft >= 5) {
+        int index = (buffer >> (bitsLeft - 5)) & 0x1F;
+        result.append(ALPHABET.charAt(index));
+        bitsLeft -= 5;
+      }
+    }
+
+    if (bitsLeft > 0) {
+      int index = (buffer << (5 - bitsLeft)) & 0x1F;
+      result.append(ALPHABET.charAt(index));
+    }
+
+    return result.toString();
+  }
+}

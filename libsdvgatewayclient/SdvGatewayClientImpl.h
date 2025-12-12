@@ -1,0 +1,215 @@
+// Copyright 2024 Google LLC
+
+#pragma once
+
+#include "AuthoritiesListenerImpl.h"
+#include "TlsCert.h"
+#include "libsdvgatewayclient.h"
+
+#include <aidl/google/sdv/authz/IAuthzService.h>
+#include <aidl/google/sdv/data_tunnel/IAgentService.h>
+#include <aidl/google/sdv/gateway/IDataTunnelPublication.h>
+#include <aidl/google/sdv/gateway/ISdvGatewaySession.h>
+#include <aidl/google/sdv/gateway/SdvGatewayStatusCode.h>
+#include <aidl/google/sdv/service_discovery/discovery/IServiceDiscoveryAgent.h>
+#include <aidl/google/sdv/service_discovery/discovery/IServiceRegistrationAgent.h>
+
+#include <atomic>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+
+namespace android::sdv::gateway::client {
+
+// Class that implements the main business logic of the SDV Gateway Client on IVI.
+// The client:
+// * communicates with SDV Service Discovery (SDV-SD), SDV RPC and SDV Data Tunnel (SDV-DT) through
+// the SDV Gateway.
+// * creates pipes and FMQ for bidirectional Data Tunnel communication from the local (client)
+// process.
+// * creates initialized gRPC channels for use in the local (client) process.
+class SdvGatewayClientImpl {
+public:
+    SdvGatewayClientImpl();
+    ~SdvGatewayClientImpl();
+
+    void setClientNotificationCallback(ASDVGateway_ClientNotificationCallback clientCallback,
+                                       void* userData);
+
+    ASDVGateway_StatusCode_t initClient(
+            std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySession> sessionService,
+            ASDVGateway_Status_t* outStatus);
+
+    ASDVGateway_StatusCode_t initComms(const ASDVGateway_InitCommsParams_t* initCommsParams,
+                                       ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t getOwnServiceFqin(ASDVGateway_ServiceFqin_t* outServiceFqin,
+                                               ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t getOwnServiceFqinAsString(uint32_t maxFqinAsStringSizeBytes,
+                                                       char* outFqinAsString,
+                                                       ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t createServiceFqin(const char* serviceFqin, uint32_t serviceFqinSize,
+                                               ASDVGateway_ServiceFqin_t* outServiceFqin,
+                                               ASDVGateway_Status_t* outStatus);
+
+    ASDVGateway_StatusCode_t findRpcServerByName(
+            const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
+            ASDVGateway_SocketAddress_t* outSocketAddress,
+            ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t rpcCredentialsForRegisteringServer(
+            ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t registerRpcServer(
+            const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
+            ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t unregisterRpcServer(
+            const ASDVGateway_UnregisterRpcServerParams* params,
+            ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t verifyRpcClientAuthorization(const char* clientSubjectAlternativeName,
+                                                          uint32_t clientSubjectAlternativeNameSize,
+                                                          const char* clientFqinHeader,
+                                                          uint32_t clientFqinHeaderSize,
+                                                          const char* serviceUnitName,
+                                                          uint32_t serviceUnitNameSize,
+                                                          ASDVGateway_Status_t* outStatus);
+
+    ASDVGateway_StatusCode_t subscribeToPublicationByName(
+            const ASDVGateway_SubscribeToPublicationByNameParams_t*
+                    subscribeToPublicationByNameParams,
+            const ASDVGateway_Subscriber_Options_t* options,
+            ASDVGateway_SubscriptionNotificationCallback notificationCallback,
+            void* notificationCallbackUserData,
+            ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
+            ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t setNotificationCallbackForPublicationId(
+            const int32_t publicationId,
+            ASDVGateway_SubscriptionNotificationCallback notificationCallback,
+            void* notificationCallbackUserData, ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t unsubscribeFromPublication(int32_t publicationId,
+                                                        ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t createPublication(
+            const ASDVGateway_CreatePublicationParams_t* createPublicationParams,
+            ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
+            ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t destroyPublication(int32_t publicationId,
+                                                ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t availableToRead(int32_t srcPublicationId, uint32_t* outAvailableToRead,
+                                             ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t readAvailableMessages(int32_t srcPublicationId,
+                                                   uint8_t* destMessagesBuffer,
+                                                   uint32_t destMessagesBufferMaxSize,
+                                                   uint32_t* outActualMessageCount,
+                                                   ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t readLatestAvailableMessages(int32_t srcPublicationId,
+                                                         uint8_t* destMessagesBuffer,
+                                                         uint32_t destMessagesBufferMaxSize,
+                                                         uint32_t* outActualMessageCount,
+                                                         ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t publishMessages(const uint8_t* srcMessagesBuffer,
+                                             uint32_t srcMessagesBufferSize,
+                                             int32_t destPublicationId,
+                                             ASDVGateway_Status_t* outStatus);
+
+    void deleteRpcCredentialsConfig(ASDVGateway_RpcCredentials_t* rpcCredentials);
+
+    std::shared_ptr<aidl::google::sdv::service_discovery::discovery::IServiceDiscoveryAgent>
+    getServiceDiscoveryAgent();
+
+    bool isRpcNetworkHandleSetToProc();
+    bool isProcessBoundToSdvRpcNetworkInterface();
+    ASDVGateway_StatusCode_t bindProcessToSdvRpcNetworkInterface(ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t unbindProcessFromSdvRpcNetworkInterface(
+            ASDVGateway_Status_t* outStatus);
+
+private:
+    class PubSubManager;
+    class NotificationClient;
+
+    struct NativeGatewayConn {
+        std::unique_ptr<android::sdv::gateway::client::SdvGatewayClientImpl::PubSubManager>
+                pubSubManager;
+        std::unique_ptr<android::sdv::gateway::client::SdvGatewayClientImpl::NotificationClient>
+                notificationClient;
+
+        void close();
+    };
+
+    struct RpcCredentialsConfig {
+        bool useInsecureRpc;
+        std::string subjectAlternativeName;
+        std::string vmName;
+        std::string rootCertsPem;
+        std::string certChainPem;
+        std::string privateKeyPem;
+    };
+
+    struct RpcCredentialsWrapper {
+        ASDVGateway_RpcCredentials_t pointers;
+        RpcCredentialsConfig clientConfig;
+    };
+
+    ASDVGateway_StatusCode_t createPubSubManagerAndNotificationClient(
+            std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySession> sessionService,
+            android::sdv::gateway::client::SdvGatewayClientImpl::NativeGatewayConn*
+                    outNativeGatewayConn,
+            ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t readAvailableMessagesInternal(bool onlyLatest,
+                                                           int32_t srcPublicationId,
+                                                           uint8_t* destMessagesBuffer,
+                                                           uint32_t destMessagesBufferMaxSize,
+                                                           uint32_t* outActualMessageCount,
+                                                           ASDVGateway_Status_t* outStatus);
+
+    ASDVGateway_StatusCode_t ensureRpcNetworkHandleSetToProc(ASDVGateway_Status_t* outStatus);
+    void onSessionListenerEvent(
+            aidl::google::sdv::gateway::ISdvGatewaySessionListener::EventType eventType);
+
+    void onAuthoritiesChanged(const std::string& authoritiesListPem);
+
+    ASDVGateway_StatusCode_t createRpcCredentials(
+            std::optional<std::string> subjectAlternativeName, std::optional<std::string> vmName,
+            ASDVGateway_RpcCredentials_t** outRpcCredentialsConfig,
+            ASDVGateway_Status_t* outStatus);
+
+    android::sdv::gateway::client::SdvGatewayClientImpl::PubSubManager* getPubSubManager();
+    android::sdv::gateway::client::SdvGatewayClientImpl::NotificationClient*
+    getNotificationClient();
+
+    std::shared_ptr<aidl::google::sdv::authz::IAuthzService> getAuthzService();
+
+    ndk::SpAIBinder mLinkToDeathToken;
+    std::shared_ptr<AuthoritiesListenerImpl> mAuthoritiesListener;
+    std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySessionListener> mSessionListener;
+
+    std::shared_ptr<aidl::google::sdv::service_discovery::discovery::IServiceDiscoveryAgent>
+            mServiceDiscoveryAgent;
+    std::mutex mServiceDiscoveryAgentMutex;
+    std::shared_ptr<aidl::google::sdv::authz::IAuthzService> mAuthzService;
+    std::mutex mAuthzServiceMutex;
+
+    std::optional<aidl::google::sdv::identity::ServiceIdentity> mOwnServiceIdentity;
+    std::mutex mOwnServiceIdentityMutex;
+
+    NativeGatewayConn mNativeGatewayConn;
+    std::mutex mNativeGatewayConnMutex;
+
+    std::optional<RpcCredentialsConfig> mRpcCredentialsConfig;
+    std::mutex mRpcCredentialsConfigMutex;
+    std::map<ASDVGateway_RpcCredentials_t*, std::unique_ptr<RpcCredentialsWrapper>> mRpcCredentials;
+    std::mutex mRpcCredentialsMutex;
+    std::atomic<std::optional<int64_t>> mRpcNetworkHandle{std::nullopt};
+
+    std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySession> mSessionService;
+    std::mutex mSessionServiceMutex;
+
+    ASDVGateway_ClientNotificationCallback mClientCallback = nullptr;
+    void* mClientCallbackUserData = nullptr;
+    std::mutex mClientCallbackMutex;
+
+    std::shared_ptr<aidl::google::sdv::data_tunnel::IAgentService> mDataTunnelAgent;
+    std::mutex mDataTunnelAgentMutex;
+    std::shared_ptr<aidl::google::sdv::service_discovery::discovery::IServiceRegistrationAgent>
+            mServiceRegistrationAgent;
+    std::mutex mServiceRegistrationAgentMutex;
+};
+
+}  // namespace android::sdv::gateway::client

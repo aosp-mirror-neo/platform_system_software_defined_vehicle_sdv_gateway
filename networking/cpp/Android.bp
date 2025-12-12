@@ -1,0 +1,29 @@
+// Copyright 2025 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_library_shared {
+    name: "libsdvgatewaynetworking_jni",
+    defaults: ["sdvgateway@cc_defaults"],
+    shared_libs: [
+        "google.sdv.privileged.gatewaynetworking-V2-ndk",
+        "libbase",
+        "libbinder_ndk",
+        "libcutils",
+        "liblog",
+    ],
+    header_libs: [
+        "jni_headers",
+    ],
+    srcs: [
+        "libsdvgatewaynetworking_jni.cpp",
+    ],
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    vendor: true,
+    min_sdk_version: "35",
+}

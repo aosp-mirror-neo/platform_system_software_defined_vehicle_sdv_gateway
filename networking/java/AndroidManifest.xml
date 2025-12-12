@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2024 Google LLC -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.google.sdv.gateway.networking">
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CONNECTIVITY_USE_RESTRICTED_NETWORKS" />
+    <uses-permission android:name="android.permission.MANAGE_ETHERNET_NETWORKS" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.car.permission.CAR_POWER" />
+    <!-- persistent allows the app being able to start before BOOT_COMPLETED,
+         directBootAware allows the app being able to be found before BOOT_COMPLETED. -->
+    <!-- TODO: b/416246092 - Remove persistent to ensure the process can be stopped.
+         Also, when the service is exited, connectivity manager may reset the sdv_rpc interface,
+         we need to find a way to keep the interface up even if no app is requesting it. -->
+    <application android:persistent="true" android:directBootAware="true">
+        <service android:name=".GatewayNetworkingService"
+            android:enabled="true"
+            android:exported="true">
+        </service>
+    </application>
+</manifest>

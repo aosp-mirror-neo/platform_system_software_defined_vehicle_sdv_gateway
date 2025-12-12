@@ -1,0 +1,20 @@
+// Copyright 2024 Google LLC
+
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.android.sdv.gateway";
+option java_outer_classname = "MockDataProto";
+option objc_class_prefix = "MockData";
+
+package android.sdv.gateway;
+
+message MockDataValues {
+  enum Status {
+    ACTIVE = 0;
+    INACTIVE = 1;
+    PENDING = 2;
+  }
+  uint32 id = 1;
+  Status status = 2;
+}

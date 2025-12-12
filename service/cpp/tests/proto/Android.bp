@@ -1,0 +1,26 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+// Test Mock Proto
+filegroup {
+    name: "MockDataProto",
+    srcs: [
+        "mock_data.proto",
+    ],
+}
+
+cc_library {
+    name: "mock_data_protos",
+    vendor_available: true,
+    host_supported: true,
+    srcs: [":MockDataProto"],
+    proto: {
+        export_proto_headers: true,
+        include_dirs: ["external/protobuf/src"],
+        type: "full",
+    },
+    shared_libs: ["libprotobuf-cpp-full"],
+}

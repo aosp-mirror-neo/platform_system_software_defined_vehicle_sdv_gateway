@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright 2025 Google LLC -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.google.sdv.gateway.networking.test" >
+
+    <uses-sdk android:targetSdkVersion="35" android:minSdkVersion="35" />
+
+    <application android:label="SdvGatewayNetworkingTests" ></application>
+
+    <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
+                     android:targetPackage="com.google.sdv.gateway.networking.test"
+                     android:label="SdvGatewayNetworking Java Test"/>
+</manifest>

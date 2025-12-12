@@ -1,0 +1,49 @@
+// Copyright 2025 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_defaults {
+    name: "sdvgateway@cc_defaults",
+    defaults: ["sdv@cc_defaults"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wunused",
+    ],
+}
+
+cc_defaults {
+    name: "libsdvgatewayclient@cc_defaults",
+    shared_libs: [
+        "android.hardware.common.fmq-V1-ndk",
+        "google.sdv.authz-V2-ndk",
+        "google.sdv.ca-V1-ndk",
+        "google.sdv.data_tunnel-V2-ndk",
+        "google.sdv.gateway-V3-ndk",
+        "google.sdv.identity-V2-ndk",
+        "google.sdv.service_discovery.common-V2-ndk",
+        "google.sdv.service_discovery.discovery-V2-ndk",
+        "libandroid_net",
+        "libbase",
+        "libbinder_ndk",
+        "libcrypto",
+        "libcutils",
+        "libfmq",
+        "liblog",
+        "libsdv_dt_core",
+    ],
+}
+
+apex_defaults {
+    name: "defaults@sdv_comms_for_ivi_apex",
+    manifest: "manifest.json",
+    androidManifest: "AndroidManifest.xml",
+    updatable: false,
+    platform_apis: false,
+    file_contexts: "file_contexts",
+    min_sdk_version: "35",
+    vendor: true,
+}

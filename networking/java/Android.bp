@@ -1,0 +1,43 @@
+// Copyright 2025 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+android_library {
+    name: "sdv_gatewaynetworking_lib",
+    srcs: [
+        "src/com/google/sdv/gateway/networking/GatewayNetworking.java",
+        "src/com/google/sdv/gateway/networking/GatewayNetworkingJniInterface.java",
+    ],
+    libs: ["android.car-system-stubs"],
+    sdk_version: "system_current",
+    min_sdk_version: "35",
+}
+
+android_app {
+    name: "sdv_gatewaynetworking_service",
+    manifest: "AndroidManifest.xml",
+    srcs: [
+        "src/com/google/sdv/gateway/networking/GatewayNetworkingJni.java",
+        "src/com/google/sdv/gateway/networking/GatewayNetworkingService.java",
+    ],
+    asset_dirs: [],
+    resource_dirs: [],
+    static_libs: ["sdv_gatewaynetworking_lib"],
+    libs: ["android.car-system-stubs"],
+    privileged: true,
+    // Permission android.permission.CONNECTIVITY_USE_RESTRICTED_NETWORKS requires
+    // the app to be either privileged or signed with platform key.
+    // The 'privileged: true' doesn't work here because the permission is not a
+    // vendorPrivileged permission and cannot be granted to privileged vendor apps.
+    certificate: "platform",
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    sdk_version: "system_current",
+    vendor: true,
+    min_sdk_version: "35",
+    required: ["allowed_privapp_com.google.sdv.gateway.networking"],
+}

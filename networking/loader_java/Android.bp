@@ -1,0 +1,18 @@
+// Copyright 2025 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+java_library {
+    name: "sdv_gatewaynetworking_service_loader_service",
+    srcs: [
+        "src/**/*.java",
+    ],
+    libs: [
+        "services",
+    ],
+    // Required for SystemServer: http://ac/build/make/core/tasks/README.dex_preopt_check.md
+    installable: true,
+    min_sdk_version: "35",
+}

@@ -1,0 +1,19 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+apex {
+    name: "com.sdv.google.gateway.client",
+    defaults: ["defaults@sdv_comms_for_ivi_apex"],
+    visibility: ["//visibility:public"],
+    key: "com.sdv.google.gateway.client.key",
+    certificate: ":com.sdv.google.gateway.client.certificate",
+    java_libs: [
+        "libsdvgatewayclient-java-sdk",
+    ],
+    jni_libs: [
+        "libsdvgatewayclient_jni",
+    ],
+}

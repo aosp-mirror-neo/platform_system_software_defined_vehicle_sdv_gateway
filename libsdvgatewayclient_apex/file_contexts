@@ -1,0 +1,12 @@
+# Copyright 2024 Google LLC
+
+(/.*)?                 u:object_r:vendor_file:s0
+/etc(/.*)?             u:object_r:vendor_configs_file:s0
+
+# Allow vendor privileged apps (priv_app domain) and vendor native test clients
+# to load libsdvgatewayclient_jni and other required .so dependencies
+/lib(64)?/.*\.so       u:object_r:same_process_hal_file:s0
+
+# Allow vendor privileged apps (priv_app domain) load the
+# Java SDV Gateway client library (.jar)
+/javalib/libsdvgatewayclient-java-sdk\.jar   u:object_r:same_process_hal_file:s0

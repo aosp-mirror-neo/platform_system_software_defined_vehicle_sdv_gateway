@@ -1,0 +1,129 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+    default_team: "trendy_team_automotive",
+}
+
+cc_defaults {
+    name: "sdv_gateway_defaults",
+    defaults: ["libsdvgateway@cc_defaults"],
+    host_supported: false,
+    shared_libs: [
+        "libutils",
+    ],
+    static_libs: [
+        "libsdvgateway",
+    ],
+}
+
+cc_defaults {
+    name: "sdv_gateway_binary_defaults",
+    defaults: ["sdv_gateway_defaults"],
+    srcs: [
+        "cpp/main.cpp",
+    ],
+    shared_libs: [
+        "dt_agent_lib",
+    ],
+    static_libs: [
+        "libsdvgatewayservice",
+    ],
+    vendor: true,
+}
+
+cc_library {
+    name: "libsdvgatewayservice",
+    defaults: ["sdv_gateway_defaults"],
+    srcs: [
+        "cpp/SdvGateway.cpp",
+        "cpp/SdvGatewaySession.cpp",
+        "cpp/IdentityVerifier.cpp",
+        "cpp/SdvGatewayService.cpp",
+        "cpp/PrivilegedGatewayNetworking.cpp",
+        "cpp/DataTunnelPublication.cpp",
+    ],
+    export_include_dirs: ["cpp/include"],
+    vendor_available: true,
+    min_sdk_version: "35",
+}
+
+cc_binary {
+    name: "sdv_gateway",
+    defaults: ["sdv_gateway_binary_defaults"],
+    vintf_fragment_modules: [
+        "google.sdv.gateway.xml",
+        "google.sdv.privileged.gatewaynetworking.xml",
+    ],
+}
+
+// This is an alternative binary for sdv_gateway that does not embed the
+// vintf fragment. This is required for the com.google.sdv.comms.apex module
+// because when the fragment is embedded a build error in Android 15 is
+// triggered due to a mismatch of versions.
+// stem and a relative_install are used to avoid a path clashing with the
+// sdv_gateway module above. stem is set to "sdv_gateway" to avoid a major
+// rework in the SEL policies for the comm stack apex.
+// The use of this variant is restricted for the aforementioned apex only.
+cc_binary {
+    name: "sdv_gateway_for_a15",
+    defaults: ["sdv_gateway_binary_defaults"],
+    cflags: [
+        "-DSDV_USE_VENDOR_NETWORK_READY_PROPERTY",
+    ],
+    stem: "sdv_gateway",
+    relative_install_path: "subdir/",
+    visibility: ["//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi/apex"],
+    min_sdk_version: "35",
+}
+
+cc_library_static {
+    name: "sdv_comm_stack_mock_headers",
+    export_include_dirs: ["./cpp/tests/"],
+    system_ext_specific: true,
+    vendor_available: true,
+    min_sdk_version: "35",
+}
+
+cc_test {
+    name: "sdv_ivi_core_services_unit_gateway_test",
+    defaults: ["sdv_gateway_defaults"],
+    srcs: [
+        "cpp/tests/IdentityVerifierImplTest.cpp",
+        "cpp/tests/PrivilegedGatewayNetworkingTest.cpp",
+        "cpp/tests/SdvGatewayConfigTest.cpp",
+        "cpp/tests/SdvGatewayContextImplTest.cpp",
+        "cpp/tests/SdvGatewayServiceTestBase.cpp",
+        "cpp/tests/SdvGatewayServiceTestBaseAgentsStarted.cpp",
+        "cpp/tests/SdvGatewaySessionImplSessionNotCreatedTest.cpp",
+        "cpp/tests/SdvGatewaySessionImplTest.cpp",
+        "cpp/tests/MockBinderDeathRecipient.cpp",
+    ],
+    shared_libs: [
+        "libprotobuf-cpp-full",
+        "libbinder",
+        "libutils",
+        // Below libs are needed due to dt_agent_lib
+        "android.hardware.common.fmq-V1-ndk",
+        "libfmq",
+        "libgrpc++",
+        "libsdv_dt_core",
+        "libsdv_log",
+        "libsdv_status",
+        "libsdv_status_cpp",
+    ],
+    static_libs: [
+        "libsdvgatewayservice",
+        "libgmock",
+        "mock_data_protos",
+        "libfakeservicemanager",
+        "dt_agent_lib",
+    ],
+    test_suites: [
+        "general-tests",
+        "automotive-sdv-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+}

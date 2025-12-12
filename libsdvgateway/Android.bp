@@ -1,0 +1,55 @@
+// Copyright 2024 Google LLC
+
+package {
+    default_applicable_licenses: ["sdv_license"],
+}
+
+cc_defaults {
+    name: "libsdvgateway@cc_defaults",
+    defaults: ["sdvgateway@cc_defaults"],
+    shared_libs: [
+        "google.sdv.authz-V2-ndk",
+        "google.sdv.ca-V1-ndk",
+        "google.sdv.data_tunnel-V2-ndk",
+        "google.sdv.gateway-V3-ndk",
+        "google.sdv.identity-V2-ndk",
+        "google.sdv.identity.internal-V1-ndk",
+        "google.sdv.packagemanagerproxy-V1-ndk",
+        "google.sdv.privileged.gatewaynetworking-V2-ndk",
+        "google.sdv.privileged.identity-V2-ndk",
+        "google.sdv.privileged.service_discovery-V2-ndk",
+        "google.sdv.rpc-V2-ndk",
+        "google.sdv.service_discovery.common-V2-ndk",
+        "google.sdv.service_discovery.discovery-V2-ndk",
+        "google.sdv.vpm-V1-ndk",
+        "libandroid_net",
+        "libbase",
+        "libbinder_ndk",
+        "libcrypto",
+        "libcutils",
+        "liblog",
+        "libjsoncpp",
+    ],
+}
+
+// Static library containing the SDV Gateway business logic.
+// Add "libsdvgateway@cc_defaults" in the defaults of the targets depending on "libsdvgateway"
+// to enforce that the target contains the shared_libs required by "libsdvgateway".
+cc_library_static {
+    name: "libsdvgateway",
+    defaults: ["libsdvgateway@cc_defaults"],
+    srcs: [
+        "CarPowerStateReportSupport.cpp",
+        "CommStackForGateway.cpp",
+        "DataTunnelSubscriptionImpl.cpp",
+        "SdvGatewayContextImpl.cpp",
+        "SdvGatewaySessionImpl.cpp",
+        "IdentityVerifierImpl.cpp",
+        "SdvGatewayResult.cpp",
+        "SdvGatewayConfig.cpp",
+    ],
+    export_include_dirs: ["."],
+    system_ext_specific: true,
+    vendor_available: true,
+    min_sdk_version: "35",
+}
