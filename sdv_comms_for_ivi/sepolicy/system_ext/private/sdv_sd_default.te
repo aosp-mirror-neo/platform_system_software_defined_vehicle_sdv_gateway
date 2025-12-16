@@ -23,6 +23,9 @@ allow sdv_sd_default_vendor sdv_dice_chain_provider_service:service_manager find
 # SD agent can talk to the service that issues certificates signed by CDI_Leaf
 allow sdv_sd_default_vendor sdv_dice_certifier_service:service_manager find;
 
+# SD agent can talk to the privileged gateway networking service.
+allow sdv_sd_default_vendor sdv_privileged_gatewaynetworking_service:service_manager find;
+
 # SD agent can call init_open_dice via binder, where
 # sdv_dice_chain_provider_service and sdv_dice_certifier_service are implemented.
 binder_call(sdv_sd_default_vendor, init_open_dice_vendor)

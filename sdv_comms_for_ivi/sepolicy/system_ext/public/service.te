@@ -25,3 +25,7 @@ type sdv_dice_chain_provider_service, protected_service, service_manager_type;
 
 # Defines SDV Lifecycle Manager IPC service.
 type sdv_sbr_service, protected_service, service_manager_type;
+
+# Defines the SDV Gateway Networking service.
+# Has to be in system_ext to be used by the sdv_sd_default.
+type sdv_privileged_gatewaynetworking_service, protected_service, service_manager_type;
