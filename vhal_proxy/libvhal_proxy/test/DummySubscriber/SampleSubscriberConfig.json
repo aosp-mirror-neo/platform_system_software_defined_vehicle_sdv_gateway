@@ -1,0 +1,94 @@
+{
+  "apiVersion": 1,
+  "fileDescriptors": {
+    "file": [
+      {
+        "name": "vehicle_hal.proto",
+        "package": "sdv.sample.vehicle_prop",
+        "message_type": [
+          {
+            "name": "VehiclePropValue",
+            "field": [
+              {
+                "name": "random_prop",
+                "number": 1,
+                "label": "LABEL_OPTIONAL",
+                "type": "TYPE_FLOAT",
+                "jsonName": "random_prop"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "properties": [
+    {
+      "property": {
+        "prop": 54321,
+        "access": "READ",
+        "changeMode": "ON_CHANGE",
+        "configArray": [
+          1,
+          2,
+          3
+        ],
+        "configString": "YW55",
+        "minSampleRate": 1.0,
+        "maxSampleRate": 2.0
+      },
+      "defaultValue": {
+        "floatValues": [
+          200.0
+        ]
+      },
+      "messageMapping": {
+        "unitType": "sdv.sample.vehicle_prop.VhalPublisher#Publisher",
+        "fieldPath": "random_prop",
+        "messageSize": 5,
+        "messageCount": 8,
+        "dtAction": "ACTION_SUBSCRIBE"
+      },
+      "areas": [
+        {
+          "area": {
+            "areaId": 1,
+            "minFloatValue": 193.0,
+            "maxFloatValue": 300.0,
+            "supportedEnumValues": [
+              "1"
+            ],
+            "access": "READ"
+          },
+          "defaultValue": {
+            "floatValues": [
+              100.0
+            ]
+          },
+          "unitName": "sdv-sample-vhal-property-first",
+          "packageName": "com.google.sdv.vhal_tests",
+          "serviceBundleName": "VHALUnitTest"
+        },
+        {
+          "area": {
+            "areaId": 2,
+            "minFloatValue": 193.0,
+            "maxFloatValue": 300.0,
+            "supportedEnumValues": [
+              "1"
+            ],
+            "access": "READ"
+          },
+          "defaultValue": {
+            "floatValues": [
+              100.0
+            ]
+          },
+          "unitName": "sdv-sample-vhal-property-second",
+          "packageName": "com.google.sdv.vhal_tests",
+          "serviceBundleName": "VHALUnitTest"
+        }
+      ]
+    }
+  ]
+}

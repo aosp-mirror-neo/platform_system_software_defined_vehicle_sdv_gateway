@@ -1,0 +1,77 @@
+{
+  "apiVersion": 1,
+  "fileDescriptors": {
+    "file": [
+      {
+        "name": "range_remaining.proto",
+        "package": "sdv.sample.vsidl.vhal_proxy_integration",
+        "messageType": [
+          {
+            "name": "RangeRemainingInt64Repeated",
+            "field": [
+              {
+                "name": "range_remaining",
+                "number": 1,
+                "label": "LABEL_REPEATED",
+                "type": "TYPE_INT64",
+                "jsonName": "range_remaining"
+              }
+            ],
+            "options": {}
+          }
+        ],
+        "syntax": "proto3"
+      }
+    ]
+  },
+  "properties": [
+    {
+      "property": {
+        "prop": 98765,
+        "access": "READ",
+        "changeMode": "ON_CHANGE",
+        "configArray": [
+          1,
+          2,
+          3
+        ],
+        "configString": "YW55",
+        "minSampleRate": 1.0,
+        "maxSampleRate": 2.0
+      },
+      "defaultValue": {
+        "floatValues": [
+          200.0
+        ]
+      },
+      "messageMapping": {
+        "unitType": "sdv.sample.vsidl.vhal_proxy_integration.RangeRemainingPublisher#RangeRemainingInt64Repeated",
+        "fieldPath": "range_remaining",
+        "messageSize": 3,
+        "messageCount": 8,
+        "dtAction": "ACTION_SUBSCRIBE"
+      },
+      "areas": [
+        {
+          "area": {
+            "areaId": 1,
+            "minFloatValue": 193.0,
+            "maxFloatValue": 300.0,
+            "supportedEnumValues": [
+              "1"
+            ],
+            "access": "READ"
+          },
+          "defaultValue": {
+            "floatValues": [
+              100.0
+            ]
+          },
+          "unitName": "sdv-sample-vhal-proxy-proxy-range-remaining",
+          "packageName": "com.google.sdv.vhal_tests",
+          "serviceBundleName": "VHALUnitTest"
+        }
+      ]
+    }
+  ]
+}
