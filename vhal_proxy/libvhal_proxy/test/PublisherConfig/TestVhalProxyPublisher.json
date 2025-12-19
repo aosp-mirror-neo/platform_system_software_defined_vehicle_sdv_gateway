@@ -1,0 +1,134 @@
+{
+  "apiVersion": 1,
+  "fileDescriptors": {
+    "file": [
+      {
+        "name": "tire.proto",
+        "package": "sdv.sample.vsidl.vhal_proxy_integration",
+        "messageType": [
+          {
+            "name": "TirePressure",
+            "field": [
+              {
+                "name": "pressure",
+                "number": 1,
+                "label": "LABEL_OPTIONAL",
+                "type": "TYPE_FLOAT",
+                "jsonName": "pressure"
+              }
+            ],
+            "options": {}
+          }
+        ],
+        "syntax": "proto3"
+      }
+    ]
+  },
+  "properties": [
+    {
+      "property": {
+        "prop": 12345,
+        "access": "READ",
+        "changeMode": "ON_CHANGE",
+        "configArray": [
+          1,
+          2,
+          3
+        ],
+        "configString": "YW55",
+        "minSampleRate": 1.0,
+        "maxSampleRate": 2.0
+      },
+      "defaultValue": {
+        "floatValues": [
+          200.0
+        ]
+      },
+      "messageMapping": {
+        "unitType": "sdv.sample.vsidl.vhal_proxy_integration.TirePressurePublisher#TirePressure",
+        "fieldPath": "pressure",
+        "messageSize": 5,
+        "messageCount": 8,
+        "dtAction": "ACTION_PUBLISH"
+      },
+      "areas": [
+        {
+          "area": {
+            "areaId": 1,
+            "minFloatValue": 193.0,
+            "maxFloatValue": 300.0,
+            "supportedEnumValues": [
+              "1"
+            ],
+            "access": "READ"
+          },
+          "defaultValue": {
+            "floatValues": [
+              100.0
+            ]
+          },
+          "unitName": "sdv-sample-vhal-proxy-tire-pressure-front-left",
+          "packageName": "sdv.sample.vsidl.vhal_proxy_integration",
+          "serviceBundleName": "TirePressurePublisher"
+        },
+        {
+          "area": {
+            "areaId": 2,
+            "minFloatValue": 193.0,
+            "maxFloatValue": 300.0,
+            "supportedEnumValues": [
+              "1"
+            ],
+            "access": "READ"
+          },
+          "defaultValue": {
+            "floatValues": [
+              110.0
+            ]
+          },
+          "unitName": "sdv-sample-vhal-proxy-tire-pressure-front-right",
+          "packageName": "sdv.sample.vsidl.vhal_proxy_integration",
+          "serviceBundleName": "TirePressurePublisher"
+        },
+        {
+          "area": {
+            "areaId": 4,
+            "minFloatValue": 193.0,
+            "maxFloatValue": 300.0,
+            "supportedEnumValues": [
+              "1"
+            ],
+            "access": "READ"
+          },
+          "defaultValue": {
+            "floatValues": [
+              120.0
+            ]
+          },
+          "unitName": "sdv-sample-vhal-proxy-tire-pressure-rear-left",
+          "packageName": "sdv.sample.vsidl.vhal_proxy_integration",
+          "serviceBundleName": "TirePressurePublisher"
+        },
+        {
+          "area": {
+            "areaId": 8,
+            "minFloatValue": 193.0,
+            "maxFloatValue": 300.0,
+            "supportedEnumValues": [
+              "1"
+            ],
+            "access": "READ"
+          },
+          "defaultValue": {
+            "floatValues": [
+              120.0
+            ]
+          },
+          "unitName": "sdv-sample-vhal-proxy-tire-pressure-rear-right",
+          "packageName": "sdv.sample.vsidl.vhal_proxy_integration",
+          "serviceBundleName": "TirePressurePublisher"
+        }
+      ]
+    }
+  ]
+}

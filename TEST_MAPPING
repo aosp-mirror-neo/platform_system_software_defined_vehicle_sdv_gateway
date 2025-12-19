@@ -1,0 +1,11 @@
+// Copyright 2024 Google LLC
+{
+  "sdv_ivi_tests_presubmit": [
+    {
+      "name": "libvhal_proxy_test"
+    },
+    {
+      "name": "libvhal_proxy_config_loader_test"
+    }
+  ]
+}
