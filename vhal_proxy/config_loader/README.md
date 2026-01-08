@@ -25,7 +25,6 @@ directory.
 The JSON file generated follows the schema defined by the following proto file.
 
 ```proto
-// Copyright 2024 Google LLC
 // Defines a schema for VHAL Proxy JSON configuration.
 
 syntax = "proto3";
