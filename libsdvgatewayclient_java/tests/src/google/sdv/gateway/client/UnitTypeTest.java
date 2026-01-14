@@ -27,8 +27,6 @@ public class UnitTypeTest {
   public void toString_formatsString() throws Exception {
     var unitType = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
 
-    assertEquals(
-        unitType.toString(),
-        "sdvPackageName=sdv.package.name, typeName=type.Name");
+    assertEquals(unitType.toString(), "sdvPackageName=sdv.package.name, typeName=type.Name");
   }
 }

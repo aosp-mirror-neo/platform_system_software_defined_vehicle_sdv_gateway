@@ -22,7 +22,7 @@ class Base32Encoder {
   private static final String ALPHABET = "0123456789abcdefghijklmnopqrstuv";
 
   // Encodes the string with base32 dns encoding.
-  public String base32DnsSec(String input) {
+  public static String base32DnsSec(String input) {
     if (input == null) {
       return null;
     }

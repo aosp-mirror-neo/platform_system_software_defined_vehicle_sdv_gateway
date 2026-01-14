@@ -28,29 +28,46 @@ package google.sdv.gateway.client {
     field public final int version;
   }
 
-  public final class SdvGatewayClient {
-    ctor public SdvGatewayClient();
+  public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClient> {
+    ctor public SdvGatewayClientWithOpaqueRpc(google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueRpcFactory<TServer,TServerService,TClient>);
     method public AutoCloseable addListenerForServiceUnitChangeByName(google.sdv.gateway.client.UnitNameDiscoveryArgs, google.sdv.gateway.client.ServiceUnitChangeListener) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public AutoCloseable addListenerForServiceUnitChangeByType(google.sdv.gateway.client.UnitType, google.sdv.gateway.client.ServiceUnitChangeListener) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public void bindProcessToSdvRpcNetworkInterface() throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public void close() throws google.sdv.gateway.client.SdvGatewayRuntimeException;
-    method @Deprecated public io.grpc.ManagedChannel connectToRpcServerByName(String, String, String, String, boolean, java.util.Optional<java.io.InputStream>, java.util.Optional<java.io.InputStream>, java.util.Optional<java.io.InputStream>) throws java.io.IOException, android.os.RemoteException, google.sdv.gateway.client.SdvGatewayRuntimeException;
-    method public io.grpc.ManagedChannel connectToRpcServerByName(String, String, String, String) throws java.io.IOException, android.os.RemoteException, google.sdv.gateway.client.SdvGatewayRuntimeException;
-    method public google.sdv.gateway.client.Publisher createPublication(String, google.sdv.gateway.client.UnitType, google.sdv.gateway.client.PublisherUnitMetadata) throws android.os.RemoteException, google.sdv.gateway.client.SdvGatewayRuntimeException;
-    method @Deprecated public io.grpc.Server createRpcServer(String, google.sdv.gateway.client.UnitType, byte[], int, boolean, java.util.Optional<java.io.InputStream>, java.util.Optional<java.io.InputStream>, java.util.Optional<java.io.InputStream>, io.grpc.BindableService) throws java.io.IOException, android.os.RemoteException, google.sdv.gateway.client.SdvGatewayRuntimeException;
-    method public io.grpc.Server createRpcServer(String, google.sdv.gateway.client.UnitType, byte[], int, io.grpc.BindableService) throws java.io.IOException, android.os.RemoteException, google.sdv.gateway.client.SdvGatewayRuntimeException;
-    method public String getVersion() throws android.os.RemoteException;
-    method @Deprecated public void initComms(byte[], String, String) throws android.os.RemoteException, google.sdv.gateway.client.SdvGatewayRuntimeException;
-    method @Deprecated public void initComms(String) throws android.os.RemoteException, google.sdv.gateway.client.SdvGatewayRuntimeException;
-    method public void initComms(String, String) throws android.os.RemoteException, google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public TClient connectToOpaqueRpcServerByName(String, String, String, String) throws java.io.IOException, google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public TServer createOpaqueRpcServer(String, google.sdv.gateway.client.UnitType, byte[], int, TServerService) throws java.io.IOException, google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public google.sdv.gateway.client.Publisher createPublication(String, google.sdv.gateway.client.UnitType, google.sdv.gateway.client.PublisherUnitMetadata) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public String getVersion();
+    method public void initComms(String, String) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public boolean isProcessBoundToSdvRpcNetworkInterface() throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public google.sdv.gateway.client.ServiceUnitDefinition[] listServiceUnitsByName(google.sdv.gateway.client.UnitNameDiscoveryArgs) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public google.sdv.gateway.client.ServiceUnitDefinition[] listServiceUnitsByType(google.sdv.gateway.client.UnitType) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public void setClientNotificationListener(google.sdv.gateway.client.ClientNotificationListener);
-    method public google.sdv.gateway.client.Subscription subscribeToPublicationByName(String, String, String, String, google.sdv.gateway.client.SubscriptionNotificationListener) throws android.os.RemoteException, google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public google.sdv.gateway.client.Subscription subscribeToPublicationByName(String, String, String, String, google.sdv.gateway.client.SubscriptionNotificationListener, boolean) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public void unbindProcessFromSdvRpcNetworkInterface() throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public void unregisterRpcServer(String) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public static boolean verifyRpcClientAuthorization(String, String, String);
+  }
+
+  public static class SdvGatewayClientWithOpaqueRpc.OpaqueCredentialsParams {
+    ctor public SdvGatewayClientWithOpaqueRpc.OpaqueCredentialsParams();
+    field public java.io.InputStream certChain;
+    field public java.io.InputStream privateKey;
+    field public String subjectAlternativeName;
+    field public javax.net.ssl.X509TrustManager trustManager;
+  }
+
+  public static interface SdvGatewayClientWithOpaqueRpc.OpaqueRpcFactory<TServer, TServerService, TClient> {
+    method public void checkRpcConnectPreconditions() throws google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public TClient createOpaqueRpcClientChannel(String, int, google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueCredentialsParams) throws java.io.IOException, google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueRpcServer<TServer> createOpaqueRpcServer(TServerService, google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueCredentialsParams, String) throws java.io.IOException, google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public void setFqin(String) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
+  }
+
+  public static class SdvGatewayClientWithOpaqueRpc.OpaqueRpcServer<TServer> {
+    ctor public SdvGatewayClientWithOpaqueRpc.OpaqueRpcServer();
+    field public int listeningPort;
+    field public TServer server;
   }
 
   public final class SdvGatewayRuntimeException extends java.lang.RuntimeException {

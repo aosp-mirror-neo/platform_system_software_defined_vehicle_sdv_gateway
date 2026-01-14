@@ -63,7 +63,8 @@ class HeaderServerInterceptor implements ServerInterceptor {
     boolean isAuthorized = false;
     try {
       isAuthorized =
-          JniClient.nativeVerifyRpcClientAuthorization(subjectAltName, clientFqin, serviceUnitName);
+          SdvGatewayClientWithOpaqueRpc.verifyRpcClientAuthorization(
+              subjectAltName, clientFqin, serviceUnitName);
     } catch (SdvGatewayRuntimeException e) {
       // The authorization check did not occur, likely due to an internal error. Return the error
       // message in the response to the client.
@@ -79,8 +80,7 @@ class HeaderServerInterceptor implements ServerInterceptor {
         if (vmName == null) {
           isAuthorized = false;
         } else {
-          Base32Encoder encoder = new Base32Encoder();
-          String expectedIssuer = "CN=" + encoder.base32DnsSec(vmName);
+          String expectedIssuer = "CN=" + Base32Encoder.base32DnsSec(vmName);
           String issuerName = getPeerIssuerName(sslSession);
           isAuthorized = expectedIssuer.equals(issuerName);
         }

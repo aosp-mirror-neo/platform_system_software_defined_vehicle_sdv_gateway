@@ -18,28 +18,34 @@ package {
 }
 
 java_defaults {
-    name: "libsdvgatewayclient-java@java_defaults_shared_libs",
-
-    libs: [
-        "grpc-java-okhttp-client-lite",
-    ],
-}
-
-java_defaults {
     name: "libsdvgatewayclient-java@java_defaults_static_libs",
 
     static_libs: [
+        "grpc-java-core-android",
         "grpc-java-okhttp-client-lite",
+        "libprotobuf-java-lite",
+    ],
+    libs: [
+        "libsdvgatewayclient-java-sdk.stubs",
+    ],
+    uses_libs: [
+        "libsdvgatewayclient-java-sdk",
     ],
 }
 
-java_defaults {
-    name: "libsdvgatewayclient-java@java_defaults_common",
+java_library {
+    name: "libsdvgatewayclient-java",
+    defaults: [
+        "libsdvgatewayclient-java@java_defaults_static_libs",
+    ],
+    srcs: [
+        "src/google/sdv/gateway/client/Base32Encoder.java",
+        "src/google/sdv/gateway/client/HeaderClientInterceptor.java",
+        "src/google/sdv/gateway/client/HeaderServerInterceptor.java",
+        "src/google/sdv/gateway/client/OpaqueGrpcIoFactory.java",
+        "src/google/sdv/gateway/client/SdvGatewayClient.java",
+    ],
 
-    srcs: ["src/**/*.java"],
-    api_packages: ["google.sdv.gateway.client"],
-
-    privileged: true,
     optimize: {
         proguard_flags_files: ["proguard.flags"],
         enabled: false,
@@ -52,33 +58,37 @@ java_defaults {
         "//apex_available:anyapex",
     ],
     sdk_version: "current",
-}
-
-java_library {
-    name: "libsdvgatewayclient-java",
-    defaults: [
-        "libsdvgatewayclient-java@java_defaults_common",
-        "libsdvgatewayclient-java@java_defaults_static_libs",
-    ],
-
     compile_dex: true,
     min_sdk_version: "35",
 }
 
 java_defaults {
     name: "libsdvgatewayclient-java-sdk@java_defaults",
-    srcs: ["src/**/*.java"],
-    libs: [
-        "grpc-java-okhttp-client-lite",
-    ],
-    stub_only_libs: [
-        "grpc-java-okhttp-client-lite",
-    ],
-    impl_only_static_libs: [
-        "libprotobuf-java-lite",
-        "grpc-java-core-android",
-        "grpc-java-okhttp-client-lite",
-        "guava",
+    srcs: [
+        "src/google/sdv/gateway/client/Base32EncoderCopy.java",
+        "src/google/sdv/gateway/client/ClientNotificationListener.java",
+        "src/google/sdv/gateway/client/ClientNotificationType.java",
+        "src/google/sdv/gateway/client/IssuerVerifyingWrapperX509TrustManager.java",
+        "src/google/sdv/gateway/client/JniClient.java",
+        "src/google/sdv/gateway/client/JniSdvGatewayDefinitions.java",
+        "src/google/sdv/gateway/client/Publisher.java",
+        "src/google/sdv/gateway/client/PublisherUnitMetadata.java",
+        "src/google/sdv/gateway/client/RpcServerUnitMetadata.java",
+        "src/google/sdv/gateway/client/SdvGatewayClientWithOpaqueRpc.java",
+        "src/google/sdv/gateway/client/SdvGatewayRuntimeException.java",
+        "src/google/sdv/gateway/client/SdvGatewayStatusCode.java",
+        "src/google/sdv/gateway/client/SdvGatewayTrustManagerFactory.java",
+        "src/google/sdv/gateway/client/ServiceFqin.java",
+        "src/google/sdv/gateway/client/ServiceUnitChangeEventType.java",
+        "src/google/sdv/gateway/client/ServiceUnitChangeListener.java",
+        "src/google/sdv/gateway/client/ServiceUnitDefinition.java",
+        "src/google/sdv/gateway/client/ServiceUnitIdentifier.java",
+        "src/google/sdv/gateway/client/Subscription.java",
+        "src/google/sdv/gateway/client/SubscriptionNotificationListener.java",
+        "src/google/sdv/gateway/client/SubscriptionNotificationType.java",
+        "src/google/sdv/gateway/client/UnitNameDiscoveryArgs.java",
+        "src/google/sdv/gateway/client/UnitType.java",
+        "src/google/sdv/gateway/client/WrapperX509TrustManager.java",
     ],
     api_packages: ["google.sdv.gateway.client"],
     privileged: true,
