@@ -135,5 +135,5 @@ adb shell getprop ro.build.version.release
 # generate_certificate_request_v2_returns_android14_dice_chain must pass
 atest sdv_keymint_test
 atest android_sdv_dice_chain_test_vendor
-atest sdv_core_core_services_unit_mesh_auth_keymint_requirements_test
+atest sdv_core_middleware_unit_mesh_auth_keymint_requirements_test
 ```
