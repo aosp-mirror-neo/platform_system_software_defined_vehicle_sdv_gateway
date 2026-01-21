@@ -21,9 +21,8 @@
 
 #define LOG_TAG "libsdvgatewayclient_jni"
 
-#include "ConversionJni.h"
-
 #include "Conversion.h"
+#include "ConversionJni.h"
 #include "ConversionMacros.h"
 
 #include <android-base/logging.h>
