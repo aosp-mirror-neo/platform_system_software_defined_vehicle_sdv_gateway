@@ -76,8 +76,7 @@ public:
             const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
             ASDVGateway_Status_t* outStatus);
     ASDVGateway_StatusCode_t unregisterRpcServer(
-            const ASDVGateway_UnregisterRpcServerParams* params,
-            ASDVGateway_Status_t* outStatus);
+            const ASDVGateway_UnregisterRpcServerParams* params, ASDVGateway_Status_t* outStatus);
     ASDVGateway_StatusCode_t verifyRpcClientAuthorization(const char* clientSubjectAlternativeName,
                                                           uint32_t clientSubjectAlternativeNameSize,
                                                           const char* clientFqinHeader,
