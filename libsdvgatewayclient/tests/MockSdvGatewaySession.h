@@ -50,8 +50,8 @@ public:
 
     MOCK_METHOD(ndk::ScopedAStatus, registerRpcServer,
                 (const aidl::google::sdv::gateway::RegisterRpcServerParams& params), (override));
-    MOCK_METHOD(ndk::ScopedAStatus, unregisterRpcServer,
-                (const std::string& serviceUnitName), (override));
+    MOCK_METHOD(ndk::ScopedAStatus, unregisterRpcServer, (const std::string& serviceUnitName),
+                (override));
     MOCK_METHOD(ndk::ScopedAStatus, findRpcServerByName,
                 (const aidl::google::sdv::gateway::FindRpcServerByNameParams& params,
                  aidl::google::sdv::gateway::FindRpcServerResult* outResult),

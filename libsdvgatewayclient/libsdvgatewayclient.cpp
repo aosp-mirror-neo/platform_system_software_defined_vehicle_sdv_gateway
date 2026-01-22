@@ -486,8 +486,7 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_registerRpcServer(
 }
 
 ASDVGateway_StatusCode_t ASDVGateway_Client_unregisterRpcServer(
-        const ASDVGateway_Client* client,
-        const ASDVGateway_UnregisterRpcServerParams* params,
+        const ASDVGateway_Client* client, const ASDVGateway_UnregisterRpcServerParams* params,
         ASDVGateway_Status_t* outStatus) {
     fillStatusWithOk(outStatus);
     if (client == nullptr) {
