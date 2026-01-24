@@ -23,13 +23,7 @@ import javax.net.ssl.X509TrustManager;
 
 class SdvGatewayTrustManagerFactory {
 
-  private final WrapperX509TrustManager mBaseTrustManager;
-  private final Base32Encoder mBase32Encoder;
-
-  public SdvGatewayTrustManagerFactory() {
-    this.mBaseTrustManager = new WrapperX509TrustManager();
-    this.mBase32Encoder = new Base32Encoder();
-  }
+  private final WrapperX509TrustManager mBaseTrustManager = new WrapperX509TrustManager();
 
   void updatePemCertChain(String certChainPem)
       throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
@@ -41,7 +35,7 @@ class SdvGatewayTrustManagerFactory {
     if (vmName == null) {
       throw new IllegalArgumentException("VM name can't be null");
     }
-    String expectedIssuer = "CN=" + mBase32Encoder.base32DnsSec(vmName);
+    String expectedIssuer = "CN=" + Base32EncoderCopy.base32DnsSec(vmName);
     return new IssuerVerifyingWrapperX509TrustManager(mBaseTrustManager, expectedIssuer);
   }
 
