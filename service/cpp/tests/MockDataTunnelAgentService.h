@@ -55,6 +55,11 @@ public:
                  aidl::google::sdv::data_tunnel::PublicationDescriptor* out_publication_descriptor),
                 (override));
 
+    MOCK_METHOD(ndk::ScopedAStatus, SubscribeToPublicationExtended,
+                (const aidl::google::sdv::data_tunnel::SubscriptionParams& in_params,
+                 aidl::google::sdv::data_tunnel::SubscriptionResult* out_result),
+                (override));
+
     MOCK_METHOD(ndk::ScopedAStatus, UnsubscribeFromPublication, (int32_t in_publication_id),
                 (override));
 
