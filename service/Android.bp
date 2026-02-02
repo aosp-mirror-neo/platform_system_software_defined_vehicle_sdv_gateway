@@ -50,7 +50,6 @@ cc_library {
     srcs: [
         "cpp/SdvGateway.cpp",
         "cpp/SdvGatewaySession.cpp",
-        "cpp/IdentityVerifier.cpp",
         "cpp/SdvGatewayService.cpp",
         "cpp/PrivilegedGatewayNetworking.cpp",
         "cpp/DataTunnelPublication.cpp",
