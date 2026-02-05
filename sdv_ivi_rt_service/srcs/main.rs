@@ -14,17 +14,52 @@
 
 //! AAOS SDV supporting runtime for running SDV services on IVI system.
 
-use anyhow::Result;
-use log::{error, info};
+mod identity_verifier;
+
+use anyhow::{Context, Result};
+use binder::{BinderFeatures, Strong};
+use binder_tokio::{Tokio, TokioRuntime};
+use log::{debug, error, info};
+use std::sync::Arc;
+use tokio::runtime::Runtime;
+
+use crate::identity_verifier::IdentityVerifier;
+
+use google_sdv_identity_internal::aidl::google::sdv::identity::internal::IIdentityVerifier::{IIdentityVerifier, BpIdentityVerifier, BnIdentityVerifier};
+use google_sdv_packagemanagerproxy::aidl::google::sdv::packagemanagerproxy::IPackageManagerProxy::{IPackageManagerProxy, IPackageManagerProxyAsync, BpPackageManagerProxy};
 
 static LOG_TAG: &str = "SdvIviRt";
 
-fn main() {
-    if let Err(e) = run() {
+fn main() -> Result<()> {
+    run().inspect_err(|e| {
         // Use the alternate form (#) to ensure anyhow errors are printed with their cause in
         // the same line, making both context and cause visible in logcat.
         error!("{e:#}")
-    }
+    })
+}
+
+fn wait_for_package_manager_service() -> Strong<dyn IPackageManagerProxyAsync<Tokio>> {
+    let package_manager_proxy_name =
+        <BpPackageManagerProxy as IPackageManagerProxy>::get_descriptor().to_owned() + "/default";
+    debug!("Waiting for PackageManagerProxy service...");
+    binder::wait_for_interface::<dyn IPackageManagerProxyAsync<Tokio>>(&package_manager_proxy_name)
+        .unwrap()
+}
+
+fn register_identity_verifier(
+    tokio_runtime: Arc<Runtime>,
+    package_manager_proxy: Strong<dyn IPackageManagerProxyAsync<Tokio>>,
+) -> Result<()> {
+    let descriptor =
+        <BpIdentityVerifier as IIdentityVerifier>::get_descriptor().to_owned() + "/default";
+    let service = BnIdentityVerifier::new_async_binder(
+        IdentityVerifier::new(package_manager_proxy),
+        binder_rt(tokio_runtime),
+        binder_features(),
+    );
+    binder::add_service(&descriptor, service.as_binder())
+        .with_context(|| "Couldn't register Binder Server for IIdentityVerifier".to_string())?;
+    Ok(())
 }
 
 fn run() -> Result<()> {
@@ -32,5 +67,27 @@ fn run() -> Result<()> {
 
     info!("Starting SDV Runtime Service for IVI");
 
+    let tokio_runtime =
+        Arc::new(tokio::runtime::Builder::new_current_thread().enable_all().build()?);
+    binder::ProcessState::start_thread_pool();
+
+    let package_manager_proxy = wait_for_package_manager_service();
+    info!("Connected to PackageManagerProxy");
+    register_identity_verifier(tokio_runtime.clone(), package_manager_proxy)?;
+    info!("IIdentityVerifier running...");
+
+    // Avoid the process from exiting by having the main thread also running binder tasks.
+    binder::ProcessState::join_thread_pool();
+
     Ok(())
+}
+
+#[inline]
+fn binder_rt(tokio_runtime: Arc<Runtime>) -> TokioRuntime<Arc<Runtime>> {
+    TokioRuntime(tokio_runtime)
+}
+
+#[inline]
+fn binder_features() -> binder::BinderFeatures {
+    BinderFeatures::default()
 }
