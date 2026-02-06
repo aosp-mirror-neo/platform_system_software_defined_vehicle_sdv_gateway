@@ -25,7 +25,6 @@ cc_defaults {
         "google.sdv.data_tunnel-V2-ndk",
         "google.sdv.gateway-V3-ndk",
         "google.sdv.identity-V2-ndk",
-        "google.sdv.identity.internal-V1-ndk",
         "google.sdv.packagemanagerproxy-V1-ndk",
         "google.sdv.privileged.gatewaynetworking-V2-ndk",
         "google.sdv.privileged.identity-V2-ndk",

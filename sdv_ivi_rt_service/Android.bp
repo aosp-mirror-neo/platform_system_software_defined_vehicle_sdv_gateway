@@ -22,9 +22,15 @@ rust_defaults {
     defaults: [
     ],
     rustlibs: [
+        "google.sdv.identity.internal-V1-rust",
+        "google.sdv.identity-V2-rust",
+        "google.sdv.packagemanagerproxy-V1-rust",
         "libanyhow",
         "liblog_rust",
         "libsdv_log_rust",
+    ],
+    proc_macros: [
+        "libasync_trait",
     ],
 }
 
@@ -33,6 +39,13 @@ rust_defaults {
     srcs: ["srcs/main.rs"],
     defaults: [
         "sdv_ivi_rt@rust_defaults",
+    ],
+    rustlibs: [
+        "libbinder_rs",
+        "libbinder_tokio_rs",
+        "librustutils",
+        "libsdv_status_rs",
+        "libtokio",
     ],
     prefer_rlib: true,
 }
@@ -43,4 +56,14 @@ rust_binary {
         "sdv_ivi_rt_binary_defaults",
     ],
     system_ext_specific: true,
+}
+
+rust_test {
+    name: "sdv_ivi_rt_service_test",
+    defaults: [
+        "sdv_ivi_rt_binary_defaults",
+    ],
+    rustlibs: [
+        "libmockall",
+    ],
 }

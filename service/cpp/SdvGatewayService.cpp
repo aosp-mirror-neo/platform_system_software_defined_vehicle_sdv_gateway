@@ -18,7 +18,6 @@
 
 #include "SdvGatewayService.h"
 
-#include "IdentityVerifier.h"
 #include "IdentityVerifierImpl.h"
 #include "PrivilegedGatewayNetworking.h"
 #include "SdvGateway.h"
@@ -183,14 +182,6 @@ void startAllSdvGatewayServices(
     auto identityVerifier =
             std::make_shared<IdentityVerifierImpl>(gatewayContext->getSdvGatewayConfig(), nullptr);
     identityVerifier->init();
-    auto identityVerifierService = IdentityVerifier::startService(identityVerifier);
-    if (!identityVerifierService.ok()) {
-        ALOGE("IdentityVerifier service failed to start: %s",
-              identityVerifierService.error().message().c_str());
-        // TODO: b/453984640 - Implement consistent behaviour for terminating started services in
-        // case of error. All started services should should be terminated before the exit.
-        exit(identityVerifierService.error().code());
-    }
     gatewayContext->setIdentityVerifier(identityVerifier);
 
     // Start the SdvGateway service
@@ -212,7 +203,6 @@ void shutdownAllSdvGatewayServices(std::function<void()> dtAgentShutdownFunc) {
         gIsDtAgentCreated = false;
     }
     PrivilegedGatewayNetworking::terminateService();
-    IdentityVerifier::terminateService();
 }
 
 }  // namespace google::sdv::gateway

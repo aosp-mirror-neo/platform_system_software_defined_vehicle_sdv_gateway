@@ -35,6 +35,9 @@
     },
     {
       "name": "sdv_ivi_core_services_unit_libsdvgatewayclient_conversion_jni_c_test"
+    },
+    {
+      "name": "sdv_ivi_rt_service_test"
     }
   ],
   "sdv_ivi_javatests_presubmit": [

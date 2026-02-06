@@ -68,9 +68,9 @@ public:
                  std::vector<uint8_t>* out_message),
                 (override));
 
-    MOCK_METHOD(ndk::ScopedAStatus, GetLastChannelMessage,
+    MOCK_METHOD(ndk::ScopedAStatus, GetLastMessageByTopic,
                 (const ::aidl::google::sdv::service_discovery::common::UnitType& in_unitType,
-                 const std::string& in_channelName, std::vector<uint8_t>* out_message),
+                 const std::string& in_topicName, std::vector<uint8_t>* out_message),
                 (override));
 };
 
