@@ -20,7 +20,6 @@ use anyhow::{Context, Result};
 use binder::{BinderFeatures, Strong};
 use binder_tokio::{Tokio, TokioRuntime};
 use log::{debug, error, info};
-use std::sync::Arc;
 use tokio::runtime::Runtime;
 
 use crate::identity_verifier::IdentityVerifier;
@@ -47,7 +46,7 @@ fn wait_for_package_manager_service() -> Strong<dyn IPackageManagerProxyAsync<To
 }
 
 fn register_identity_verifier(
-    tokio_runtime: Arc<Runtime>,
+    tokio_runtime: &Runtime,
     package_manager_proxy: Strong<dyn IPackageManagerProxyAsync<Tokio>>,
 ) -> Result<()> {
     let descriptor =
@@ -67,13 +66,12 @@ fn run() -> Result<()> {
 
     info!("Starting SDV Runtime Service for IVI");
 
-    let tokio_runtime =
-        Arc::new(tokio::runtime::Builder::new_current_thread().enable_all().build()?);
+    let tokio_runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     binder::ProcessState::start_thread_pool();
 
     let package_manager_proxy = wait_for_package_manager_service();
     info!("Connected to PackageManagerProxy");
-    register_identity_verifier(tokio_runtime.clone(), package_manager_proxy)?;
+    register_identity_verifier(&tokio_runtime, package_manager_proxy)?;
     info!("IIdentityVerifier running...");
 
     // Avoid the process from exiting by having the main thread also running binder tasks.
@@ -83,8 +81,9 @@ fn run() -> Result<()> {
 }
 
 #[inline]
-fn binder_rt(tokio_runtime: Arc<Runtime>) -> TokioRuntime<Arc<Runtime>> {
-    TokioRuntime(tokio_runtime)
+fn binder_rt(tokio_runtime: &Runtime) -> TokioRuntime<tokio::runtime::Handle> {
+    // Note: tokio::runtime::Handle is ref counted internally.
+    TokioRuntime(tokio_runtime.handle().clone())
 }
 
 #[inline]
