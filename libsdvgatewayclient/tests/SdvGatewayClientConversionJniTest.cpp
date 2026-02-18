@@ -91,6 +91,11 @@ protected:
     jfieldID metadataValueHolderField = reinterpret_cast<jfieldID>(102);
     jfieldID messageSizeBytesField = reinterpret_cast<jfieldID>(103);
     jfieldID messageCountField = reinterpret_cast<jfieldID>(104);
+    jfieldID topicNameField = reinterpret_cast<jfieldID>(105);
+
+    // JString pointers for mock expectations (these don't hold actual string data, just
+    // identifiers)
+    jstring topicNameJstring = reinterpret_cast<jstring>(0x4001);
 
     void SetUp() override {
         mockEnv = std::make_unique<MockJNIEnv>();
@@ -105,6 +110,8 @@ protected:
                 .WillRepeatedly(Return(messageSizeBytesField));
         EXPECT_CALL(*mockEnv, GetFieldID(fakeJclass, "messageCount", "I"))
                 .WillRepeatedly(Return(messageCountField));
+        EXPECT_CALL(*mockEnv, GetFieldID(fakeJclass, "topicName", "Ljava/lang/String;"))
+                .WillRepeatedly(Return(topicNameField));
     }
 };
 
@@ -118,6 +125,7 @@ TEST_F(JniPublisherUnitMetadataTest, ParsesAllFieldsCorrectly) {
     const std::vector<uint8_t> expectedMetadataValueHolder = {0x01, 0x02, 0x03, 0x04};
     const int expectedMessageSizeBytes = 1024;
     const int expectedMessageCount = 500;
+    const std::string expectedTopicName = "i_love_topics";
 
     // Mock byte array and its content
     jbyte byteData[] = {1, 2, 3, 4};  // Matches expectedMetadataValueHolder
@@ -139,6 +147,10 @@ TEST_F(JniPublisherUnitMetadataTest, ParsesAllFieldsCorrectly) {
             .WillRepeatedly(Return(expectedMessageSizeBytes));  // messageSizeBytes
     EXPECT_CALL(*mockEnv, GetIntField(stubObject, messageCountField))
             .WillRepeatedly(Return(expectedMessageCount));  // messageCount
+    EXPECT_CALL(*mockEnv, GetObjectField(stubObject, topicNameField))
+            .WillOnce(Return(topicNameJstring));
+    EXPECT_CALL(*mockEnv, GetStringUTFChars(topicNameJstring, nullptr))
+            .WillOnce(Return(expectedTopicName.c_str()));
 
     // Call the function under test
     auto result = jniPublisherUnitMetadataFromJobject(&*mockEnv, stubObject);
@@ -149,6 +161,7 @@ TEST_F(JniPublisherUnitMetadataTest, ParsesAllFieldsCorrectly) {
     EXPECT_EQ(result->metadataValueHolder, expectedMetadataValueHolder);
     EXPECT_EQ(result->messageSizeBytes, expectedMessageSizeBytes);
     EXPECT_EQ(result->messageCount, expectedMessageCount);
+    EXPECT_EQ(result->topicName, expectedTopicName);
 }
 
 TEST_F(JniPublisherUnitMetadataTest, HandlesNullMetadataValueHolder) {
@@ -156,6 +169,7 @@ TEST_F(JniPublisherUnitMetadataTest, HandlesNullMetadataValueHolder) {
     const int expectedMetadataVersion = 5;
     const int expectedMessageSizeBytes = 2048;
     const int expectedMessageCount = 1000;
+    const std::string expectedTopicName = "i_love_topics";
 
     // Set up expectations: metadataValueHolder is null
     EXPECT_CALL(*mockEnv, GetIntField(stubObject, metadataVersionField))
@@ -166,6 +180,10 @@ TEST_F(JniPublisherUnitMetadataTest, HandlesNullMetadataValueHolder) {
             .WillRepeatedly(Return(expectedMessageSizeBytes));
     EXPECT_CALL(*mockEnv, GetIntField(stubObject, messageCountField))
             .WillRepeatedly(Return(expectedMessageCount));
+    EXPECT_CALL(*mockEnv, GetObjectField(stubObject, topicNameField))
+            .WillOnce(Return(topicNameJstring));
+    EXPECT_CALL(*mockEnv, GetStringUTFChars(topicNameJstring, nullptr))
+            .WillOnce(Return(expectedTopicName.c_str()));
 
     // No calls expected for GetArrayLength, GetByteArrayElements, ReleaseByteArrayElements
 
@@ -178,6 +196,7 @@ TEST_F(JniPublisherUnitMetadataTest, HandlesNullMetadataValueHolder) {
     EXPECT_TRUE(result->metadataValueHolder.empty());  // Should be empty
     EXPECT_EQ(result->messageSizeBytes, expectedMessageSizeBytes);
     EXPECT_EQ(result->messageCount, expectedMessageCount);
+    EXPECT_EQ(result->topicName, expectedTopicName);
 }
 
 TEST_F(JniPublisherUnitMetadataTest, HandlesEmptyMetadataValueHolder) {
@@ -185,6 +204,7 @@ TEST_F(JniPublisherUnitMetadataTest, HandlesEmptyMetadataValueHolder) {
     const std::vector<uint8_t> expectedMetadataValueHolder = {};
     const int expectedMessageSizeBytes = 512;
     const int expectedMessageCount = 250;
+    const std::string expectedTopicName = "i_love_topics";
 
     jbyteArray stubByteArray_empty = reinterpret_cast<jbyteArray>(0xAAAA);
 
@@ -202,6 +222,10 @@ TEST_F(JniPublisherUnitMetadataTest, HandlesEmptyMetadataValueHolder) {
             .WillRepeatedly(Return(expectedMessageSizeBytes));
     EXPECT_CALL(*mockEnv, GetIntField(stubObject, messageCountField))
             .WillRepeatedly(Return(expectedMessageCount));
+    EXPECT_CALL(*mockEnv, GetObjectField(stubObject, topicNameField))
+            .WillOnce(Return(topicNameJstring));
+    EXPECT_CALL(*mockEnv, GetStringUTFChars(topicNameJstring, nullptr))
+            .WillOnce(Return(expectedTopicName.c_str()));
 
     // Call the function under test
     auto result = jniPublisherUnitMetadataFromJobject(&*mockEnv, stubObject);
@@ -212,6 +236,7 @@ TEST_F(JniPublisherUnitMetadataTest, HandlesEmptyMetadataValueHolder) {
     EXPECT_TRUE(result->metadataValueHolder.empty());  // Should be empty
     EXPECT_EQ(result->messageSizeBytes, expectedMessageSizeBytes);
     EXPECT_EQ(result->messageCount, expectedMessageCount);
+    EXPECT_EQ(result->topicName, expectedTopicName);
 }
 
 TEST_F(JniPublisherUnitMetadataTest, HandlesZeroIntFields) {
@@ -221,6 +246,7 @@ TEST_F(JniPublisherUnitMetadataTest, HandlesZeroIntFields) {
     const std::vector<uint8_t> expectedMetadataValueHolder = {0x0A, 0x0B};
     const int expectedMessageSizeBytes = 0;  // Will be skipped and remain 0
     const int expectedMessageCount = 0;      // Will be skipped and remain 0
+    const std::string expectedTopicName = "i_love_topics";
 
     jbyte byteData[] = {10, 11};
     jbyteArray stubByteArray = reinterpret_cast<jbyteArray>(byteData);
@@ -237,6 +263,10 @@ TEST_F(JniPublisherUnitMetadataTest, HandlesZeroIntFields) {
             .WillOnce(Return(0));  // Return 0
     EXPECT_CALL(*mockEnv, GetIntField(stubObject, messageCountField))
             .WillOnce(Return(0));  // Return 0
+    EXPECT_CALL(*mockEnv, GetObjectField(stubObject, topicNameField))
+            .WillOnce(Return(topicNameJstring));
+    EXPECT_CALL(*mockEnv, GetStringUTFChars(topicNameJstring, nullptr))
+            .WillOnce(Return(expectedTopicName.c_str()));
 
     auto result = jniPublisherUnitMetadataFromJobject(&*mockEnv, stubObject);
 
@@ -245,6 +275,7 @@ TEST_F(JniPublisherUnitMetadataTest, HandlesZeroIntFields) {
     EXPECT_EQ(result->metadataValueHolder, expectedMetadataValueHolder);
     EXPECT_EQ(result->messageSizeBytes, 0);  // Should remain default 0
     EXPECT_EQ(result->messageCount, 0);      // Should remain default 0
+    EXPECT_EQ(result->topicName, expectedTopicName);
 }
 
 TEST_F(JniPublisherUnitMetadataTest, HandlesAllFieldsDefaultValues) {
@@ -254,6 +285,7 @@ TEST_F(JniPublisherUnitMetadataTest, HandlesAllFieldsDefaultValues) {
             .WillOnce(Return(nullptr));  // Null byte array
     EXPECT_CALL(*mockEnv, GetIntField(stubObject, messageSizeBytesField)).WillOnce(Return(0));
     EXPECT_CALL(*mockEnv, GetIntField(stubObject, messageCountField)).WillOnce(Return(0));
+    EXPECT_CALL(*mockEnv, GetObjectField(stubObject, topicNameField)).WillOnce(Return(nullptr));
 
     auto result = jniPublisherUnitMetadataFromJobject(&*mockEnv, stubObject);
 
@@ -262,6 +294,7 @@ TEST_F(JniPublisherUnitMetadataTest, HandlesAllFieldsDefaultValues) {
     EXPECT_TRUE(result->metadataValueHolder.empty());
     EXPECT_EQ(result->messageSizeBytes, 0);
     EXPECT_EQ(result->messageCount, 0);
+    EXPECT_TRUE(result->topicName.empty());
 }
 
 class JniRpcCredentialsTest : public testing::Test {
@@ -1470,8 +1503,8 @@ protected:
             const JniPublisherUnitMetadata& expectedMetadata, jfieldID metadataVersionField,
             jfieldID metadataValueHolderField, jfieldID messageSizeBytesField,
             jfieldID messageCountField,
-            jbyteArray metadataValueHolderJbyteArray  // mock JbyteArray
-    ) {
+            jbyteArray metadataValueHolderJbyteArray,  // mock JbyteArray
+            jfieldID topicNameField, jstring topicNameJstring) {
         EXPECT_CALL(mockEnv, GetObjectClass(publisherMetadataJobject))
                 .WillRepeatedly(Return(publisherMetadataJclass));
         ExpectGetIntField(publisherMetadataJclass, publisherMetadataJobject, "metadataVersion",
@@ -1483,6 +1516,8 @@ protected:
                           expectedMetadata.messageSizeBytes, messageSizeBytesField);
         ExpectGetIntField(publisherMetadataJclass, publisherMetadataJobject, "messageCount",
                           expectedMetadata.messageCount, messageCountField);
+        ExpectGetStringField(publisherMetadataJclass, publisherMetadataJobject, "topicName",
+                             expectedMetadata.topicName, topicNameField, topicNameJstring);
     }
 
     // Helper to mock the JNI calls made by jniRpcServerUnitMetadataFromJobject
@@ -1596,6 +1631,8 @@ TEST_F(JniServiceUnitDefinitionFromJobjectTest, ParsesAllFieldsCorrectly) {
     jbyteArray metadataValueHolderJbyteArrayPublisher = reinterpret_cast<jbyteArray>(0x9100);
     jfieldID messageSizeBytesFieldPublisher = reinterpret_cast<jfieldID>(0x9003);
     jfieldID messageCountFieldPublisher = reinterpret_cast<jfieldID>(0x9004);
+    jfieldID topicNameFieldPublisher = reinterpret_cast<jfieldID>(0x9005);
+    jstring topicNameJstring = reinterpret_cast<jstring>(0x9006);
 
     ExpectJniPublisherUnitMetadataParsing(jPublisherUnitMetadataObject, jPublisherUnitMetadataClass,
                                           expectedDefinition.publisherUnitMetadata,
@@ -1603,7 +1640,8 @@ TEST_F(JniServiceUnitDefinitionFromJobjectTest, ParsesAllFieldsCorrectly) {
                                           metadataValueHolderFieldPublisher,
                                           messageSizeBytesFieldPublisher,
                                           messageCountFieldPublisher,
-                                          metadataValueHolderJbyteArrayPublisher);
+                                          metadataValueHolderJbyteArrayPublisher,
+                                          topicNameFieldPublisher, topicNameJstring);
 
     // --- Mock JNI calls for nested jniRpcServerUnitMetadataFromJobject ---
     jfieldID metadataVersionFieldRpc = reinterpret_cast<jfieldID>(0xA001);
@@ -1688,6 +1726,8 @@ TEST_F(JniServiceUnitDefinitionFromJobjectTest, HandlesSomeNestedObjectsNull) {
     jbyteArray metadataValueHolderJbyteArrayPublisher = reinterpret_cast<jbyteArray>(0xD100);
     jfieldID messageSizeBytesFieldPublisher = reinterpret_cast<jfieldID>(0xD003);
     jfieldID messageCountFieldPublisher = reinterpret_cast<jfieldID>(0xD004);
+    jfieldID topicNameFieldPublisher = reinterpret_cast<jfieldID>(0xD005);
+    jstring topicNameJstring = reinterpret_cast<jstring>(0xD006);
 
     ExpectJniPublisherUnitMetadataParsing(jPublisherUnitMetadataObject, jPublisherUnitMetadataClass,
                                           expectedDefinition.publisherUnitMetadata,
@@ -1695,7 +1735,8 @@ TEST_F(JniServiceUnitDefinitionFromJobjectTest, HandlesSomeNestedObjectsNull) {
                                           metadataValueHolderFieldPublisher,
                                           messageSizeBytesFieldPublisher,
                                           messageCountFieldPublisher,
-                                          metadataValueHolderJbyteArrayPublisher);
+                                          metadataValueHolderJbyteArrayPublisher,
+                                          topicNameFieldPublisher, topicNameJstring);
 
     // Call the function under test
     auto result = jniServiceUnitDefinitionFromJobject(&mockEnv, inputJobject);

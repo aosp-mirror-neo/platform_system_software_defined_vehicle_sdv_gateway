@@ -27,6 +27,8 @@
 #include <android/binder_manager.h>
 #include <android/binder_process.h>
 
+#include <algorithm>
+
 // The C client struct is declared out of the SDV Gateway client's namespace
 struct ASDVGateway_Client {
     std::unique_ptr<android::sdv::gateway::client::SdvGatewayClientImpl> impl;
@@ -512,6 +514,27 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByName(
                                              outRpcCredentials, outStatus);
 }
 
+ASDVGateway_CreatePublicationParamsV2_t convertCreatePublicationParamsToV2(
+        const ASDVGateway_CreatePublicationParams_t* v1) {
+    ASDVGateway_CreatePublicationParamsV2_t v2;
+
+    std::ranges::copy(v1->serviceUnitName, v2.serviceUnitName);
+
+    std::ranges::copy(v1->unitType.sdvPackageName, v2.unitType.sdvPackageName);
+    std::ranges::copy(v1->unitType.serviceBundleName, v2.unitType.serviceBundleName);
+    std::ranges::copy(v1->unitType.unitTypeName, v2.unitType.unitTypeName);
+
+    v2.publisherUnitMetadata.version = v1->publisherUnitMetadata.version;
+    v2.publisherUnitMetadata.messageSizeBytes = v1->publisherUnitMetadata.messageSizeBytes;
+    v2.publisherUnitMetadata.messageCount = v1->publisherUnitMetadata.messageCount;
+    // That's the only difference between V1 and V2: V1 does not have topicName.
+    std::ranges::fill(v2.publisherUnitMetadata.topicName, '\0');
+
+    v2.applicationMetadata = v1->applicationMetadata;
+
+    return v2;
+}
+
 ASDVGateway_StatusCode_t ASDVGateway_Client_createPublication(
         const ASDVGateway_Client* client,
         const ASDVGateway_CreatePublicationParams_t* createPublicationParams,
@@ -522,9 +545,31 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_createPublication(
         return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
                                       outStatus);
     }
+    if (createPublicationParams == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "createPublicationParams is null", outStatus);
+    }
 
-    return client->impl->createPublication(createPublicationParams, outPublicationMetadata,
-                                           outStatus);
+    ASDVGateway_CreatePublicationParamsV2_t createPublicationParamsV2 =
+            convertCreatePublicationParamsToV2(createPublicationParams);
+
+    return client->impl->createPublicationV2(&createPublicationParamsV2, outPublicationMetadata,
+                                             outStatus);
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_createPublicationV2(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_CreatePublicationParamsV2_t* createPublicationParams,
+        ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
+        ASDVGateway_Status_t* outStatus) {
+    fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                      outStatus);
+    }
+
+    return client->impl->createPublicationV2(createPublicationParams, outPublicationMetadata,
+                                             outStatus);
 }
 
 ASDVGateway_StatusCode_t ASDVGateway_Client_destroyPublication(ASDVGateway_Client* client,

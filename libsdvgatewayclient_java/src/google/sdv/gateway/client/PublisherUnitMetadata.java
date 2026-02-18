@@ -28,6 +28,9 @@ public final class PublisherUnitMetadata {
   /** The value holder property for the Data Tunnel publication */
   public final byte[] valueHolder;
 
+  /** The name of the topic this publisher will send messages to. */
+  public final String topicName;
+
   /**
    * Creates the publisher unit metadata used by Data Tunnel publications.
    *
@@ -39,10 +42,26 @@ public final class PublisherUnitMetadata {
    */
   public PublisherUnitMetadata(
       int version, int messageSizeBytes, int messageCount, byte[] valueHolder) {
+    this(version, messageSizeBytes, messageCount, valueHolder, /* topicName = */ "");
+  }
+
+  /**
+   * Creates the publisher unit metadata used by Data Tunnel publications.
+   *
+   * @param version of the publisher service unit.
+   * @param messageSizeBytes the number of bytes contained in each Data Tunnel message.
+   * @param messageCount the maximum number of messages of the Data Tunnel publication.
+   * @param valueHolder a metadata byte array for the Data Tunnel publication service that can be
+   *     read by subscribers.
+   * @param topicName The name of the topic this publisher will send messages to.
+   */
+  public PublisherUnitMetadata(
+      int version, int messageSizeBytes, int messageCount, byte[] valueHolder, String topicName) {
     this.version = version;
     this.messageSizeBytes = messageSizeBytes;
     this.messageCount = messageCount;
     this.valueHolder = valueHolder;
+    this.topicName = topicName;
   }
 
   @Override
@@ -62,6 +81,9 @@ public final class PublisherUnitMetadata {
         sb.append(String.format("%02X ", b));
       }
     }
+    sb.append(", topicName: \"");
+    sb.append(topicName);
+    sb.append("\"");
     return sb.toString();
   }
 }

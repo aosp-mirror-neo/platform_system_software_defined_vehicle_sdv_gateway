@@ -1851,8 +1851,8 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::unsubscribeFromPublication(
                                                   outStatus);
 }
 
-ASDVGateway_StatusCode_t SdvGatewayClientImpl::createPublication(
-        const ASDVGateway_CreatePublicationParams_t* params,
+ASDVGateway_StatusCode_t SdvGatewayClientImpl::createPublicationV2(
+        const ASDVGateway_CreatePublicationParamsV2_t* params,
         ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
         ASDVGateway_Status_t* outStatus) {
     if (params == nullptr) {
@@ -1889,6 +1889,7 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::createPublication(
                                                 params->publisherUnitMetadata.messageSizeBytes),
                                         .message_count = static_cast<int32_t>(
                                                 params->publisherUnitMetadata.messageCount),
+                                        .topic_name = params->publisherUnitMetadata.topicName,
                                 },
                                 std::vector<uint8_t>(params->applicationMetadata.valueHolder,
                                                      params->applicationMetadata.valueHolder +

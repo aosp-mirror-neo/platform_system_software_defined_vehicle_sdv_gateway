@@ -288,6 +288,16 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_createPublication(
                                                    outPublicationMetadata, outStatus);
 }
 
+ASDVGateway_StatusCode_t ASDVGateway_Client_createPublicationV2(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_CreatePublicationParamsV2_t* createPublicationParams,
+        ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
+        ASDVGateway_Status_t* outStatus) {
+    return MockLibSdvgatewayClient::instance
+            ->ASDVGateway_Client_createPublicationV2(client, createPublicationParams,
+                                                     outPublicationMetadata, outStatus);
+}
+
 ASDVGateway_StatusCode_t ASDVGateway_Client_destroyPublication(ASDVGateway_Client* client,
                                                                int32_t publicationId,
                                                                ASDVGateway_Status_t* outStatus) {

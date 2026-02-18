@@ -647,12 +647,12 @@ void nativeUnregisterRpcServer(JNIEnv* env, jobject /*obj*/, jstring jServiceUni
 }
 
 jlong nativeCreatePublication(JNIEnv* env, jobject /*obj*/, jobject jServiceUnitDefinition) {
-    ASDVGateway_CreatePublicationParams_t params;
+    ASDVGateway_CreatePublicationParamsV2_t params;
     std::vector<uint8_t> valueHolderBuffer;
     StatusWithErrorMsg statusWithErrorMsg;
-    fillCreatePublicationParamsFromServiceUnitDefinitionJobject(env, jServiceUnitDefinition,
-                                                                &params, &valueHolderBuffer,
-                                                                &statusWithErrorMsg);
+    fillCreatePublicationParamsV2FromServiceUnitDefinitionJobject(env, jServiceUnitDefinition,
+                                                                  &params, &valueHolderBuffer,
+                                                                  &statusWithErrorMsg);
     if (throwSdvGatewayRuntimeExceptionIfErrorStatus(env, statusWithErrorMsg)) {
         return 0;
     }
@@ -663,8 +663,8 @@ jlong nativeCreatePublication(JNIEnv* env, jobject /*obj*/, jobject jServiceUnit
     }
 
     ASDVGateway_PublicationMetadata_t metadata;
-    ASDVGateway_Client_createPublication(gSdvGatewayClient, &params, &metadata,
-                                         &statusWithErrorMsg);
+    ASDVGateway_Client_createPublicationV2(gSdvGatewayClient, &params, &metadata,
+                                           &statusWithErrorMsg);
     if (throwSdvGatewayRuntimeExceptionIfErrorStatus(env, statusWithErrorMsg)) {
         return 0;
     }

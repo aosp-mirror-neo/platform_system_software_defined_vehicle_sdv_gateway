@@ -17,8 +17,10 @@ package google.sdv.gateway.client {
 
   public final class PublisherUnitMetadata {
     ctor public PublisherUnitMetadata(int, int, int, byte[]);
+    ctor public PublisherUnitMetadata(int, int, int, byte[], String);
     field public final int messageCount;
     field public final int messageSizeBytes;
+    field public final String topicName;
     field public final byte[] valueHolder;
     field public final int version;
   }
