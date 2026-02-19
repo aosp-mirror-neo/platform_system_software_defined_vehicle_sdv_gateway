@@ -1264,7 +1264,7 @@ TEST_F(SdvGatewayClientTest,
        VerifyRpcClientAuthorizationSucceedsWhenInputIsValidAndClientAuthorized) {
     const std::string clientFqinHeader =
             "instance1:com.sdv.oem.user_preferences.UserPreferencesServiceBundle/default";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
     EXPECT_CALL(*mAuthzService,
                 isAuthorized(Eq(ServiceFqin{
                                      .sdvVmName = "instance1",
@@ -1294,7 +1294,7 @@ TEST_F(SdvGatewayClientTest,
        VerifyRpcClientAuthorizationDeniesPermissionWhenInputIsValidAndClientNotAuthorized) {
     const std::string clientFqinHeader =
             "instance1:com.sdv.oem.user_preferences.UserPreferencesServiceBundle/default";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
     EXPECT_CALL(*mAuthzService,
                 isAuthorized(Eq(ServiceFqin{
                                      .sdvVmName = "instance1",
@@ -1323,7 +1323,7 @@ TEST_F(SdvGatewayClientTest,
 TEST_F(SdvGatewayClientTest, VerifyRpcClientAuthorizationReturnsErrorWhenAuthzServiceCallFails) {
     const std::string clientFqinHeader =
             "instance1:com.sdv.oem.user_preferences.UserPreferencesServiceBundle/default";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
     EXPECT_CALL(*mAuthzService,
                 isAuthorized(Eq(ServiceFqin{
                                      .sdvVmName = "instance1",
@@ -2409,7 +2409,7 @@ TEST_F(SdvGatewayClientSecureRpcTest,
             "hflu85dvl68g1favfb62q3gdibp8ddiachk60nf523qj9o8v7vog";
     const std::string clientFqinHeader =
             "instance1:com.sdv.oem.user_preferences.UserPreferencesServiceBundle/default";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
     EXPECT_CALL(*mAuthzService,
                 isAuthorized(Eq(ServiceFqin{
                                      .sdvVmName = "instance1",
@@ -2437,7 +2437,7 @@ TEST_F(SdvGatewayClientSecureRpcTest,
 TEST_F(SdvGatewayClientSecureRpcTest, VerifyRpcClientAuthorizationReturnsErrorWhenClientSanIsNull) {
     const std::string clientFqinHeader =
             "instance1:com.sdv.oem.user_preferences.UserPreferencesServiceBundle/default";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
 
     const auto returnStatusCode =
             ASDVGateway_Client_verifyRpcClientAuthorization(mClient,
@@ -2459,7 +2459,7 @@ TEST_F(SdvGatewayClientSecureRpcTest,
     const std::string clientSubjectAlternativeName = "";
     const std::string clientFqinHeader =
             "instance1:com.sdv.oem.user_preferences.UserPreferencesServiceBundle/default";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
 
     const auto returnStatusCode =
             ASDVGateway_Client_verifyRpcClientAuthorization(mClient,
@@ -2479,7 +2479,7 @@ TEST_F(SdvGatewayClientSecureRpcTest,
        VerifyRpcClientAuthorizationReturnsErrorWhenClientFqinHeaderIsNull) {
     const std::string clientSubjectAlternativeName =
             "hflu85dvl68g1favfb62q3gdibp8ddiachk60nf523qj9o8v7vog";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
 
     const auto returnStatusCode =
             ASDVGateway_Client_verifyRpcClientAuthorization(mClient,
@@ -2500,7 +2500,7 @@ TEST_F(SdvGatewayClientSecureRpcTest,
     const std::string clientSubjectAlternativeName =
             "hflu85dvl68g1favfb62q3gdibp8ddiachk60nf523qj9o8v7vog";
     const std::string clientFqinHeader = "";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
 
     const auto returnStatusCode =
             ASDVGateway_Client_verifyRpcClientAuthorization(mClient,
@@ -2566,7 +2566,7 @@ TEST_F(SdvGatewayClientSecureRpcTest,
             "hflu85dvl68g1favfb62q3gdibp8ddiachk60nf523qj9o8v7vog";
     const std::string clientFqinHeader =
             "instance1:com.sdv.oem.user_preferences.UserPreferencesServiceBundle/default";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
     EXPECT_CALL(*mAuthzService,
                 isAuthorized(Eq(ServiceFqin{
                                      .sdvVmName = "instance1",
@@ -2596,7 +2596,7 @@ TEST_F(SdvGatewayClientSecureRpcTest,
     const std::string clientSubjectAlternativeName = "doesnotmatchthesanofthecert";
     const std::string clientFqinHeader =
             "instance1:com.sdv.oem.user_preferences.UserPreferencesServiceBundle/default";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
     EXPECT_CALL(*mAuthzService, isAuthorized(_, _, _, _)).Times(0);
     ;
 
