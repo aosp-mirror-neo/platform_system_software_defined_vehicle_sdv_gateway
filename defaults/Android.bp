@@ -14,6 +14,7 @@
 
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
+    default_visibility: ["//visibility:private"],
 }
 
 cc_defaults {
@@ -25,6 +26,7 @@ cc_defaults {
         "-Werror",
         "-Wunused",
     ],
+    defaults_visibility: ["//system/software_defined_vehicle/sdv_gateway:__subpackages__"],
 }
 
 cc_defaults {
@@ -47,6 +49,7 @@ cc_defaults {
         "liblog",
         "libsdv_dt_core",
     ],
+    defaults_visibility: ["//system/software_defined_vehicle/sdv_gateway:__subpackages__"],
 }
 
 apex_defaults {
@@ -58,4 +61,5 @@ apex_defaults {
     file_contexts: "file_contexts",
     min_sdk_version: "35",
     vendor: true,
+    defaults_visibility: ["//system/software_defined_vehicle/sdv_gateway:__subpackages__"],
 }

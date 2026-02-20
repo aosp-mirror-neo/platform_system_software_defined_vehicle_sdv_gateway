@@ -16,8 +16,6 @@
 
 #pragma once
 
-#include <android/binder_ibinder.h>
-
 #include <stdint.h>
 
 #ifdef __cplusplus

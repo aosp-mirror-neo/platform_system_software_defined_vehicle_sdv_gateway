@@ -14,6 +14,7 @@
 
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
+    default_visibility: ["//visibility:private"],
 }
 
 prebuilt_etc {
@@ -37,4 +38,5 @@ apex {
         "allowed_privapp_com.android.testapp.sdvcarmonitor_vendor",
         "native_sdv_gateway_test_app.rc",
     ],
+    visibility: ["//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi"],
 }
