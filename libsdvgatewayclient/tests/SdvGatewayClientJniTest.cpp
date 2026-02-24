@@ -805,7 +805,7 @@ TEST_F(SdvGatewayJniTest,
 TEST_F(SdvGatewayJniTest, NativeVerifyRpcClientAuthorizationWhenUnderlyingCallSucceed) {
     const std::string clientFqinHeader =
             "instance1:com.sdv.oem.user_preferences.UserPreferencesServiceBundle/default";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
     const std::string clientSan = "some-san";
     jstring kClientSubjectAlternativeName = reinterpret_cast<jstring>(1);
     jstring kClientFqinHeader = reinterpret_cast<jstring>(2);
@@ -842,7 +842,7 @@ TEST_F(SdvGatewayJniTest,
        NativeVerifyRpcClientAuthorizationReturnsFalseWhenUnderlyingCallReturnsPermissionDenied) {
     const std::string clientFqinHeader =
             "instance1:com.sdv.oem.user_preferences.UserPreferencesServiceBundle/default";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
     const std::string clientSan = "some-san";
     jstring kClientSubjectAlternativeName = reinterpret_cast<jstring>(1);
     jstring kClientFqinHeader = reinterpret_cast<jstring>(2);
