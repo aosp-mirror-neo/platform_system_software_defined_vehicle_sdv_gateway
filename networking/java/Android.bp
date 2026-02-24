@@ -52,4 +52,5 @@ android_app {
     vendor: true,
     min_sdk_version: "35",
     required: ["allowed_privapp_com.google.sdv.gateway.networking"],
+    updatable: true,
 }
