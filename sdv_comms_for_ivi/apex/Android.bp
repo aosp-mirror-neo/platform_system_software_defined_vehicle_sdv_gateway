@@ -46,4 +46,5 @@ apex {
     jni_libs: [
         "libsdvgatewaynetworking_jni",
     ],
+    updatable: true,
 }

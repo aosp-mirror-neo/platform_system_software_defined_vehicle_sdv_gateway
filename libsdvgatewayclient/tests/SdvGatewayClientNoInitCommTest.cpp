@@ -123,7 +123,7 @@ TEST_F(SdvGatewayClientNotInitCommTest, FindRpcServerByNameReturnsError) {
 TEST_F(SdvGatewayClientNotInitCommTest, VerifyRpcClientAuthorizationReturnsError) {
     const std::string clientFqinHeader =
             "instance1:com.sdv.oem.user_preferences.UserPreferencesServiceBundle/default";
-    const std::string serviceUnitName = "com-sdv-google-user-preferences-view-change-notifier";
+    const std::string serviceUnitName = "com-android-sdv-user-preferences-view-change-notifier";
 
     const auto returnStatusCode =
             ASDVGateway_Client_verifyRpcClientAuthorization(mClient,
