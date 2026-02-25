@@ -70,7 +70,7 @@ cc_binary {
 }
 
 // This is an alternative binary for sdv_gateway that does not embed the
-// vintf fragment. This is required for the com.google.sdv.comms.apex module
+// vintf fragment. This is required for the com.android.sdv.comms.apex module
 // because when the fragment is embedded a build error in Android 15 is
 // triggered due to a mismatch of versions.
 // stem and a relative_install are used to avoid a path clashing with the

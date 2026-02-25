@@ -22,7 +22,7 @@
 # the `sample_dice_handover_file_vendor` string which makes init_open_dice load
 # /vendor/etc/sample_dice_handover_file.
 # TODO: b/409316775 - create a /dev/open-dice0 device on x86, and remove the command line arguments.
-service init_open_dice /apex/com.google.sdv.comms.init_open_dice/bin/init_open_dice \
+service init_open_dice /apex/com.android.sdv.comms.init_open_dice/bin/init_open_dice \
         ${ro.boot.sdv.init_open_dice.sample_file:-sample_dice_handover_file_vendor}
     class core
     disabled

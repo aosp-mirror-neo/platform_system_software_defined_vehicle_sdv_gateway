@@ -23,10 +23,10 @@ prebuilt_etc {
 }
 
 apex {
-    name: "com.google.sdv.comms_samples",
+    name: "com.android.sdv.comms_samples",
     defaults: ["defaults@sdv_comms_for_ivi_apex"],
-    key: "com.google.sdv.comms_samples.key",
-    certificate: ":com.google.sdv.comms_samples.certificate",
+    key: "com.android.sdv.comms_samples.key",
+    certificate: ":com.android.sdv.comms_samples.certificate",
     apps: [
         "SdvCarMonitorTestApp_vendor",
     ],

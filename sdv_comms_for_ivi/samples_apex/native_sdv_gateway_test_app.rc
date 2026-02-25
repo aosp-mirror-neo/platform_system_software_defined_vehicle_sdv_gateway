@@ -18,7 +18,7 @@
 # Using an AID with associated package names will cause sdv_gateway refuse to
 # register due to package name mismatch.
 
-service native_sdv_gateway_test_app /apex/com.google.sdv.comms_samples/bin/native_sdv_gateway_test_app
+service native_sdv_gateway_test_app /apex/com.android.sdv.comms_samples/bin/native_sdv_gateway_test_app
     class core
     disabled
     user nobody # nobody is the least privileged AID, OEM may use other AID when needed.

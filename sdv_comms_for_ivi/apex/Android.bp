@@ -18,16 +18,16 @@ package {
 }
 
 prebuilt_etc {
-    name: "com.google.sdv.comms.init.rc",
+    name: "com.android.sdv.comms.init.rc",
     src: "init.rc",
     installable: false,
 }
 
 apex {
-    name: "com.google.sdv.comms",
+    name: "com.android.sdv.comms",
     defaults: ["defaults@sdv_comms_for_ivi_apex"],
-    key: "com.google.sdv.comms.key",
-    certificate: ":com.google.sdv.comms.certificate",
+    key: "com.android.sdv.comms.key",
+    certificate: ":com.android.sdv.comms.certificate",
     binaries: [
         "rpcagent_vendor",
         // This alternative binary for sdv_gateway also
@@ -36,10 +36,11 @@ apex {
         // in the Android 15 target.
         "sdv_gateway_for_a15",
         "sdv_sd_agent_vendor",
+        "sdv_ivi_rt_service",
     ],
     prebuilts: [
         "allowed_privapp_com.google.sdv.gateway.networking",
-        "com.google.sdv.comms.init.rc",
+        "com.android.sdv.comms.init.rc",
     ],
     apps: [
         "sdv_gatewaynetworking_service",

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-service sdv_sd_agent /apex/com.google.sdv.comms/bin/sdv_sd_agent
+service sdv_sd_agent /apex/com.android.sdv.comms/bin/sdv_sd_agent
     class core
     user system
     group system
@@ -21,18 +21,25 @@ service sdv_sd_agent /apex/com.google.sdv.comms/bin/sdv_sd_agent
 
 # This alternative path (subdir) is needed as this service is created with the
 # sdv_gateway_for_a15 module, which has the same file name but a different installation path.
-service sdv_gateway /apex/com.google.sdv.comms/bin/subdir/sdv_gateway
+service sdv_gateway /apex/com.android.sdv.comms/bin/subdir/sdv_gateway
     class core
     user system
     group system
     disabled
     enter_namespace net /mnt/run/sdv_dt_ns
 
-service rpcagent /apex/com.google.sdv.comms/bin/rpcagent
+service rpcagent /apex/com.android.sdv.comms/bin/rpcagent
     class core
     user system
     group system
     disabled
+
+# Declare the SDV IVI Runtime
+service sdv_ivi_rt /apex/com.android.sdv.comms/bin/sdv_ivi_rt_service
+    class core
+    disabled
+    user system_ext_sdv_ivi_rt
+    group system
 
 # The sdv_gateway does the following steps:
 # 1. Immediately starts the IPrivilegedGatewayNetworking AIDL service.
@@ -41,6 +48,7 @@ service rpcagent /apex/com.google.sdv.comms/bin/rpcagent
 # 3. Waits for ro.vendor.sdv.ethernet.ready to be set and starts the Data Tunnel
 #    and Gateway AIDL services.
 on boot
+    start sdv_ivi_rt
     start sdv_gateway
 
 # The SDV Gateway process waits for ro.vendor.sdv.ethernet.ready (on A15)
