@@ -47,6 +47,9 @@ java_library {
         "src/google/sdv/gateway/client/SdvComms.java",
         "src/google/sdv/gateway/client/SdvGatewayClient.java",
         "src/google/sdv/gateway/client/SdvGatewayClientAdapter.java",
+        "src/google/sdv/gateway/client/Subscriber.java",
+        "src/google/sdv/gateway/client/SubscriberDescriptor.java",
+        "src/google/sdv/gateway/client/SubscriberOptions.java",
         "src/google/sdv/gateway/client/SubscriptionAdapter.java",
     ],
 
