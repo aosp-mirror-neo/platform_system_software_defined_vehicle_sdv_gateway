@@ -14,13 +14,13 @@
 
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
+    default_visibility: ["//visibility:private"],
 }
 
 cc_defaults {
     name: "vhal_proxy@cc_defaults",
     vendor: true,
     defaults: [
-        "libsdvgatewayclient@cc_defaults",
         "VehicleHalDefaults",
     ],
     static_libs: [
@@ -36,4 +36,5 @@ cc_defaults {
     strip: {
         keep_symbols_and_debug_frame: true,
     },
+    defaults_visibility: ["//visibility:public"],
 }

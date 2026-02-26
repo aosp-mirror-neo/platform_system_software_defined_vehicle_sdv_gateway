@@ -15,6 +15,7 @@
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
     default_team: "trendy_team_automotive",
+    default_visibility: ["//visibility:private"],
 }
 
 cc_defaults {
@@ -94,6 +95,7 @@ cc_library_static {
     system_ext_specific: true,
     vendor_available: true,
     min_sdk_version: "35",
+    visibility: ["//system/software_defined_vehicle/sdv_gateway:__subpackages__"],
 }
 
 cc_test {

@@ -14,15 +14,18 @@
 
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
+    default_visibility: ["//visibility:private"],
 }
 
 apex_key {
     name: "com.google.sdv.comms_samples.key",
     public_key: "com.google.sdv.comms_samples.avbpubkey",
     private_key: "com.google.sdv.comms_samples.pem",
+    visibility: ["//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi/samples_apex:__subpackages__"],
 }
 
 android_app_certificate {
     name: "com.google.sdv.comms_samples.certificate",
     certificate: "com.google.sdv.comms_samples",
+    visibility: ["//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi/samples_apex:__subpackages__"],
 }

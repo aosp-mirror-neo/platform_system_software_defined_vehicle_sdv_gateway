@@ -14,6 +14,7 @@
 
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
+    default_visibility: ["//visibility:private"],
 }
 
 prebuilt_etc {
@@ -22,4 +23,5 @@ prebuilt_etc {
     src: "com.google.sdv.gateway.networking.xml",
     filename_from_src: true,
     vendor: true,
+    visibility: ["//system/software_defined_vehicle/sdv_gateway:__subpackages__"],
 }

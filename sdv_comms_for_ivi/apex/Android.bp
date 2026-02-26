@@ -14,6 +14,7 @@
 
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
+    default_visibility: ["//visibility:private"],
 }
 
 prebuilt_etc {
@@ -47,4 +48,7 @@ apex {
         "libsdvgatewaynetworking_jni",
     ],
     updatable: true,
+    visibility: [
+        "//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi",
+    ],
 }

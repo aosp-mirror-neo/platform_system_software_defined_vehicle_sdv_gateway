@@ -14,12 +14,14 @@
 
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
+    default_visibility: ["//visibility:private"],
 }
 
 prebuilt_etc {
     name: "com.google.sdv.comms.init_open_dice.rc",
     src: "init.rc",
     installable: false,
+    visibility: ["//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi"],
 }
 
 apex {
@@ -30,4 +32,5 @@ apex {
     binaries: [
         "init_open_dice_vendor",
     ],
+    visibility: ["//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi"],
 }

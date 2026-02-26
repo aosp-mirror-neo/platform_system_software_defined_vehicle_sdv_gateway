@@ -14,15 +14,18 @@
 
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
+    default_visibility: ["//visibility:private"],
 }
 
 apex_key {
     name: "com.sdv.google.gateway.client.key",
     public_key: "com.sdv.google.gateway.client.avbpubkey",
     private_key: "com.sdv.google.gateway.client.pem",
+    visibility: ["//system/software_defined_vehicle/sdv_gateway/libsdvgatewayclient_apex"],
 }
 
 android_app_certificate {
     name: "com.sdv.google.gateway.client.certificate",
     certificate: "com.sdv.google.gateway.client",
+    visibility: ["//system/software_defined_vehicle/sdv_gateway/libsdvgatewayclient_apex"],
 }
