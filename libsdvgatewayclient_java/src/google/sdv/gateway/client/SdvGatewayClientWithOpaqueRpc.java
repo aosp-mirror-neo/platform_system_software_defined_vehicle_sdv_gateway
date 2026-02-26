@@ -15,6 +15,7 @@
  */
 package google.sdv.gateway.client;
 
+import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -59,6 +60,24 @@ public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClien
         throws SdvGatewayRuntimeException, IOException;
   }
 
+  public static interface OpaqueRpcFactoryWithFd<TServer, TServerService, TClient> {
+    void setFqin(String fqin) throws SdvGatewayRuntimeException;
+
+    void checkRpcConnectPreconditions() throws SdvGatewayRuntimeException;
+
+    OpaqueRpcServer<TServer> createOpaqueRpcServer(
+        ParcelFileDescriptor serverSocketPFD,
+        TServerService rpcServerImplementation,
+        OpaqueCredentialsParams serverCredentialsParams,
+        String serviceUnitName)
+        throws SdvGatewayRuntimeException, IOException;
+
+    TClient createOpaqueRpcClientChannel(
+        ParcelFileDescriptor clientSocketPFD, OpaqueCredentialsParams params)
+        throws SdvGatewayRuntimeException, IOException;
+  }
+
+  private OpaqueRpcFactoryWithFd<TServer, TServerService, TClient> mOpaqueRpcFactoryWithFd = null;
   private final OpaqueRpcFactory<TServer, TServerService, TClient> mOpaqueRpcFactory;
   private final JniClient mJniClient;
   private final AtomicLong mNextListenerId = new AtomicLong(1);
@@ -66,11 +85,19 @@ public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClien
   /** Creates a client for interacting with the SDV Gateway service. */
   public SdvGatewayClientWithOpaqueRpc(
       OpaqueRpcFactory<TServer, TServerService, TClient> opaqueRpcFactory) {
-    if (opaqueRpcFactory == null) {
-      throw new IllegalArgumentException("opaqueRpcFactory is null");
-    }
     mOpaqueRpcFactory = opaqueRpcFactory;
     mJniClient = new JniClient();
+  }
+
+  /**
+   * Set a FD based RPC factory that has a higher priority compared to the default one.
+   */
+  public void useOpaqueRpcFactoryWithFd(
+      OpaqueRpcFactoryWithFd<TServer, TServerService, TClient> opaqueRpcFactoryWithFd) {
+    if (opaqueRpcFactoryWithFd == null) {
+      throw new IllegalArgumentException("opaqueRpcFactoryWithFd is null");
+    }
+    mOpaqueRpcFactoryWithFd = opaqueRpcFactoryWithFd;
   }
 
   /** See {@link SdvGatewayClient} for documentation. */
@@ -80,13 +107,17 @@ public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClien
 
   /** See {@link SdvGatewayClient} for documentation. */
   public String getVersion() {
-    return "1.2";
+    return "2.0";
   }
 
   /** See {@link SdvGatewayClient} for documentation. */
   public void initComms(String packageName, String serviceBundleName)
       throws SdvGatewayRuntimeException {
-    mOpaqueRpcFactory.setFqin(null);
+    if (mOpaqueRpcFactoryWithFd != null) {
+      mOpaqueRpcFactoryWithFd.setFqin(null);
+    } else if (mOpaqueRpcFactory != null) {
+      mOpaqueRpcFactory.setFqin(null);
+    }
 
     JniServiceBundleIdentifier initCommsParams = new JniServiceBundleIdentifier();
     initCommsParams.packageName = packageName;
@@ -94,7 +125,11 @@ public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClien
     mJniClient.nativeInitComms(initCommsParams);
 
     String fqin = mJniClient.nativeGetOwnServiceFqinAsString();
-    mOpaqueRpcFactory.setFqin(fqin);
+    if (mOpaqueRpcFactoryWithFd != null) {
+      mOpaqueRpcFactoryWithFd.setFqin(fqin);
+    } else if (mOpaqueRpcFactory != null) {
+      mOpaqueRpcFactory.setFqin(fqin);
+    }
   }
 
   /** See {@link SdvGatewayClient} for documentation. */
@@ -244,42 +279,75 @@ public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClien
   public TClient connectToOpaqueRpcServerByName(
       String sdvVmName, String packageName, String serviceBundleName, String serviceUnitName)
       throws SdvGatewayRuntimeException, IOException {
-    mOpaqueRpcFactory.checkRpcConnectPreconditions();
-
-    JniRpcServerUnitMetadata metadata =
-        findRpcServerByName(sdvVmName, packageName, serviceBundleName, serviceUnitName);
-    if (metadata == null) {
-      throw new SdvGatewayRuntimeException(
-          SdvGatewayStatusCode.INTERNAL, "native find result missing RPC metadata");
-    }
-    JniRpcCredentials remoteRpcCredentials = metadata.rpcCredentials;
     TClient channel = null;
-    if (remoteRpcCredentials != null) {
-      OpaqueCredentialsParams params = new OpaqueCredentialsParams();
-      params.trustManager = mJniClient.getClientTrustManager(remoteRpcCredentials.vmName);
-      params.privateKey = inputStreamFromString(remoteRpcCredentials.privateKeyPem);
-      params.certChain = inputStreamFromString(remoteRpcCredentials.certChainPem);
-      params.subjectAlternativeName = remoteRpcCredentials.subjectAlternativeName;
-      channel =
-          mOpaqueRpcFactory.createOpaqueRpcClientChannel(
-              metadata.host, metadata.listeningPort, params);
+    if (mOpaqueRpcFactoryWithFd != null) {
+      mOpaqueRpcFactoryWithFd.checkRpcConnectPreconditions();
+      JniRpcServerUnitMetadata metadata =
+          findRpcServerByName(sdvVmName, packageName, serviceBundleName, serviceUnitName);
+      if (metadata == null) {
+        throw new SdvGatewayRuntimeException(
+            SdvGatewayStatusCode.INTERNAL, "native find result missing RPC metadata");
+      }
+      ParcelFileDescriptor clientSocketPFD = ParcelFileDescriptor.adoptFd(metadata.clientSocketFd);
+      JniRpcCredentials remoteRpcCredentials = metadata.rpcCredentials;
+      if (remoteRpcCredentials != null) {
+        OpaqueCredentialsParams params = new OpaqueCredentialsParams();
+        params.trustManager = mJniClient.getClientTrustManager(remoteRpcCredentials.vmName);
+        params.privateKey = inputStreamFromString(remoteRpcCredentials.privateKeyPem);
+        params.certChain = inputStreamFromString(remoteRpcCredentials.certChainPem);
+        params.subjectAlternativeName = remoteRpcCredentials.subjectAlternativeName;
+        channel = mOpaqueRpcFactoryWithFd.createOpaqueRpcClientChannel(clientSocketPFD, params);
+      } else {
+        channel = mOpaqueRpcFactoryWithFd.createOpaqueRpcClientChannel(clientSocketPFD, null);
+      }
+      Log.d(
+          TAG,
+          "Obtained connection string for "
+              + packageName
+              + "."
+              + serviceBundleName
+              + "#"
+              + serviceUnitName
+              + " FileDescriptor: "
+              + clientSocketPFD.getFd());
+    } else if (mOpaqueRpcFactory != null) {
+      mOpaqueRpcFactory.checkRpcConnectPreconditions();
+      JniRpcServerUnitMetadata metadata =
+          findRpcServerByName(sdvVmName, packageName, serviceBundleName, serviceUnitName);
+      if (metadata == null) {
+        throw new SdvGatewayRuntimeException(
+            SdvGatewayStatusCode.INTERNAL, "native find result missing RPC metadata");
+      }
+      JniRpcCredentials remoteRpcCredentials = metadata.rpcCredentials;
+      if (remoteRpcCredentials != null) {
+        OpaqueCredentialsParams params = new OpaqueCredentialsParams();
+        params.trustManager = mJniClient.getClientTrustManager(remoteRpcCredentials.vmName);
+        params.privateKey = inputStreamFromString(remoteRpcCredentials.privateKeyPem);
+        params.certChain = inputStreamFromString(remoteRpcCredentials.certChainPem);
+        params.subjectAlternativeName = remoteRpcCredentials.subjectAlternativeName;
+        channel =
+            mOpaqueRpcFactory.createOpaqueRpcClientChannel(
+                metadata.host, metadata.listeningPort, params);
+      } else {
+        channel =
+            mOpaqueRpcFactory.createOpaqueRpcClientChannel(
+                metadata.host, metadata.listeningPort, null);
+      }
+      Log.d(
+          TAG,
+          "Obtained connection string for "
+              + packageName
+              + "."
+              + serviceBundleName
+              + "#"
+              + serviceUnitName
+              + " Server host: "
+              + metadata.host
+              + ", port: "
+              + metadata.listeningPort);
     } else {
-      channel =
-          mOpaqueRpcFactory.createOpaqueRpcClientChannel(
-              metadata.host, metadata.listeningPort, null);
+      throw new SdvGatewayRuntimeException(SdvGatewayStatusCode.INTERNAL, "no opaque RPC factory");
     }
-    Log.d(
-        TAG,
-        "Obtained connection string for "
-            + packageName
-            + "."
-            + serviceBundleName
-            + "#"
-            + serviceUnitName
-            + " Server host: "
-            + metadata.host
-            + ", port: "
-            + metadata.listeningPort);
     return channel;
   }
 
@@ -357,31 +425,70 @@ public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClien
       TServerService rpcServerImplementation,
       OpaqueCredentialsParams serverCredentials)
       throws IOException, SdvGatewayRuntimeException {
-    final OpaqueRpcServer<TServer> container =
-        mOpaqueRpcFactory.createOpaqueRpcServer(
-            rpcServerImplementation, serverCredentials, serviceUnitName);
-    if (container == null) {
-      throw new SdvGatewayRuntimeException(SdvGatewayStatusCode.INTERNAL, "container is null");
-    }
-    if (container.server == null) {
-      throw new SdvGatewayRuntimeException(
-          SdvGatewayStatusCode.INTERNAL, "container.server is null");
-    }
-    if (container.listeningPort == 0) {
-      throw new SdvGatewayRuntimeException(
-          SdvGatewayStatusCode.INTERNAL, "container.listeningPort is zero");
-    }
+    if (mOpaqueRpcFactoryWithFd != null) {
+      JniServiceUnitDefinition definition = new JniServiceUnitDefinition();
+      definition.identifier = new JniServiceUnitIdentifier();
+      definition.identifier.serviceUnitName = serviceUnitName;
+      definition.unitType = new JniUnitType(unitType);
+      definition.rpcServerUnitMetadata = new JniRpcServerUnitMetadata();
+      definition.rpcServerUnitMetadata.metadataValueHolder = appMetadataValueHolder;
+      definition.rpcServerUnitMetadata.metadataVersion = appMetadataVersion;
+      definition.rpcServerUnitMetadata.listeningPort = -1;
+      int fd = mJniClient.nativeRegisterRpcServerWithFd(definition);
 
-    JniServiceUnitDefinition definition = new JniServiceUnitDefinition();
-    definition.identifier = new JniServiceUnitIdentifier();
-    definition.identifier.serviceUnitName = serviceUnitName;
-    definition.unitType = new JniUnitType(unitType);
-    definition.rpcServerUnitMetadata = new JniRpcServerUnitMetadata();
-    definition.rpcServerUnitMetadata.metadataValueHolder = appMetadataValueHolder;
-    definition.rpcServerUnitMetadata.metadataVersion = appMetadataVersion;
-    definition.rpcServerUnitMetadata.listeningPort = container.listeningPort;
-    mJniClient.nativeRegisterRpcServer(definition);
-    return container.server;
+      final OpaqueRpcServer<TServer> container =
+          mOpaqueRpcFactoryWithFd.createOpaqueRpcServer(
+              ParcelFileDescriptor.adoptFd(fd),
+              rpcServerImplementation,
+              serverCredentials,
+              serviceUnitName);
+      if (container == null) {
+        throw new SdvGatewayRuntimeException(SdvGatewayStatusCode.INTERNAL, "container is null");
+      }
+      if (container.server == null) {
+        throw new SdvGatewayRuntimeException(
+            SdvGatewayStatusCode.INTERNAL, "container.server is null");
+      }
+      if (container.listeningPort == 0) {
+        throw new SdvGatewayRuntimeException(
+            SdvGatewayStatusCode.INTERNAL, "container.listeningPort is zero");
+      }
+      Log.d(
+          TAG,
+          "Created RPC server with serviceUnitName:"
+              + serviceUnitName
+              + ", using fileDescriptor: "
+              + fd);
+      return container.server;
+    } else if (mOpaqueRpcFactory != null) {
+      final OpaqueRpcServer<TServer> container =
+          mOpaqueRpcFactory.createOpaqueRpcServer(
+              rpcServerImplementation, serverCredentials, serviceUnitName);
+      if (container == null) {
+        throw new SdvGatewayRuntimeException(SdvGatewayStatusCode.INTERNAL, "container is null");
+      }
+      if (container.server == null) {
+        throw new SdvGatewayRuntimeException(
+            SdvGatewayStatusCode.INTERNAL, "container.server is null");
+      }
+      if (container.listeningPort == 0) {
+        throw new SdvGatewayRuntimeException(
+            SdvGatewayStatusCode.INTERNAL, "container.listeningPort is zero");
+      }
+
+      JniServiceUnitDefinition definition = new JniServiceUnitDefinition();
+      definition.identifier = new JniServiceUnitIdentifier();
+      definition.identifier.serviceUnitName = serviceUnitName;
+      definition.unitType = new JniUnitType(unitType);
+      definition.rpcServerUnitMetadata = new JniRpcServerUnitMetadata();
+      definition.rpcServerUnitMetadata.metadataValueHolder = appMetadataValueHolder;
+      definition.rpcServerUnitMetadata.metadataVersion = appMetadataVersion;
+      definition.rpcServerUnitMetadata.listeningPort = container.listeningPort;
+      mJniClient.nativeRegisterRpcServer(definition);
+      return container.server;
+    } else {
+      throw new SdvGatewayRuntimeException(SdvGatewayStatusCode.INTERNAL, "no opaque RPC factory");
+    }
   }
 
   private JniRpcServerUnitMetadata findRpcServerByName(
@@ -408,5 +515,9 @@ public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClien
       String clientSubjectAlternativeName, String clientFqinHeader, String serviceUnitName) {
     return JniClient.nativeVerifyRpcClientAuthorization(
         clientSubjectAlternativeName, clientFqinHeader, serviceUnitName);
+  }
+
+  public static ParcelFileDescriptor socketAccept(ParcelFileDescriptor socketFileDescriptor) {
+    return ParcelFileDescriptor.adoptFd(JniClient.nativeSocketAccept(socketFileDescriptor.getFd()));
   }
 }

@@ -69,11 +69,18 @@ public:
             const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
             ASDVGateway_SocketAddress_t* outSocketAddress,
             ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t findRpcServerByNameWithFd(
+            const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
+            int32_t* outSocketFileDescriptor, ASDVGateway_RpcCredentials_t** outRpcCredentials,
+            ASDVGateway_Status_t* outStatus);
     ASDVGateway_StatusCode_t rpcCredentialsForRegisteringServer(
             ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t* outStatus);
     ASDVGateway_StatusCode_t registerRpcServer(
             const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
             ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t registerRpcServerWithFd(
+            const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
+            int32_t* outFileDescriptor, ASDVGateway_Status_t* outStatus);
     ASDVGateway_StatusCode_t unregisterRpcServer(
             const ASDVGateway_UnregisterRpcServerParams* params, ASDVGateway_Status_t* outStatus);
     ASDVGateway_StatusCode_t verifyRpcClientAuthorization(const char* clientSubjectAlternativeName,

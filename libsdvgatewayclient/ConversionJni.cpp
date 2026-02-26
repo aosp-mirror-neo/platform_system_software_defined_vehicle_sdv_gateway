@@ -342,6 +342,8 @@ std::unique_ptr<JniRpcServerUnitMetadata> jniRpcServerUnitMetadataFromJobject(
             env->GetFieldID(rpcServerUnitMetadataClass, "metadataValueHolder", "[B");
     jfieldID hostField = env->GetFieldID(rpcServerUnitMetadataClass, "host", "Ljava/lang/String;");
     jfieldID listeningPortField = env->GetFieldID(rpcServerUnitMetadataClass, "listeningPort", "I");
+    jfieldID clientSocketFdField =
+            env->GetFieldID(rpcServerUnitMetadataClass, "clientSocketFd", "I");
 
     auto result = std::make_unique<JniRpcServerUnitMetadata>();
 
@@ -371,6 +373,9 @@ std::unique_ptr<JniRpcServerUnitMetadata> jniRpcServerUnitMetadataFromJobject(
 
     if (env->GetIntField(rpcServerUnitMetadata, listeningPortField) != 0) {
         result->listeningPort = env->GetIntField(rpcServerUnitMetadata, listeningPortField);
+    }
+    if (env->GetIntField(rpcServerUnitMetadata, clientSocketFdField) != 0) {
+        result->clientSocketFd = env->GetIntField(rpcServerUnitMetadata, clientSocketFdField);
     }
 
     return result;
@@ -503,6 +508,7 @@ jobject jniRpcServerUnitMetadataToJobject(JNIEnv* env,
                                 "metadataValueHolder", javaObj);
     setStringFieldIfNotEmpty(env, rpcServerUnitMetadata.host, javaClass, "host", javaObj);
     setIntField(env, rpcServerUnitMetadata.listeningPort, javaClass, "listeningPort", javaObj);
+    setIntField(env, rpcServerUnitMetadata.clientSocketFd, javaClass, "clientSocketFd", javaObj);
 
     if (rpcServerUnitMetadata.rpcCredentials != JniRpcCredentials{}) {
         jobject rpcCredentialsObj =

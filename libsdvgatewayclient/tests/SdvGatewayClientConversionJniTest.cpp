@@ -422,8 +422,9 @@ protected:
     jfieldID metadataValueHolderField = reinterpret_cast<jfieldID>(102);
     jfieldID hostField = reinterpret_cast<jfieldID>(103);
     jfieldID listeningPortField = reinterpret_cast<jfieldID>(104);
+    jfieldID clientSocketFdField = reinterpret_cast<jfieldID>(105);
     jfieldID rpcCredentialsField =
-            reinterpret_cast<jfieldID>(105);  // Field exists in Java, but not parsed by C++ func
+            reinterpret_cast<jfieldID>(106);  // Field exists in Java, but not parsed by C++ func
 
     // JNI mock objects for byte arrays and strings
     jbyteArray metadataValueHolderJbyteArray = reinterpret_cast<jbyteArray>(0x3001);
@@ -444,6 +445,8 @@ protected:
                 .WillRepeatedly(Return(hostField));
         EXPECT_CALL(mockEnv, GetFieldID(rpcServerUnitMetadataClass, "listeningPort", "I"))
                 .WillRepeatedly(Return(listeningPortField));
+        EXPECT_CALL(mockEnv, GetFieldID(rpcServerUnitMetadataClass, "clientSocketFd", "I"))
+                .WillRepeatedly(Return(clientSocketFdField));
         EXPECT_CALL(mockEnv,
                     GetFieldID(rpcServerUnitMetadataClass, "rpcCredentials",
                                "Lgoogle/sdv/gateway/client/JniRpcCredentials;"))
@@ -461,6 +464,7 @@ TEST_F(JniRpcServerUnitMetadataTest, ParsesAllFieldsCorrectly) {
     const std::vector<uint8_t> expectedMetadataValueHolder = {0x01, 0x02, 0x03, 0x04};
     const std::string expectedHost = "my.service.endpoint.com";
     const int expectedListeningPort = 8080;
+    const int expectedClientSocketFd = 42;
 
     // Set up expectations for GetIntField
     EXPECT_CALL(mockEnv, GetIntField(rpcServerUnitMetadataObject, metadataVersionField))
@@ -469,6 +473,9 @@ TEST_F(JniRpcServerUnitMetadataTest, ParsesAllFieldsCorrectly) {
     EXPECT_CALL(mockEnv, GetIntField(rpcServerUnitMetadataObject, listeningPortField))
             .WillRepeatedly(
                     Return(expectedListeningPort));  // Called twice: if-check and assignment
+    EXPECT_CALL(mockEnv, GetIntField(rpcServerUnitMetadataObject, clientSocketFdField))
+            .WillRepeatedly(
+                    Return(expectedClientSocketFd));  // Called twice: if-check and assignment
 
     // Set up expectations for metadataValueHolder (byte array)
     EXPECT_CALL(mockEnv, GetObjectField(rpcServerUnitMetadataObject, metadataValueHolderField))
@@ -505,6 +512,7 @@ TEST_F(JniRpcServerUnitMetadataTest, ParsesAllFieldsCorrectly) {
     EXPECT_EQ(result->metadataValueHolder, expectedMetadataValueHolder);
     EXPECT_EQ(result->host, expectedHost);
     EXPECT_EQ(result->listeningPort, expectedListeningPort);
+    EXPECT_EQ(result->clientSocketFd, expectedClientSocketFd);
 }
 
 TEST_F(JniRpcServerUnitMetadataTest, HandlesAllFieldsDefaultOrNull) {
@@ -513,11 +521,14 @@ TEST_F(JniRpcServerUnitMetadataTest, HandlesAllFieldsDefaultOrNull) {
     const std::vector<uint8_t> expectedMetadataValueHolder = {};
     const std::string expectedHost = "";
     const int expectedListeningPort = 0;
+    const int expectedClientSocketFd = 0;
 
     // Set up expectations for GetIntField to return 0
     EXPECT_CALL(mockEnv, GetIntField(rpcServerUnitMetadataObject, metadataVersionField))
             .WillRepeatedly(Return(0));  // Called once
     EXPECT_CALL(mockEnv, GetIntField(rpcServerUnitMetadataObject, listeningPortField))
+            .WillRepeatedly(Return(0));  // Called once
+    EXPECT_CALL(mockEnv, GetIntField(rpcServerUnitMetadataObject, clientSocketFdField))
             .WillRepeatedly(Return(0));  // Called once
 
     // Set up expectations for GetObjectField to return nullptr for all object fields
@@ -544,6 +555,7 @@ TEST_F(JniRpcServerUnitMetadataTest, HandlesAllFieldsDefaultOrNull) {
     EXPECT_TRUE(result->metadataValueHolder.empty());
     EXPECT_TRUE(result->host.empty());
     EXPECT_EQ(result->listeningPort, expectedListeningPort);
+    EXPECT_EQ(result->clientSocketFd, expectedClientSocketFd);
 }
 
 //////////////////////////////////////////////////
@@ -882,6 +894,7 @@ TEST_F(JniRpcServerUnitMetadataToJobjectTest, ConvertsAllFieldsCorrectly) {
     inputMetadata.metadataValueHolder = {0xAA, 0xBB, 0xCC};
     inputMetadata.host = "192.168.1.100";
     inputMetadata.listeningPort = 9000;
+    inputMetadata.clientSocketFd = 42;
     inputMetadata.rpcCredentials.privateKeyPem = "privateKey";
     inputMetadata.rpcCredentials.rootCertsPem = "rootCerts";
     inputMetadata.rpcCredentials.certChainPem = "certChain";
@@ -892,7 +905,8 @@ TEST_F(JniRpcServerUnitMetadataToJobjectTest, ConvertsAllFieldsCorrectly) {
     jfieldID metadataValueHolderField = reinterpret_cast<jfieldID>(0xF002);
     jfieldID hostField = reinterpret_cast<jfieldID>(0xF003);
     jfieldID listeningPortField = reinterpret_cast<jfieldID>(0xF004);
-    jfieldID rpcCredentialsField = reinterpret_cast<jfieldID>(0xF005);
+    jfieldID clientSocketFdField = reinterpret_cast<jfieldID>(0xF005);
+    jfieldID rpcCredentialsField = reinterpret_cast<jfieldID>(0xF006);
 
     jbyteArray metadataValueHolderJbyteArray = reinterpret_cast<jbyteArray>(0xF100);
     jstring hostJstring = reinterpret_cast<jstring>(0xF200);
@@ -922,6 +936,8 @@ TEST_F(JniRpcServerUnitMetadataToJobjectTest, ConvertsAllFieldsCorrectly) {
                                    hostField, hostJstring);
     ExpectSetIntField(rpcServerUnitMetadataJclass, "listeningPort", inputMetadata.listeningPort,
                       listeningPortField);
+    ExpectSetIntField(rpcServerUnitMetadataJclass, "clientSocketFd", inputMetadata.clientSocketFd,
+                      clientSocketFdField);
 
     // Expectations for nested jniRpcCredentialsToJobject call
     ExpectJniRpcCredentialsToJobject(inputMetadata.rpcCredentials, newRpcCredentialsJobject,
@@ -952,8 +968,9 @@ TEST_F(JniRpcServerUnitMetadataToJobjectTest, HandlesEmptyAndZeroFields) {
     jfieldID metadataValueHolderField = reinterpret_cast<jfieldID>(0xF702);  // Not called for empty
     jfieldID hostField = reinterpret_cast<jfieldID>(0xF703);                 // Not called for empty
     jfieldID listeningPortField = reinterpret_cast<jfieldID>(0xF704);
+    jfieldID clientSocketFdField = reinterpret_cast<jfieldID>(0xF705);
     jfieldID rpcCredentialsField =
-            reinterpret_cast<jfieldID>(0xF705);  // Not called for default JniRpcCredentials{}
+            reinterpret_cast<jfieldID>(0xF706);  // Not called for default JniRpcCredentials{}
 
     // Common constructor expectations
     // Already set in SetUp()
@@ -968,6 +985,8 @@ TEST_F(JniRpcServerUnitMetadataToJobjectTest, HandlesEmptyAndZeroFields) {
                                    hostField,
                                    nullptr);  // Not called
     ExpectSetIntField(rpcServerUnitMetadataJclass, "listeningPort", inputMetadata.listeningPort,
+                      listeningPortField);  // SetIntField always called
+    ExpectSetIntField(rpcServerUnitMetadataJclass, "clientSocketFd", inputMetadata.clientSocketFd,
                       listeningPortField);  // SetIntField always called
 
     // No calls for nested jniRpcCredentialsToJobject if rpcCredentials is default
@@ -1525,8 +1544,8 @@ protected:
             jobject rpcServerMetadataJobject, jclass rpcServerMetadataJclass,
             const JniRpcServerUnitMetadata& expectedMetadata, jfieldID metadataVersionField,
             jfieldID metadataValueHolderField, jfieldID hostField, jfieldID listeningPortField,
-            jfieldID rpcCredentialsField, jbyteArray metadataValueHolderJbyteArray,
-            jstring hostJstring) {
+            jfieldID clientSocketFdField, jfieldID rpcCredentialsField,
+            jbyteArray metadataValueHolderJbyteArray, jstring hostJstring) {
         EXPECT_CALL(mockEnv, GetObjectClass(rpcServerMetadataJobject))
                 .WillRepeatedly(Return(rpcServerMetadataJclass));
         ExpectGetIntField(rpcServerMetadataJclass, rpcServerMetadataJobject, "metadataVersion",
@@ -1538,6 +1557,8 @@ protected:
                              expectedMetadata.host, hostField, hostJstring);
         ExpectGetIntField(rpcServerMetadataJclass, rpcServerMetadataJobject, "listeningPort",
                           expectedMetadata.listeningPort, listeningPortField);
+        ExpectGetIntField(rpcServerMetadataJclass, rpcServerMetadataJobject, "clientSocketFd",
+                          expectedMetadata.clientSocketFd, clientSocketFdField);
 
         // rpcCredentialsField is retrieved but not parsed, just mock its GetFieldID and
         // GetObjectField
@@ -1650,15 +1671,16 @@ TEST_F(JniServiceUnitDefinitionFromJobjectTest, ParsesAllFieldsCorrectly) {
     jfieldID hostFieldRpc = reinterpret_cast<jfieldID>(0xA003);
     jstring hostJstringRpc = reinterpret_cast<jstring>(0xA200);
     jfieldID listeningPortFieldRpc = reinterpret_cast<jfieldID>(0xA004);
+    jfieldID clientSocketFdFieldRpc = reinterpret_cast<jfieldID>(0xA005);
     jfieldID rpcCredentialsFieldRpc =
-            reinterpret_cast<jfieldID>(0xA005);  // Not parsed by C++ func, just referenced
+            reinterpret_cast<jfieldID>(0xA006);  // Not parsed by C++ func, just referenced
 
     ExpectJniRpcServerUnitMetadataParsing(jRpcServerUnitMetadataObject, jRpcServerUnitMetadataClass,
                                           expectedDefinition.rpcServerUnitMetadata,
                                           metadataVersionFieldRpc, metadataValueHolderFieldRpc,
                                           hostFieldRpc, listeningPortFieldRpc,
-                                          rpcCredentialsFieldRpc, metadataValueHolderJbyteArrayRpc,
-                                          hostJstringRpc);
+                                          clientSocketFdFieldRpc, rpcCredentialsFieldRpc,
+                                          metadataValueHolderJbyteArrayRpc, hostJstringRpc);
 
     // Call the function under test
     auto result = jniServiceUnitDefinitionFromJobject(&mockEnv, inputJobject);

@@ -1177,6 +1177,25 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_registerRpcServer(
         ASDVGateway_Status_t* outStatus);
 
 /**
+ * Registers an RPC server that has already been created in this applications's process with SDV
+ * Gateway using the provided parameters.
+ *
+ * \param[in] client opaque pointer to a client object.
+ * \param[in] registerRpcServerParams parameters for registering a new RPC server.
+ * \param[out] outServerSocketFileDescriptor points to the variable where the server's socket fd
+ * should be stored. The socket fd should used by the caller to create the RPC server. Can't be
+ * null.
+ * \param[out] outStatus null or pointer to a status structure where the status code and error
+ * message will be filled in.
+ * \return a success status code or the failure code in case of error. The error message can only be
+ * retrieved using 'outStatus'.
+ */
+ASDVGateway_StatusCode_t ASDVGateway_Client_registerRpcServerWithFd(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
+        int32_t* outServerSocketFileDescriptor, ASDVGateway_Status_t* outStatus);
+
+/**
  * UnregisterRpcServerParams contains the parameters for unregistering a RPC server with SDV
  * Gateway.
  */
@@ -1234,6 +1253,32 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByName(
         const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
         ASDVGateway_SocketAddress_t* outSocketAddress,
         ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t* outStatus);
+
+/**
+ * Connects to a RPC server and returns the grpc_channel to communicate with it. The RPC server
+ * instance is searched by service unit name.
+ *
+ * \param[in] client opaque pointer to a client object.
+ * \param[in] findRpcServerByNameParams containing the package, service bundle, and service unit
+ * name for the RPC server to locate.
+ * \param[out] outClientSocketFileDescriptor points to the variable where the client socket fd
+ * should be stored. The socket fd is used by the caller to create the client channel to the RPC
+ * server. Can't be null.
+ * \param[out] outRpcCredentials points to a pointer where a handle owned by the client with the RPC
+ * credentials should be stored or null if an insecure channel should be used. The memory to the
+ * ASDVGateway_RpcCredentials_t is owned by the client and must be deleted by calling
+ * 'ASDVGateway_Client_deleteRpcCredentials' when the caller does not need the RPC credentials
+ * anymore.
+ * \param[out] outStatus null or pointer to a status structure where the status code and error
+ * message will be filled in.
+ * \return a success status code or the failure code in case of error. The error message can only be
+ * retrieved using 'outStatus'.
+ */
+ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByNameWithFd(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
+        int32_t* outClientSocketFileDescriptor, ASDVGateway_RpcCredentials_t** outRpcCredentials,
+        ASDVGateway_Status_t* outStatus);
 
 /**
  * Parameters for creating a Data Tunnel publication.

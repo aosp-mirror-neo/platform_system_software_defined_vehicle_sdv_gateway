@@ -502,6 +502,20 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_registerRpcServer(
     return client->impl->registerRpcServer(registerRpcServerParams, outStatus);
 }
 
+ASDVGateway_StatusCode_t ASDVGateway_Client_registerRpcServerWithFd(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
+        int32_t* outServerSocketFileDescriptor, ASDVGateway_Status_t* outStatus) {
+    fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                      outStatus);
+    }
+
+    return client->impl->registerRpcServerWithFd(registerRpcServerParams,
+                                                 outServerSocketFileDescriptor, outStatus);
+}
+
 ASDVGateway_StatusCode_t ASDVGateway_Client_unregisterRpcServer(
         const ASDVGateway_Client* client, const ASDVGateway_UnregisterRpcServerParams* params,
         ASDVGateway_Status_t* outStatus) {
@@ -527,6 +541,22 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByName(
 
     return client->impl->findRpcServerByName(findRpcServerByNameParams, outSocketAddress,
                                              outRpcCredentials, outStatus);
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByNameWithFd(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
+        int32_t* outClientSocketFileDescriptor, ASDVGateway_RpcCredentials_t** outRpcCredentials,
+        ASDVGateway_Status_t* outStatus) {
+    fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                      outStatus);
+    }
+
+    return client->impl->findRpcServerByNameWithFd(findRpcServerByNameParams,
+                                                   outClientSocketFileDescriptor, outRpcCredentials,
+                                                   outStatus);
 }
 
 ASDVGateway_CreatePublicationParamsV2_t convertCreatePublicationParamsToV2(

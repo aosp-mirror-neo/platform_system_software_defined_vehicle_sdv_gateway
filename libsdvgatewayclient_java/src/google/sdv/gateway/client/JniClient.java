@@ -72,6 +72,10 @@ final class JniClient {
 
   static native void nativeRegisterRpcServer(JniServiceUnitDefinition definition);
 
+  static native int nativeRegisterRpcServerWithFd(JniServiceUnitDefinition definition);
+
+  static native int nativeSocketAccept(int socketFileDescriptor);
+
   static native void nativeUnregisterRpcServer(String serviceUnitName);
 
   static native JniRpcServerUnitMetadata nativeFindRpcServer(JniServiceUnitIdentifier identifier);

@@ -904,12 +904,11 @@ TEST_F(SdvGatewayJniTest, NativeFindRpcServerReturnsRpcServer) {
     outCredentials->vmName = "";
 
     EXPECT_CALL(*MockLibSdvgatewayClient::instance,
-                ASDVGateway_Client_findRpcServerByName(_, _, _, _, _))
+                ASDVGateway_Client_findRpcServerByNameWithFd(_, _, _, _, _))
             .WillOnce([&](const ASDVGateway_Client*, const ASDVGateway_FindRpcServerByNameParams_t*,
-                          ASDVGateway_SocketAddress_t* outSocketAddress,
+                          int32_t* outClientSocketFileDescriptor,
                           ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t*) {
-                strcpy(outSocketAddress->host, "1.2.3.4");
-                outSocketAddress->port = 8080;
+                *outClientSocketFileDescriptor = 42;
                 *outRpcCredentials = outCredentials.get();
                 return ASDVGateway_StatusCode_OK;
             });
@@ -918,8 +917,9 @@ TEST_F(SdvGatewayJniTest, NativeFindRpcServerReturnsRpcServer) {
             nativeFindRpcServer(&mMockEnv, mFakeJniClientObject, toJObject(&params)));
 
     ASSERT_NE(rpcServerMetadata, nullptr);
-    ASSERT_EQ(rpcServerMetadata->host, "1.2.3.4");
-    ASSERT_EQ(rpcServerMetadata->listeningPort, 8080);
+    ASSERT_EQ(rpcServerMetadata->host, "");
+    ASSERT_EQ(rpcServerMetadata->listeningPort, 0);
+    ASSERT_EQ(rpcServerMetadata->clientSocketFd, 42);
 }
 
 TEST_F(SdvGatewayJniTest, NativeFindRpcServerThrowsExceptionWhenFailedToConvertParams) {
@@ -950,9 +950,9 @@ TEST_F(SdvGatewayJniTest, NativeFindRpcServerThrowsExceptionWhenUnderlyingCallFa
             .serviceUnitName = "GrpcServerImpl",
     };
     EXPECT_CALL(*MockLibSdvgatewayClient::instance,
-                ASDVGateway_Client_findRpcServerByName(_, _, _, _, _))
+                ASDVGateway_Client_findRpcServerByNameWithFd(_, _, _, _, _))
             .WillOnce([&](const ASDVGateway_Client*, const ASDVGateway_FindRpcServerByNameParams_t*,
-                          ASDVGateway_SocketAddress_t*, ASDVGateway_RpcCredentials_t**,
+                          int32_t*, ASDVGateway_RpcCredentials_t**,
                           ASDVGateway_Status_t* outStatus) {
                 return outStatus->statusCode = ASDVGateway_StatusCode_INTERNAL;
             });
@@ -979,12 +979,11 @@ TEST_F(SdvGatewayJniTest, NativeFindRpcServerThrowsExceptionWhenFailsToConvertRe
     outCredentials->vmName = "";
 
     EXPECT_CALL(*MockLibSdvgatewayClient::instance,
-                ASDVGateway_Client_findRpcServerByName(_, _, _, _, _))
+                ASDVGateway_Client_findRpcServerByNameWithFd(_, _, _, _, _))
             .WillOnce([&](const ASDVGateway_Client*, const ASDVGateway_FindRpcServerByNameParams_t*,
-                          ASDVGateway_SocketAddress_t* outSocketAddress,
+                          int32_t* outClientSocketFileDescriptor,
                           ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t*) {
-                strcpy(outSocketAddress->host, "1.2.3.4");
-                outSocketAddress->port = 8080;
+                *outClientSocketFileDescriptor = 42;
                 *outRpcCredentials = outCredentials.get();
                 return ASDVGateway_StatusCode_OK;
             });

@@ -31,6 +31,7 @@
 #include <aidl/google/sdv/gateway/ISdvGatewaySession.h>
 #include <aidl/google/sdv/gateway/InitCommsParams.h>
 #include <aidl/google/sdv/gateway/SdvGatewayStatusCode.h>
+#include <aidl/google/sdv/rpc/IRpcAgent.h>
 #include <aidl/google/sdv/service_discovery/common/AccessControl.h>
 #include <aidl/google/sdv/service_discovery/common/RegistrationToken.h>
 #include <aidl/google/sdv/service_discovery/common/metadata/ApplicationMetadata.h>
@@ -126,6 +127,26 @@ ASDVGateway_StatusCode_t waitForCertificateAuthority(
     }
     SpAIBinder serviceBinder(AServiceManager_waitForService(serviceName.c_str()));
     auto service = ICertificateAuthority::fromBinder(serviceBinder);
+    if (service == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_UNAVAILABLE,
+                                      serviceName + "not available", outStatus);
+    }
+    outService = service;
+    return ASDVGateway_StatusCode_OK;
+}
+
+ASDVGateway_StatusCode_t waitForRpcAgent(
+        std::shared_ptr<aidl::google::sdv::rpc::IRpcAgent>& outService,
+        ASDVGateway_Status_t* outStatus) {
+    using aidl::google::sdv::rpc::IRpcAgent;
+    std::string serviceName = IRpcAgent::descriptor;
+    serviceName += "/default";
+    if (!AServiceManager_isDeclared(serviceName.c_str())) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                      serviceName + " not declared", outStatus);
+    }
+    SpAIBinder serviceBinder(AServiceManager_waitForService(serviceName.c_str()));
+    auto service = IRpcAgent::fromBinder(serviceBinder);
     if (service == nullptr) {
         return fillStatusIfFirstError(ASDVGateway_StatusCode_UNAVAILABLE,
                                       serviceName + "not available", outStatus);
@@ -1598,6 +1619,76 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::findRpcServerByName(
                                 outRpcCredentials, outStatus);
 }
 
+ASDVGateway_StatusCode_t SdvGatewayClientImpl::findRpcServerByNameWithFd(
+        const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
+        int32_t* outSocketFileDescriptor, ASDVGateway_RpcCredentials_t** outRpcCredentials,
+        ASDVGateway_Status_t* outStatus) {
+    if (findRpcServerByNameParams == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "findRpcServerByNameParams is null", outStatus);
+    }
+    if (outSocketFileDescriptor == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "outSocketFileDescriptor is null", outStatus);
+    }
+    if (mSessionService == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "ISdvGatewaySession is null",
+                                      outStatus);
+    }
+    ASDVGateway_StatusCode_t statusCode = ensureRpcNetworkHandleSetToProc(outStatus);
+    if (statusCode != ASDVGateway_StatusCode_OK) {
+        return statusCode;
+    }
+
+    AidlFindRpcServerByNameParams params;
+    statusCode = fillAidlFindRpcServerByNameParams(findRpcServerByNameParams, &params, outStatus);
+    if (statusCode != ASDVGateway_StatusCode_OK) {
+        return statusCode;
+    }
+
+    auto unitNameParameters = aidl::google::sdv::service_discovery::discovery::UnitNameParameters{
+            .sdvVmName = std::nullopt,
+            .sdvPackageName = params.packageName,
+            .serviceBundleName = params.serviceBundleName,
+            .unitName = params.serviceUnitName,
+    };
+    std::vector<aidl::google::sdv::service_discovery::discovery::ServiceUnitDefinition>
+            serviceUnitDefinitions;
+    ScopedAStatus status = mServiceDiscoveryAgent->listServiceUnitsByName(unitNameParameters,
+                                                                          &serviceUnitDefinitions);
+    if (!status.isOk()) {
+        return fillStatusIfFirstError(status, outStatus);
+    }
+
+    if (serviceUnitDefinitions.size() != 1) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
+                                      "serviceUnitDefinitions.size != 1", outStatus);
+    }
+    auto sid = serviceUnitDefinitions[0].identity.sid;
+    std::string subjectAlternativeName = fqinAsDns(serviceUnitDefinitions[0].identity.name);
+    std::string vmName = serviceUnitDefinitions[0].identity.name.sdvVmName;
+
+    std::shared_ptr<aidl::google::sdv::rpc::IRpcAgent> rpcAgent;
+    statusCode = waitForRpcAgent(rpcAgent, outStatus);
+    if (statusCode != ASDVGateway_StatusCode_OK) {
+        return statusCode;
+    }
+    if (rpcAgent == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "rpcAgent is null",
+                                      outStatus);
+    }
+
+    ::ndk::ScopedFileDescriptor socketFileDescriptor;
+    status = rpcAgent->getFdConnection(sid, params.serviceUnitName, &socketFileDescriptor);
+    if (!status.isOk()) {
+        return fillStatusIfFirstError(status, outStatus);
+    }
+
+    *outSocketFileDescriptor = socketFileDescriptor.release();
+    return createRpcCredentials(std::make_optional(subjectAlternativeName), vmName,
+                                outRpcCredentials, outStatus);
+}
+
 ASDVGateway_StatusCode_t SdvGatewayClientImpl::rpcCredentialsForRegisteringServer(
         ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t* outStatus) {
     return createRpcCredentials(std::nullopt, std::nullopt, outRpcCredentials, outStatus);
@@ -1625,6 +1716,84 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::registerRpcServer(
                                       outStatus);
     }
     ScopedAStatus status = mSessionService->registerRpcServer(params);
+    return fillStatusIfFirstError(status, outStatus);
+}
+
+ASDVGateway_StatusCode_t SdvGatewayClientImpl::registerRpcServerWithFd(
+        const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
+        int32_t* outFileDescriptor, ASDVGateway_Status_t* outStatus) {
+    if (registerRpcServerParams == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "registerRpcServerParams is null", outStatus);
+    }
+    if (outFileDescriptor == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "outFileDescriptor is null", outStatus);
+    }
+
+    AidlRegisterRpcServerParams params;
+    ASDVGateway_StatusCode_t statusCode =
+            fillAidlRegisterRpcServerParams(registerRpcServerParams, &params, outStatus);
+    if (statusCode != ASDVGateway_StatusCode_OK) {
+        return statusCode;
+    }
+    if (mSessionService == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "ISdvGatewaySession is null",
+                                      outStatus);
+    }
+
+    std::shared_ptr<IServiceRegistrationAgent> serviceRegistrationAgent;
+    {
+        std::lock_guard guard(mServiceRegistrationAgentMutex);
+        serviceRegistrationAgent = mServiceRegistrationAgent;
+        if (serviceRegistrationAgent == nullptr) {
+            return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                          "serviceRegistrationAgent is null", outStatus);
+        }
+    }
+
+    std::shared_ptr<aidl::google::sdv::rpc::IRpcAgent> rpcAgent;
+    statusCode = waitForRpcAgent(rpcAgent, outStatus);
+    if (statusCode != ASDVGateway_StatusCode_OK) {
+        return statusCode;
+    }
+
+    std::vector<uint8_t> clonedValueHolder(params.serverUnitMetadata.valueHolder.begin(),
+                                           params.serverUnitMetadata.valueHolder.end());
+    ApplicationMetadata
+            appMetadata(ApplicationMetadata::
+                                TypedMetadata{aidl::google::sdv::service_discovery::common::
+                                                      metadata::ServerUnitMetadata{
+                                                              params.serverUnitMetadata.version}},
+                        clonedValueHolder);
+
+    RegistrationToken registrationToken;
+    const auto serviceMgrResult =
+            serviceRegistrationAgent
+                    ->registerServiceUnit(params.serviceUnitName,
+                                          UnitType{
+                                                  .sdvPackageName = params.unitType.sdvPackageName,
+                                                  .serviceBundleName =
+                                                          params.unitType.serviceBundleName,
+                                                  .typeName = params.unitType.typeName,
+                                          },
+                                          AccessControl{}, appMetadata, &registrationToken);
+
+    if (!serviceMgrResult.isOk()) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
+                                      "Service Discovery Registration Agent failed to register "
+                                      "service",
+                                      outStatus);
+    }
+    // Register listening port of server with RpcAgent.
+    ::ndk::ScopedFileDescriptor fileDescriptor;
+    const auto status = rpcAgent->registerServer(registrationToken, &fileDescriptor);
+    if (!status.isOk()) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
+                                      "RpcAgent.registerServer failed", outStatus);
+    }
+
+    *outFileDescriptor = fileDescriptor.release();
     return fillStatusIfFirstError(status, outStatus);
 }
 

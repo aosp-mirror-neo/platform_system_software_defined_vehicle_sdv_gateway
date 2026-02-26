@@ -130,10 +130,19 @@ public:
             const ASDVGateway_Client* client,
             const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
             ASDVGateway_Status_t* outStatus) = 0;
+    virtual ASDVGateway_StatusCode_t ASDVGateway_Client_registerRpcServerWithFd(
+            const ASDVGateway_Client* client,
+            const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
+            int32_t* outServerSocketFileDescriptor, ASDVGateway_Status_t* outStatus) = 0;
     virtual ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByName(
             const ASDVGateway_Client* client,
             const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
             ASDVGateway_SocketAddress_t* outSocketAddress,
+            ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t* outStatus) = 0;
+    virtual ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByNameWithFd(
+            const ASDVGateway_Client* client,
+            const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
+            int32_t* outClientSocketFileDescriptor,
             ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t* outStatus) = 0;
     virtual ASDVGateway_StatusCode_t ASDVGateway_Client_createPublication(
             const ASDVGateway_Client* client,
@@ -328,10 +337,21 @@ public:
                  const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
                  ASDVGateway_Status_t* outStatus),
                 (override));
+    MOCK_METHOD(ASDVGateway_StatusCode_t, ASDVGateway_Client_registerRpcServerWithFd,
+                (const ASDVGateway_Client* client,
+                 const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
+                 int32_t* outServerSocketFileDescriptor, ASDVGateway_Status_t* outStatus),
+                (override));
     MOCK_METHOD(ASDVGateway_StatusCode_t, ASDVGateway_Client_findRpcServerByName,
                 (const ASDVGateway_Client* client,
                  const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
                  ASDVGateway_SocketAddress_t* outSocketAddress,
+                 ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t* outStatus),
+                (override));
+    MOCK_METHOD(ASDVGateway_StatusCode_t, ASDVGateway_Client_findRpcServerByNameWithFd,
+                (const ASDVGateway_Client* client,
+                 const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
+                 int32_t* outClientSocketFileDescriptor,
                  ASDVGateway_RpcCredentials_t** outRpcCredentials, ASDVGateway_Status_t* outStatus),
                 (override));
     MOCK_METHOD(ASDVGateway_StatusCode_t, ASDVGateway_Client_createPublication,

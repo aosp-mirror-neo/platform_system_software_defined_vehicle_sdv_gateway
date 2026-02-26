@@ -39,6 +39,7 @@ jboolean nativeVerifyRpcClientAuthorization(JNIEnv* env, jobject /*obj*/,
                                             jstring jClientFqinHeader, jstring jServiceUnitName);
 jobject nativeFindRpcServer(JNIEnv* env, jobject /*obj*/, jobject jServiceUnitIdentifier);
 void nativeRegisterRpcServer(JNIEnv* env, jobject /*obj*/, jobject jServiceUnitDefinition);
+jint nativeRegisterRpcServerWithFd(JNIEnv* env, jobject /*obj*/, jobject jServiceUnitDefinition);
 void nativeUnregisterRpcServer(JNIEnv* env, jobject /*obj*/, jstring jServiceUnitName);
 jlong nativeCreatePublication(JNIEnv* env, jobject /*obj*/, jobject jServiceUnitDefinition);
 jobject nativeSubscribeToPublication(JNIEnv* env, jobject /*obj*/, jobject jServiceUnitIdentifier,

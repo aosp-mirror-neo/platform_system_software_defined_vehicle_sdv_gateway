@@ -35,9 +35,13 @@ public final class SdvGatewayClient {
    * service.
    */
   public SdvGatewayClient() {
-    mClient =
-        new SdvGatewayClientWithOpaqueRpc<Server, BindableService, ManagedChannel>(
-            new OpaqueGrpcIoFactory());
+    // V1 clients supports only OpaqueGrpcIoFactory.
+    mClient = new SdvGatewayClientWithOpaqueRpc<Server, BindableService, ManagedChannel>(new OpaqueGrpcIoFactory());
+
+    // TODO: b/492410989 - Improve the version detection logic.
+    if (!mClient.getVersion().startsWith("1.")) {
+      mClient.useOpaqueRpcFactoryWithFd(new OpaqueGrpcIoWithFdFactory());
+    }
   }
 
   /**

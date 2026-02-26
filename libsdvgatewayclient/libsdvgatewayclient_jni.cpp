@@ -33,6 +33,7 @@
 
 #include <jni.h>
 #include <libsdv_dt_core.h>
+#include <sys/socket.h>
 
 #include <algorithm>
 #include <condition_variable>
@@ -576,17 +577,16 @@ jobject nativeFindRpcServer(JNIEnv* env, jobject /*obj*/, jobject jServiceUnitId
         return nullptr;
     }
 
-    ASDVGateway_SocketAddress_t socketAddress;
+    int32_t socketFileDescriptor = -1;
     ASDVGateway_RpcCredentials_t* rpcCredentials = nullptr;
-    ASDVGateway_Client_findRpcServerByName(gSdvGatewayClient, &params, &socketAddress,
-                                           &rpcCredentials, &statusWithErrorMsg);
+    ASDVGateway_Client_findRpcServerByNameWithFd(gSdvGatewayClient, &params, &socketFileDescriptor,
+                                                 &rpcCredentials, &statusWithErrorMsg);
     if (throwSdvGatewayRuntimeExceptionIfErrorStatus(env, statusWithErrorMsg)) {
         return nullptr;
     }
 
-    JniRpcServerUnitMetadata metadata;
-    metadata.host = socketAddress.host;
-    metadata.listeningPort = socketAddress.port;
+    JniRpcServerUnitMetadata metadata{};
+    metadata.clientSocketFd = socketFileDescriptor;
     if (rpcCredentials != nullptr) {
         metadata.rpcCredentials.privateKeyPem = rpcCredentials->privateKeyPem;
         metadata.rpcCredentials.rootCertsPem = rpcCredentials->rootCertsPem;
@@ -623,6 +623,53 @@ void nativeRegisterRpcServer(JNIEnv* env, jobject /*obj*/, jobject jServiceUnitD
 
     ASDVGateway_Client_registerRpcServer(gSdvGatewayClient, &params, &statusWithErrorMsg);
     throwSdvGatewayRuntimeExceptionIfErrorStatus(env, statusWithErrorMsg);
+}
+
+jint nativeRegisterRpcServerWithFd(JNIEnv* env, jobject /*obj*/, jobject jServiceUnitDefinition) {
+    ASDVGateway_RegisterRpcServerParams_t params;
+    std::vector<uint8_t> valueHolderBuffer;
+    StatusWithErrorMsg statusWithErrorMsg;
+    fillRegisterRpcServerParamsFromServiceUnitDefinitionJobject(env, jServiceUnitDefinition,
+                                                                &params, &valueHolderBuffer,
+                                                                &statusWithErrorMsg);
+    if (throwSdvGatewayRuntimeExceptionIfErrorStatus(env, statusWithErrorMsg)) {
+        return -1;
+    }
+    if (gSdvGatewayClient == nullptr) {
+        throwSdvGatewayRuntimeException(env, SdvGatewayStatusCode::FAILED_PRECONDITION,
+                                        "Native client not created. Was initComms not called?");
+        return -1;
+    }
+
+    int32_t fileDescriptor = -1;
+    ASDVGateway_Client_registerRpcServerWithFd(gSdvGatewayClient, &params, &fileDescriptor,
+                                               &statusWithErrorMsg);
+    if (throwSdvGatewayRuntimeExceptionIfErrorStatus(env, statusWithErrorMsg)) {
+        return -1;
+    }
+    // The sockets created by the RPC agent are nonblocking.
+    // Remove the flag to match the behavior expected by the Java layer.
+    int flags = fcntl(fileDescriptor, F_GETFL, 0);
+    if (flags == -1) {
+        throwSdvGatewayRuntimeException(env, SdvGatewayStatusCode::FAILED_PRECONDITION,
+                                        "fcntl failed to get flags");
+        return -1;
+    }
+    flags &= ~O_NONBLOCK;
+    if (fcntl(fileDescriptor, F_SETFL, flags) == -1) {
+        throwSdvGatewayRuntimeException(env, SdvGatewayStatusCode::FAILED_PRECONDITION,
+                                        "fcntl failed to set flags");
+        return -1;
+    }
+    return fileDescriptor;
+}
+
+jint nativeSocketAccept(JNIEnv* /*env*/, jobject /*obj*/, jint jSocketFileDescriptor) {
+    int flags = 0;
+    // flags |= SOCK_NONBLOCK;
+    flags |= SOCK_CLOEXEC;
+    int clientFd = accept4(jSocketFileDescriptor, nullptr, nullptr, flags);
+    return clientFd;
 }
 
 void nativeUnregisterRpcServer(JNIEnv* env, jobject /*obj*/, jstring jServiceUnitName) {
@@ -1035,6 +1082,9 @@ static JNINativeMethod gMethods[] = {
          reinterpret_cast<void*>(nativeBindProcessToSdvRpcNetworkInterface)},
         {"nativeRegisterRpcServer", "(Lgoogle/sdv/gateway/client/JniServiceUnitDefinition;)V",
          reinterpret_cast<void*>(nativeRegisterRpcServer)},
+        {"nativeRegisterRpcServerWithFd", "(Lgoogle/sdv/gateway/client/JniServiceUnitDefinition;)I",
+         reinterpret_cast<void*>(nativeRegisterRpcServerWithFd)},
+        {"nativeSocketAccept", "(I)I", reinterpret_cast<void*>(nativeSocketAccept)},
         {"nativeUnregisterRpcServer", "(Ljava/lang/String;)V",
          reinterpret_cast<void*>(nativeUnregisterRpcServer)},
         {"nativeFindRpcServer",

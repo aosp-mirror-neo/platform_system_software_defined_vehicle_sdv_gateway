@@ -69,6 +69,7 @@ final class JniRpcServerUnitMetadata {
   byte[] metadataValueHolder;
   String host;
   int listeningPort;
+  int clientSocketFd;
   JniRpcCredentials rpcCredentials;
 }
 

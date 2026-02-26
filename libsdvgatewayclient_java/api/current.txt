@@ -53,9 +53,11 @@ package google.sdv.gateway.client {
     method public google.sdv.gateway.client.ServiceUnitDefinition[] listServiceUnitsByName(google.sdv.gateway.client.UnitNameDiscoveryArgs) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public google.sdv.gateway.client.ServiceUnitDefinition[] listServiceUnitsByType(google.sdv.gateway.client.UnitType) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public void setClientNotificationListener(google.sdv.gateway.client.ClientNotificationListener);
+    method public static android.os.ParcelFileDescriptor socketAccept(android.os.ParcelFileDescriptor);
     method public google.sdv.gateway.client.Subscription subscribeToPublicationByName(String, String, String, String, google.sdv.gateway.client.SubscriptionNotificationListener, boolean) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public void unbindProcessFromSdvRpcNetworkInterface() throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public void unregisterRpcServer(String) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public void useOpaqueRpcFactoryWithFd(google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueRpcFactoryWithFd<TServer, TServerService, TClient>);
     method public static boolean verifyRpcClientAuthorization(String, String, String);
   }
 
@@ -71,6 +73,13 @@ package google.sdv.gateway.client {
     method public void checkRpcConnectPreconditions() throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public TClient createOpaqueRpcClientChannel(String, int, google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueCredentialsParams) throws java.io.IOException, google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueRpcServer<TServer> createOpaqueRpcServer(TServerService, google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueCredentialsParams, String) throws java.io.IOException, google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public void setFqin(String) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
+  }
+
+  public static interface SdvGatewayClientWithOpaqueRpc.OpaqueRpcFactoryWithFd<TServer, TServerService, TClient> {
+    method public void checkRpcConnectPreconditions() throws google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public TClient createOpaqueRpcClientChannel(android.os.ParcelFileDescriptor, google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueCredentialsParams) throws java.io.IOException, google.sdv.gateway.client.SdvGatewayRuntimeException;
+    method public google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueRpcServer<TServer> createOpaqueRpcServer(android.os.ParcelFileDescriptor, TServerService, google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueCredentialsParams, String) throws java.io.IOException, google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public void setFqin(String) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
   }
 

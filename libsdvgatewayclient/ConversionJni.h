@@ -83,6 +83,7 @@ struct JniRpcServerUnitMetadata {
     std::vector<uint8_t> metadataValueHolder;
     std::string host;
     int32_t listeningPort;
+    int32_t clientSocketFd;
     JniRpcCredentials rpcCredentials;
 
     inline auto operator<=>(const JniRpcServerUnitMetadata& rhs) const = default;

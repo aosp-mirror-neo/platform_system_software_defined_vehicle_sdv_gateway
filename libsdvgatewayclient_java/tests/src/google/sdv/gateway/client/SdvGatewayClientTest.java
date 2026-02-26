@@ -22,12 +22,16 @@ import androidx.test.runner.AndroidJUnit4;
 import com.android.sdv.sdvgrpclibrary.SunroofGrpc;
 import com.android.sdv.sdvgrpclibrary.SunroofState;
 import com.android.sdv.sdvgrpclibrary.SunroofStateResponse;
+import com.android.sdv.test.grpclibrary.TestRequest;
+import com.android.sdv.test.grpclibrary.TestResponse;
+import com.android.sdv.test.grpclibrary.TestUnaryAndStreamingServiceGrpc;
 import com.google.protobuf.Empty;
 import io.grpc.stub.StreamObserver;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import org.junit.After;
@@ -506,6 +510,70 @@ public class SdvGatewayClientTest {
                 .build());
     server.shutdown();
     mGatewayClient.unregisterRpcServer("server-unit-name");
+  }
+
+  @Test
+  public void connectToRpcServerByName_canDoStreamingRpcCalls() throws Exception {
+    initComms();
+    var server =
+        mGatewayClient.createRpcServer(
+            "streaming-server-unit-name",
+            new UnitType("package.name", "ServiceBundle", "TypeName"),
+            "metadata".getBytes(),
+            /* appMetadataVersion= */ 1,
+            /* gRpcServerImplementation= */ new TestUnaryAndStreamingServiceImpl());
+
+    var channel =
+        mGatewayClient.connectToRpcServerByName(
+            /* sdvVmName= */ null,
+            "google.sdv.gateway.client",
+            "SdvGatewayClientTest",
+            "streaming-server-unit-name");
+    var blockingRpcStub = TestUnaryAndStreamingServiceGrpc.newBlockingStub(channel);
+
+    // verify that unary calls work.
+    assertThat(blockingRpcStub.doUnaryCall(TestRequest.newBuilder().setRequest("#42").build()))
+        .isEqualTo(TestResponse.newBuilder().setResponse("Unary response for #42").build());
+
+    // verify that client streaming calls work.
+    var asyncRpcStub = TestUnaryAndStreamingServiceGrpc.newStub(channel);
+    var responseReceived = new AtomicBoolean(false);
+    var lock = new ReentrantLock();
+    var condition = lock.newCondition();
+
+    var responseObserver =
+        new StreamObserver<TestResponse>() {
+          @Override
+          public void onNext(TestResponse value) {
+            assertThat(value)
+                .isEqualTo(
+                    TestResponse.newBuilder()
+                        .setResponse("Client streaming response for 3 messages: #40 #41 #42")
+                        .build());
+            responseReceived.set(true);
+          }
+
+          @Override
+          public void onError(Throwable t) {}
+
+          @Override
+          public void onCompleted() {
+            lock.lock();
+            condition.signal();
+            lock.unlock();
+          }
+        };
+    var requestObserver = asyncRpcStub.doClientStreamingCall(responseObserver);
+    requestObserver.onNext(TestRequest.newBuilder().setRequest("#40").build());
+    requestObserver.onNext(TestRequest.newBuilder().setRequest("#41").build());
+    requestObserver.onNext(TestRequest.newBuilder().setRequest("#42").build());
+    requestObserver.onCompleted();
+    lock.lock();
+    condition.await(1, TimeUnit.SECONDS);
+    lock.unlock();
+    assertThat(responseReceived.get()).isTrue();
+
+    server.shutdown();
   }
 
   private void initComms() throws Exception {

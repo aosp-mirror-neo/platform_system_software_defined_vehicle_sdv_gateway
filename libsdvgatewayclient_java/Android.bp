@@ -42,13 +42,19 @@ java_library {
     ],
     srcs: [
         "src/google/sdv/gateway/client/Base32Encoder.java",
+        "src/google/sdv/gateway/client/FdBasedServerSocket.java",
+        "src/google/sdv/gateway/client/FdBasedServerSocketFactory.java",
+        "src/google/sdv/gateway/client/FdBasedSocket.java",
+        "src/google/sdv/gateway/client/FdBasedSocketFactory.java",
         "src/google/sdv/gateway/client/HeaderClientInterceptor.java",
         "src/google/sdv/gateway/client/HeaderServerInterceptor.java",
         "src/google/sdv/gateway/client/OnMessagesAvailableListener.java",
         "src/google/sdv/gateway/client/OpaqueGrpcIoFactory.java",
+        "src/google/sdv/gateway/client/OpaqueGrpcIoWithFdFactory.java",
         "src/google/sdv/gateway/client/PublisherAdapter.java",
-        "src/google/sdv/gateway/client/RpcChannels.java",
         "src/google/sdv/gateway/client/RpcChannelDescriptor.java",
+        "src/google/sdv/gateway/client/RpcChannels.java",
+        "src/google/sdv/gateway/client/RpcChannels.java",
         "src/google/sdv/gateway/client/SdvComms.java",
         "src/google/sdv/gateway/client/SdvGatewayClient.java",
         "src/google/sdv/gateway/client/SdvGatewayClientAdapter.java",
@@ -173,6 +179,7 @@ android_test {
         "guava",
         // Using sample gRPC definition for test
         "sdv-grpc-java-proto-lite",
+        "test_unary_and_streaming_proto_lite",
     ],
     jni_libs: [
         "libsdvgatewayclient_jni_for_test",

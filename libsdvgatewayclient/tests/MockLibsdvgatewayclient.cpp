@@ -279,6 +279,15 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_registerRpcServer(
             ->ASDVGateway_Client_registerRpcServer(client, registerRpcServerParams, outStatus);
 }
 
+ASDVGateway_StatusCode_t ASDVGateway_Client_registerRpcServerWithFd(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
+        int32_t* outServerSocketFileDescriptor, ASDVGateway_Status_t* outStatus) {
+    return MockLibSdvgatewayClient::instance
+            ->ASDVGateway_Client_registerRpcServerWithFd(client, registerRpcServerParams,
+                                                         outServerSocketFileDescriptor, outStatus);
+}
+
 ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByName(
         const ASDVGateway_Client* client,
         const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
@@ -288,6 +297,17 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByName(
             ->ASDVGateway_Client_findRpcServerByName(client, findRpcServerByNameParams,
                                                      outSocketAddress, outRpcCredentials,
                                                      outStatus);
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByNameWithFd(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
+        int32_t* outClientSocketFileDescriptor, ASDVGateway_RpcCredentials_t** outRpcCredentials,
+        ASDVGateway_Status_t* outStatus) {
+    return MockLibSdvgatewayClient::instance
+            ->ASDVGateway_Client_findRpcServerByNameWithFd(client, findRpcServerByNameParams,
+                                                           outClientSocketFileDescriptor,
+                                                           outRpcCredentials, outStatus);
 }
 
 ASDVGateway_StatusCode_t ASDVGateway_Client_createPublication(

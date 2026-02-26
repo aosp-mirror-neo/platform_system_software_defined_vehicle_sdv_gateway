@@ -38,6 +38,7 @@ cc_defaults {
         "google.sdv.data_tunnel-V2-ndk",
         "google.sdv.gateway-V3-ndk",
         "google.sdv.identity-V2-ndk",
+        "google.sdv.rpc-V2-ndk",
         "google.sdv.service_discovery.common-V2-ndk",
         "google.sdv.service_discovery.discovery-V2-ndk",
         "libandroid_net",
