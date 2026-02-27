@@ -79,7 +79,7 @@ library implementation. For clarity it should be renamed (from `javalib.jar` to
 
     ```
     // Stub of the SDV-Gateway client library without gRPC dependencies.
-    // The actual implementation is installed in the com.sdv.google.gateway.client APEX.
+    // The actual implementation is installed in the com.android.sdv.gateway.client APEX.
     compileOnly(files("libs/libsdvgatewayclient-java-sdk.jar"))
     ```
 
