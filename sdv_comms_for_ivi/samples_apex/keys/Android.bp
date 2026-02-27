@@ -18,14 +18,14 @@ package {
 }
 
 apex_key {
-    name: "com.google.sdv.comms_samples.key",
-    public_key: "com.google.sdv.comms_samples.avbpubkey",
-    private_key: "com.google.sdv.comms_samples.pem",
+    name: "com.android.sdv.comms_samples.key",
+    public_key: "com.android.sdv.comms_samples.avbpubkey",
+    private_key: "com.android.sdv.comms_samples.pem",
     visibility: ["//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi/samples_apex:__subpackages__"],
 }
 
 android_app_certificate {
-    name: "com.google.sdv.comms_samples.certificate",
-    certificate: "com.google.sdv.comms_samples",
+    name: "com.android.sdv.comms_samples.certificate",
+    certificate: "com.android.sdv.comms_samples",
     visibility: ["//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi/samples_apex:__subpackages__"],
 }

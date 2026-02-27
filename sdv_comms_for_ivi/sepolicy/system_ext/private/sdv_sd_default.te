@@ -96,3 +96,9 @@ allow sdv_privileged_sd_client sdv_privileged_sd_service:service_manager find;
 
 # SDV SD server can register the privileged IPC service.
 add_service(sdv_sd_default_vendor, sdv_privileged_sd_service)
+
+# For veryifying the FQIN belonging to a process calling createIdentity().
+allow sdv_sd_default_vendor sdv_identity_verifier_service:service_manager find;
+
+# SD agent can talk to the SDV IVI RT service.
+binder_call(sdv_sd_default_vendor, sdv_ivi_rt_default_vendor)

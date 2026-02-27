@@ -16,7 +16,7 @@
 -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-  package="com.google.sdv.comms">
+  package="com.android.sdv.comms">
   <!-- APEX does not have classes.dex -->
   <application android:hasCode="false" />
 
