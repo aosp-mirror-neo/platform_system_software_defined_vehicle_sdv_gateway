@@ -268,6 +268,9 @@ std::unique_ptr<JniPublisherUnitMetadata> jniPublisherUnitMetadataFromJobject(
         result->messageCount = env->GetIntField(publisherUnitMetadata, messageCountField);
     }
 
+    result->topicName =
+            getStringField(env, publisherUnitMetadataClass, "topicName", publisherUnitMetadata);
+
     return result;
 }
 

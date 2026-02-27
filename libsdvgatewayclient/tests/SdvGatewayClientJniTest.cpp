@@ -104,8 +104,8 @@ public:
                  std::vector<uint8_t>*, ASDVGateway_Status_t*),
                 ());
     MOCK_METHOD(ASDVGateway_StatusCode_t,
-                fillCreatePublicationParamsFromServiceUnitDefinitionJobject,
-                (JNIEnv*, jobject object, ASDVGateway_CreatePublicationParams_t* outValue,
+                fillCreatePublicationParamsV2FromServiceUnitDefinitionJobject,
+                (JNIEnv*, jobject object, ASDVGateway_CreatePublicationParamsV2_t* outValue,
                  std::vector<uint8_t>*, ASDVGateway_Status_t*),
                 ());
     MOCK_METHOD(ASDVGateway_StatusCode_t,
@@ -166,11 +166,11 @@ void resetMockJniConversionHelperFunctions() {
                 return outStatus->statusCode = ASDVGateway_StatusCode_OK;
             });
     ON_CALL(*mockJniConversion,
-            fillCreatePublicationParamsFromServiceUnitDefinitionJobject(_, _, _, _, _))
+            fillCreatePublicationParamsV2FromServiceUnitDefinitionJobject(_, _, _, _, _))
             .WillByDefault([](JNIEnv*, jobject object,
-                              ASDVGateway_CreatePublicationParams_t* outValue,
+                              ASDVGateway_CreatePublicationParamsV2_t* outValue,
                               std::vector<uint8_t>*, ASDVGateway_Status_t* outStatus) {
-                *outValue = *fromJObject<ASDVGateway_CreatePublicationParams_t>(object);
+                *outValue = *fromJObject<ASDVGateway_CreatePublicationParamsV2_t>(object);
                 return outStatus->statusCode = ASDVGateway_StatusCode_OK;
             });
     ON_CALL(*mockJniConversion,
@@ -264,13 +264,13 @@ ASDVGateway_StatusCode_t fillRegisterRpcServerParamsFromServiceUnitDefinitionJob
                                                                           outStatus);
 }
 
-ASDVGateway_StatusCode_t fillCreatePublicationParamsFromServiceUnitDefinitionJobject(
-        JNIEnv* env, jobject object, ASDVGateway_CreatePublicationParams_t* outValue,
+ASDVGateway_StatusCode_t fillCreatePublicationParamsV2FromServiceUnitDefinitionJobject(
+        JNIEnv* env, jobject object, ASDVGateway_CreatePublicationParamsV2_t* outValue,
         std::vector<uint8_t>* outValueHolder, ASDVGateway_Status_t* outStatus) {
     return mockJniConversion
-            ->fillCreatePublicationParamsFromServiceUnitDefinitionJobject(env, object, outValue,
-                                                                          outValueHolder,
-                                                                          outStatus);
+            ->fillCreatePublicationParamsV2FromServiceUnitDefinitionJobject(env, object, outValue,
+                                                                            outValueHolder,
+                                                                            outStatus);
 }
 
 ASDVGateway_StatusCode_t fillSubscribeToPublicationByNameParamsFromServiceUnitIdentifierJobject(
@@ -1039,7 +1039,7 @@ TEST_F(SdvGatewayJniTest, RegisterRpcServerThrowsExceptionWhenFailedToConvertInp
 
 TEST_F(SdvGatewayJniTest, NativeCreatePublicationSucceedWhenUnderlyingCallSucceed) {
     constexpr int32_t kPublicationId = 123456;
-    ASDVGateway_CreatePublicationParams_t params{
+    ASDVGateway_CreatePublicationParamsV2_t params{
             .serviceUnitName = "mirror-position-adjust-impl-1",
             .unitType =
                     ASDVGateway_UnitType_t{
@@ -1048,15 +1048,16 @@ TEST_F(SdvGatewayJniTest, NativeCreatePublicationSucceedWhenUnderlyingCallSuccee
                             .unitTypeName = "MirrorPositionAdjust",
                     },
             .publisherUnitMetadata =
-                    ASDVGateway_PublisherUnitMetadata_t{
+                    ASDVGateway_PublisherUnitMetadataV2_t{
                             .version = 1,
                             .messageSizeBytes = 64,
                             .messageCount = 16,
+                            .topicName = "i_love_topics",
                     },
     };
     EXPECT_CALL(*MockLibSdvgatewayClient::instance,
-                ASDVGateway_Client_createPublication(_, _, _, _))
-            .WillOnce([](const ASDVGateway_Client*, const ASDVGateway_CreatePublicationParams_t*,
+                ASDVGateway_Client_createPublicationV2(_, _, _, _))
+            .WillOnce([](const ASDVGateway_Client*, const ASDVGateway_CreatePublicationParamsV2_t*,
                          ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
                          ASDVGateway_Status_t*) {
                 outPublicationMetadata->publicationId = kPublicationId;
@@ -1070,10 +1071,10 @@ TEST_F(SdvGatewayJniTest, NativeCreatePublicationSucceedWhenUnderlyingCallSuccee
 }
 
 TEST_F(SdvGatewayJniTest, NativeCreatePublicationThrowsExceptionWhenFailedToConvertParams) {
-    ASDVGateway_CreatePublicationParams_t params{};
+    ASDVGateway_CreatePublicationParamsV2_t params{};
     EXPECT_CALL(*mockJniConversion,
-                fillCreatePublicationParamsFromServiceUnitDefinitionJobject(_, _, _, _, _))
-            .WillOnce([](JNIEnv*, jobject, ASDVGateway_CreatePublicationParams_t*,
+                fillCreatePublicationParamsV2FromServiceUnitDefinitionJobject(_, _, _, _, _))
+            .WillOnce([](JNIEnv*, jobject, ASDVGateway_CreatePublicationParamsV2_t*,
                          std::vector<uint8_t>*, ASDVGateway_Status_t* outStatus) {
                 return outStatus->statusCode = ASDVGateway_StatusCode_INTERNAL;
             });
@@ -1085,10 +1086,10 @@ TEST_F(SdvGatewayJniTest, NativeCreatePublicationThrowsExceptionWhenFailedToConv
 }
 
 TEST_F(SdvGatewayJniTest, NativeCreatePublicationThrowsExceptionWhenUnderlyingCallReturnsError) {
-    ASDVGateway_CreatePublicationParams_t params{};
+    ASDVGateway_CreatePublicationParamsV2_t params{};
     EXPECT_CALL(*MockLibSdvgatewayClient::instance,
-                ASDVGateway_Client_createPublication(_, _, _, _))
-            .WillOnce([](const ASDVGateway_Client*, const ASDVGateway_CreatePublicationParams_t*,
+                ASDVGateway_Client_createPublicationV2(_, _, _, _))
+            .WillOnce([](const ASDVGateway_Client*, const ASDVGateway_CreatePublicationParamsV2_t*,
                          ASDVGateway_PublicationMetadata_t*, ASDVGateway_Status_t* outStatus) {
                 return outStatus->statusCode = ASDVGateway_StatusCode_INTERNAL;
             });
@@ -2145,7 +2146,7 @@ TEST_F(SdvGatewayJniNotInitializedTest, NativeRegisterRpcServerThrowsException) 
 }
 
 TEST_F(SdvGatewayJniNotInitializedTest, NativeCreatePublicationThrowsException) {
-    ASDVGateway_CreatePublicationParams_t unusedParams;
+    ASDVGateway_CreatePublicationParamsV2_t unusedParams;
 
     nativeCreatePublication(&mMockEnv, mFakeJniClientObject, toJObject(&unusedParams));
 

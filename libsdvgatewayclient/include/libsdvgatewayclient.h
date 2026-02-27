@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <android/versioning.h>
+
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -359,6 +361,11 @@ typedef struct ASDVGateway_Subscriber_Options {
 #define ASDVGATEWAY_SERVICE_FQIN_NAME_MAX_SIZE_BYTES_INCLUDING_NUL 256
 
 /**
+ * The maximum size in bytes (including the NUL (\0) character) for a topic name string.
+ */
+#define ASDVGATEWAY_TOPIC_NAME_MAX_SIZE_BYTES_INCLUDING_NUL 128
+
+/**
  * The maximum size in bytes (including the NUL (\0) character) for a Unit Name string.
  */
 #define ASDVGATEWAY_UNIT_NAME_MAX_SIZE_BYTES_INCLUDING_NUL 128
@@ -426,6 +433,28 @@ typedef struct ASDVGateway_PublisherUnitMetadata {
     /** The number of message that can be buffered by the publication. */
     uint32_t messageCount;
 } ASDVGateway_PublisherUnitMetadata_t;
+
+/**
+ * PublisherUnitMetadata contains the metadata required for registering a new Publisher using the
+ * SDV Gateway. Corresponds to the standardized metadata for a Publisher Service Unit registered
+ * with Service Discovery.
+ *
+ * Introduced in API 37.
+ *
+ * As the PublisherUnitMetadata binder parcelable from the
+ * package google.sdv.service_discovery.common.metadata had a "String topic_name" field
+ * added to it, a new version of the corresponding C struct is needed. Thus V2 adds the
+ * corresponding topicName member.
+ */
+typedef struct ASDVGateway_PublisherUnitMetadataV2 {
+    uint32_t version;
+    /** The size in bytes of a message that can be read/written to the publication. */
+    uint32_t messageSizeBytes;
+    /** The number of message that can be buffered by the publication. */
+    uint32_t messageCount;
+    /** The name of the topic this publisher will send messages to. */
+    char topicName[ASDVGATEWAY_TOPIC_NAME_MAX_SIZE_BYTES_INCLUDING_NUL];
+} ASDVGateway_PublisherUnitMetadataV2_t;
 
 /**
  * SocketAddress contains the host and port to connect a socket to in order to talk to the RPC
@@ -1203,9 +1232,37 @@ typedef struct ASDVGateway_CreatePublicationParams {
 } ASDVGateway_CreatePublicationParams_t;
 
 /**
+ * Parameters for creating a Data Tunnel publication. V2
+ *
+ * Introduced in API 37
+ *
+ * V2 takes in a ASDVGateway_PublisherUnitMetadataV2_t instead
+ * of ASDVGateway_PublisherUnitMetadata_t.
+ * See the documentation of ASDVGateway_PublisherUnitMetadataV2_t for details.
+ *
+ */
+typedef struct ASDVGateway_CreatePublicationParamsV2 {
+    /** The name of the service unit to register and create a publisher for. */
+    char serviceUnitName[ASDVGATEWAY_UNIT_NAME_MAX_SIZE_BYTES_INCLUDING_NUL];
+    /** The unit type of the service unit to register and create a publisher for. */
+    ASDVGateway_UnitType_t unitType;
+    /**
+     * The version, the size in bytes of the publication's messages, the number of messages that
+     * can be stored in the publication
+     */
+    ASDVGateway_PublisherUnitMetadataV2_t publisherUnitMetadata;
+    /**
+     * Consists of pointer to  byte array valueHolder, and the size of valueHolder in bytes
+     */
+    ASDVGateway_ApplicationMetadata_t applicationMetadata;
+} ASDVGateway_CreatePublicationParamsV2_t;
+
+/**
  * Creates a new Data Tunnel publication for a service unit with the specified parameters and
  * registers the service unit (making it discoverable). Returns the publication's metadata though an
  * output variable. To publish messages use 'ASDVGateway_Client_publishMessages'.
+ *
+ * Deprecated: Use ASDVGateway_Client_createPublicationV2 instead.
  *
  * The created publication can be found by other applications by
  * a) name: using the package name and bundle name of the application + serviceUnitName.
@@ -1224,6 +1281,30 @@ typedef struct ASDVGateway_CreatePublicationParams {
 ASDVGateway_StatusCode_t ASDVGateway_Client_createPublication(
         const ASDVGateway_Client* client,
         const ASDVGateway_CreatePublicationParams_t* createPublicationParams,
+        ASDVGateway_PublicationMetadata_t* outPublicationMetadata, ASDVGateway_Status_t* outStatus)
+        __DEPRECATED_IN(37, "Use ASDVGateway_Client_createPublicationV2 instead.");
+
+/**
+ * Creates a new Data Tunnel publication for a service unit with the specified parameters and
+ * registers the service unit (making it discoverable). Returns the publication's metadata though an
+ * output variable. To publish messages use 'ASDVGateway_Client_publishMessages'.
+ *
+ * Compared to ASDVGateway_Client_createPublication, V2 takes a
+ * ASDVGateway_CreatePublicationParamsV2_t parameter. See documentation of
+ * ASDVGateway_CreatePublicationParamsV2_t for details.
+ *
+ * \param[in] client opaque pointer to a client object.
+ * \param[in] createPublicationParams the arguments for creating a Data Tunnel publication.
+ * \param[out] outPublicationMetadata the information for publishing messages to the publication
+ * from this application's process.
+ * \param[out] outStatus null or pointer to a status structure where the status code and error
+ * message will be filled in.
+ * \return a success status code or the failure code in case of error. The error message can only be
+ * retrieved using 'outStatus'.
+ */
+ASDVGateway_StatusCode_t ASDVGateway_Client_createPublicationV2(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_CreatePublicationParamsV2_t* createPublicationParams,
         ASDVGateway_PublicationMetadata_t* outPublicationMetadata, ASDVGateway_Status_t* outStatus);
 
 /**

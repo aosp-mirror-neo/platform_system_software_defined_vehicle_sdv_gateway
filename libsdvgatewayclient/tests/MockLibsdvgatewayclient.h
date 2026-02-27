@@ -135,6 +135,11 @@ public:
             const ASDVGateway_CreatePublicationParams_t* createPublicationParams,
             ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
             ASDVGateway_Status_t* outStatus) = 0;
+    virtual ASDVGateway_StatusCode_t ASDVGateway_Client_createPublicationV2(
+            const ASDVGateway_Client* client,
+            const ASDVGateway_CreatePublicationParamsV2_t* createPublicationParams,
+            ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
+            ASDVGateway_Status_t* outStatus) = 0;
     virtual ASDVGateway_StatusCode_t ASDVGateway_Client_destroyPublication(
             ASDVGateway_Client* client, int32_t publicationId, ASDVGateway_Status_t* outStatus) = 0;
     virtual ASDVGateway_StatusCode_t ASDVGateway_Client_subscribeToPublicationByName(
@@ -320,6 +325,12 @@ public:
     MOCK_METHOD(ASDVGateway_StatusCode_t, ASDVGateway_Client_createPublication,
                 (const ASDVGateway_Client* client,
                  const ASDVGateway_CreatePublicationParams_t* createPublicationParams,
+                 ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
+                 ASDVGateway_Status_t* outStatus),
+                (override));
+    MOCK_METHOD(ASDVGateway_StatusCode_t, ASDVGateway_Client_createPublicationV2,
+                (const ASDVGateway_Client* client,
+                 const ASDVGateway_CreatePublicationParamsV2_t* createPublicationParams,
                  ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
                  ASDVGateway_Status_t* outStatus),
                 (override));

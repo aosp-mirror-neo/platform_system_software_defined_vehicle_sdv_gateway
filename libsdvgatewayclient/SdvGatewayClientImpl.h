@@ -99,8 +99,8 @@ public:
             void* notificationCallbackUserData, ASDVGateway_Status_t* outStatus);
     ASDVGateway_StatusCode_t unsubscribeFromPublication(int32_t publicationId,
                                                         ASDVGateway_Status_t* outStatus);
-    ASDVGateway_StatusCode_t createPublication(
-            const ASDVGateway_CreatePublicationParams_t* createPublicationParams,
+    ASDVGateway_StatusCode_t createPublicationV2(
+            const ASDVGateway_CreatePublicationParamsV2_t* createPublicationParams,
             ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
             ASDVGateway_Status_t* outStatus);
     ASDVGateway_StatusCode_t destroyPublication(int32_t publicationId,

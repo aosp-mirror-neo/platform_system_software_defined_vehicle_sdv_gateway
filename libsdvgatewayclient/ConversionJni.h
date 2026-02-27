@@ -93,6 +93,7 @@ struct JniPublisherUnitMetadata {
     std::vector<uint8_t> metadataValueHolder;
     int32_t messageSizeBytes;
     int32_t messageCount;
+    std::string topicName;
     int64_t publicationHandle;
 
     inline auto operator<=>(const JniPublisherUnitMetadata& rhs) const = default;
@@ -164,8 +165,8 @@ ASDVGateway_StatusCode_t fillUnregisterRpcServerParamsFromServiceUnitNameJstring
         JNIEnv* env, jstring serviceUnitName, ASDVGateway_UnregisterRpcServerParams_t* outValue,
         ASDVGateway_Status_t* outStatus);
 
-ASDVGateway_StatusCode_t fillCreatePublicationParamsFromServiceUnitDefinitionJobject(
-        JNIEnv* env, jobject jdefinition, ASDVGateway_CreatePublicationParams_t* outValue,
+ASDVGateway_StatusCode_t fillCreatePublicationParamsV2FromServiceUnitDefinitionJobject(
+        JNIEnv* env, jobject jdefinition, ASDVGateway_CreatePublicationParamsV2_t* outValue,
         std::vector<uint8_t>* outValueHolder, ASDVGateway_Status_t* outStatus);
 
 ASDVGateway_StatusCode_t fillUnitTypeFromUnitTypeJobject(JNIEnv* env, jobject jUnitType,

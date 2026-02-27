@@ -153,8 +153,8 @@ ASDVGateway_StatusCode_t fillUnregisterRpcServerParamsFromServiceUnitNameJstring
     return ASDVGateway_StatusCode_OK;
 }
 
-ASDVGateway_StatusCode_t fillCreatePublicationParamsFromServiceUnitDefinitionJobject(
-        JNIEnv* env, jobject jdefinition, ASDVGateway_CreatePublicationParams_t* outValue,
+ASDVGateway_StatusCode_t fillCreatePublicationParamsV2FromServiceUnitDefinitionJobject(
+        JNIEnv* env, jobject jdefinition, ASDVGateway_CreatePublicationParamsV2_t* outValue,
         std::vector<uint8_t>* outValueHolder, ASDVGateway_Status_t* outStatus) {
     auto definition = jniServiceUnitDefinitionFromJobject(env, jdefinition);
     if (definition == nullptr) {
@@ -172,6 +172,7 @@ ASDVGateway_StatusCode_t fillCreatePublicationParamsFromServiceUnitDefinitionJob
     outValue->publisherUnitMetadata.version = srcMetadata.metadataVersion;
     outValue->publisherUnitMetadata.messageSizeBytes = srcMetadata.messageSizeBytes;
     outValue->publisherUnitMetadata.messageCount = srcMetadata.messageCount;
+    MY_STR_TO_CSTR(srcMetadata.topicName, outValue->publisherUnitMetadata.topicName, outStatus);
     *outValueHolder = srcMetadata.metadataValueHolder;
     outValue->applicationMetadata.valueHolder = outValueHolder->data();
     outValue->applicationMetadata.valueHolderSizeBytes = outValueHolder->size();

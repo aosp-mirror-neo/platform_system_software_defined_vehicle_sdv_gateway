@@ -50,7 +50,8 @@ public class ServiceUnitDefinition {
               sud.publisherUnitMetadata.metadataVersion,
               sud.publisherUnitMetadata.messageSizeBytes,
               sud.publisherUnitMetadata.messageCount,
-              sud.publisherUnitMetadata.metadataValueHolder);
+              sud.publisherUnitMetadata.metadataValueHolder,
+              sud.publisherUnitMetadata.topicName);
       this.rpcServerUnitMetadata = null;
     } else {
       throw new SdvGatewayRuntimeException(

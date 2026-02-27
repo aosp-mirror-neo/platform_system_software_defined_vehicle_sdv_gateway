@@ -77,6 +77,7 @@ final class JniPublisherUnitMetadata {
   byte[] metadataValueHolder;
   int messageSizeBytes;
   int messageCount;
+  String topicName;
   long publicationHandle;
 
   JniPublisherUnitMetadata() {}
@@ -86,6 +87,7 @@ final class JniPublisherUnitMetadata {
     metadataValueHolder = metadata.valueHolder;
     messageSizeBytes = metadata.messageSizeBytes;
     messageCount = metadata.messageCount;
+    topicName = metadata.topicName;
   }
 }
 

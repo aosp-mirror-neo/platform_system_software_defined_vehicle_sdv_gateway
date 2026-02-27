@@ -467,10 +467,10 @@ TEST_F(JNIConversionFunctionsTest, FillUnregisterRpcServerParamsSucceedsWithUnde
     ASSERT_EQ(outStatus.statusCode, ASDVGateway_StatusCode_OK);
 }
 
-// --- Test Cases for fillCreatePublicationParamsFromServiceUnitDefinitionJobject ---
+// --- Test Cases for fillCreatePublicationParamsV2FromServiceUnitDefinitionJobject ---
 TEST_F(JNIConversionFunctionsTest, FillCreatePublicationParamsSucceedsWithUnderlyingCalls) {
     jobject jDefinition = gmockServiceUnitDefJObject;
-    ASDVGateway_CreatePublicationParams_t outValue = {};
+    ASDVGateway_CreatePublicationParamsV2_t outValue = {};
     std::vector<uint8_t> outValueHolder;
     ASDVGateway_Status_t outStatus = {ASDVGateway_StatusCode_OK};
 
@@ -483,14 +483,16 @@ TEST_F(JNIConversionFunctionsTest, FillCreatePublicationParamsSucceedsWithUnderl
     mockDefinition->publisherUnitMetadata.messageSizeBytes = 1024;
     mockDefinition->publisherUnitMetadata.messageCount = 50;
     mockDefinition->publisherUnitMetadata.metadataValueHolder = {0xDE, 0xAD, 0xBE, 0xEF};
+    mockDefinition->publisherUnitMetadata.topicName = "i_love_topics";
     EXPECT_CALL(*gMockJniConversionHelperFunctions,
                 jniServiceUnitDefinitionFromJobject(&mockEnv, jDefinition))
             .WillOnce(Return(ByMove(std::move(mockDefinition))));
 
     ASDVGateway_StatusCode_t result =
-            fillCreatePublicationParamsFromServiceUnitDefinitionJobject(&mockEnv, jDefinition,
-                                                                        &outValue, &outValueHolder,
-                                                                        &outStatus);
+            fillCreatePublicationParamsV2FromServiceUnitDefinitionJobject(&mockEnv, jDefinition,
+                                                                          &outValue,
+                                                                          &outValueHolder,
+                                                                          &outStatus);
 
     ASSERT_EQ(result, ASDVGateway_StatusCode_OK);
     ASSERT_STREQ(outValue.serviceUnitName, "publisher.unit");
@@ -500,6 +502,7 @@ TEST_F(JNIConversionFunctionsTest, FillCreatePublicationParamsSucceedsWithUnderl
     ASSERT_EQ(outValue.publisherUnitMetadata.version, 456);
     ASSERT_EQ(outValue.publisherUnitMetadata.messageSizeBytes, 1024);
     ASSERT_EQ(outValue.publisherUnitMetadata.messageCount, 50);
+    ASSERT_STREQ(outValue.publisherUnitMetadata.topicName, "i_love_topics");
     ASSERT_EQ(outValue.applicationMetadata.valueHolderSizeBytes, 4);
     ASSERT_EQ(outValue.applicationMetadata.valueHolder, outValueHolder.data());
     ASSERT_EQ(outValueHolder, (std::vector<uint8_t>{0xDE, 0xAD, 0xBE, 0xEF}));
@@ -508,7 +511,7 @@ TEST_F(JNIConversionFunctionsTest, FillCreatePublicationParamsSucceedsWithUnderl
 
 TEST_F(JNIConversionFunctionsTest, FillCreatePublicationParamsFailsWhenJniConversionCallFails) {
     jobject jDefinition = gmockServiceUnitDefJObject;
-    ASDVGateway_CreatePublicationParams_t outValue = {};
+    ASDVGateway_CreatePublicationParamsV2_t outValue = {};
     std::vector<uint8_t> outValueHolder;
     ASDVGateway_Status_t outStatus = {ASDVGateway_StatusCode_OK};
     EXPECT_CALL(*gMockJniConversionHelperFunctions,
@@ -516,9 +519,10 @@ TEST_F(JNIConversionFunctionsTest, FillCreatePublicationParamsFailsWhenJniConver
             .WillOnce(Return(nullptr));
 
     ASDVGateway_StatusCode_t result =
-            fillCreatePublicationParamsFromServiceUnitDefinitionJobject(&mockEnv, jDefinition,
-                                                                        &outValue, &outValueHolder,
-                                                                        &outStatus);
+            fillCreatePublicationParamsV2FromServiceUnitDefinitionJobject(&mockEnv, jDefinition,
+                                                                          &outValue,
+                                                                          &outValueHolder,
+                                                                          &outStatus);
 
     ASSERT_EQ(result, ASDVGateway_StatusCode_INTERNAL);
     ASSERT_EQ(outStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
