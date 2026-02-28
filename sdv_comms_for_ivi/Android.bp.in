@@ -40,8 +40,8 @@ prebuilt_apex {
 }
 
 prebuilt_apex {
-    name: "sdv_comms_for_ivi.com.sdv.google.gateway.client",
-    src: "com.sdv.google.gateway.client.apex",
+    name: "sdv_comms_for_ivi.com.android.sdv.gateway.client",
+    src: "com.android.sdv.gateway.client.apex",
     vendor: true,
 }
 

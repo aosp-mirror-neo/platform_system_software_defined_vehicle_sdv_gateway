@@ -16,7 +16,7 @@
 -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-  package="com.sdv.google.gateway.client">
+  package="com.android.sdv.gateway.client">
   <!-- APEX does not have classes.dex -->
   <application android:hasCode="false" />
 

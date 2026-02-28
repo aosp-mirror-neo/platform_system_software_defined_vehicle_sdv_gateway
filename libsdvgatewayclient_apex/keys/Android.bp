@@ -18,14 +18,14 @@ package {
 }
 
 apex_key {
-    name: "com.sdv.google.gateway.client.key",
-    public_key: "com.sdv.google.gateway.client.avbpubkey",
-    private_key: "com.sdv.google.gateway.client.pem",
+    name: "com.android.sdv.gateway.client.key",
+    public_key: "com.android.sdv.gateway.client.avbpubkey",
+    private_key: "com.android.sdv.gateway.client.pem",
     visibility: ["//system/software_defined_vehicle/sdv_gateway/libsdvgatewayclient_apex"],
 }
 
 android_app_certificate {
-    name: "com.sdv.google.gateway.client.certificate",
-    certificate: "com.sdv.google.gateway.client",
+    name: "com.android.sdv.gateway.client.certificate",
+    certificate: "com.android.sdv.gateway.client",
     visibility: ["//system/software_defined_vehicle/sdv_gateway/libsdvgatewayclient_apex"],
 }
