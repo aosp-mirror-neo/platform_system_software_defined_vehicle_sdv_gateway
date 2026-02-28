@@ -103,7 +103,7 @@ Please refer to the specific instructions of each sample for using it.
 For the case of the native app, it's execution can be done via:
 
 ```
-$ adb shell apex/com.google.sdv.comms_samples/bin/native_sdv_gateway_test_app
+$ adb shell apex/com.android.sdv.comms_samples/bin/native_sdv_gateway_test_app
 ```
 
 ### Provisioning mode is functional
@@ -115,7 +115,7 @@ Please refer to the documentation for the `sdv_provisioning_tool` (`system/softw
 Running the `sdv_provisioning_tool` embedded in the samples APEX can be done by executing:
 
 ```
-adb -s 0.0.0.0:6521 shell /apex/com.google.sdv.comms_samples/bin/sdv_provisioning_tool
+adb -s 0.0.0.0:6521 shell /apex/com.android.sdv.comms_samples/bin/sdv_provisioning_tool
 ```
 
 ### atest runs are successful

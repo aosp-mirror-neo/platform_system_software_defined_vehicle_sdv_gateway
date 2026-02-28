@@ -14,8 +14,8 @@
 //
 // This file is auto-generated. Do NOT manually modify.
 prebuilt_apex {
-    name: "sdv_comms_for_ivi.com.google.sdv.comms",
-    src: "com.google.sdv.comms.apex",
+    name: "sdv_comms_for_ivi.com.android.sdv.comms",
+    src: "com.android.sdv.comms.apex",
     vintf_fragments: [
         "google.sdv.data_tunnel-service.xml",
         "google.sdv.gateway.xml",
@@ -27,16 +27,16 @@ prebuilt_apex {
 }
 
 prebuilt_apex {
-    name: "sdv_comms_for_ivi.com.google.sdv.comms_samples",
-    src: "com.google.sdv.comms_samples.apex",
+    name: "sdv_comms_for_ivi.com.android.sdv.comms_samples",
+    src: "com.android.sdv.comms_samples.apex",
     vendor: true,
 }
 
 prebuilt_apex {
-    name: "sdv_comms_for_ivi.com.google.sdv.comms.init_open_dice",
-    src: "com.google.sdv.comms.init_open_dice.apex",
+    name: "sdv_comms_for_ivi.com.android.sdv.comms.init_open_dice",
+    src: "com.android.sdv.comms.init_open_dice.apex",
     vendor: true,
-    init_rc: ["com.google.sdv.comms.init_open_dice.rc"],
+    init_rc: ["com.android.sdv.comms.init_open_dice.rc"],
 }
 
 prebuilt_apex {
@@ -86,7 +86,7 @@ prebuilt_etc {
 // File with the ACL policy for SDV Data Tunnel is stored in the /vendor/etc folder.
 prebuilt_etc {
     name: "sdv_comms_for_ivi.sdv_dt_agent_acl_textproto",
-    sub_dir: "sdv_authz_acls/google.sdv.dt",
+    sub_dir: "sdv_authz_acls/com.android.sdv.dt",
     src: "sdv_dt_agent_acl_textproto/android_x86_64_silvermont/IDataTunnelAgent.textproto",
     filename: "IDataTunnelAgent.textproto",
     vendor: true,

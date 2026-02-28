@@ -25,5 +25,6 @@
 /bin/subdir/sdv_gateway      u:object_r:sdv_gateway_exec:s0
 /bin/rpcagent                u:object_r:sdv_rpcagent_default_vendor_exec:s0
 /bin/sdv_sd_agent            u:object_r:sdv_sd_default_vendor_exec:s0
+/bin/sdv_ivi_rt_service      u:object_r:sdv_ivi_rt_default_vendor_exec:s0
 /etc/init.rc                 u:object_r:vendor_configs_file:s0
 /priv-app(/.*)?              u:object_r:vendor_app_file:s0
