@@ -48,7 +48,7 @@ genrule {
         ":com.android.sdv.comms_samples",
         ":com.android.sdv.comms",
         ":com.android.sdv.comms.init_open_dice",
-        ":com.sdv.google.gateway.client",
+        ":com.android.sdv.gateway.client",
     ],
     device_first_srcs: [
         ":vvmconfig.example",
