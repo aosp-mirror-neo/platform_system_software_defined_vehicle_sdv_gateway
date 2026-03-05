@@ -15,6 +15,8 @@
  */
 package google.sdv.gateway.client;
 
+import java.util.Objects;
+
 /**
  * ServiceFqin stores the Fully Qualified Instance Name (FQIN). The FQIN is the full human readable
  * name of a registered Service Bundle instance. A Service Bundle can have multiple multiple RPC
@@ -41,10 +43,96 @@ public class ServiceFqin {
     this.serviceInstanceName = sbi.instanceName;
   }
 
+  /** Non-public constructor for the builder. */
+  ServiceFqin(Builder builder) {
+    this.sdvVmName = builder.sdvVmName;
+    this.sdvPackageName = builder.sdvPackageName;
+    this.serviceBundleName = builder.serviceBundleName;
+    this.serviceInstanceName = builder.serviceInstanceName;
+  }
+
   @Override
   public String toString() {
     return String.format(
         "sdvVmName: %s, sdvPackageName: %s, serviceBundleName: %s, serviceInstanceName: %s",
         sdvVmName, sdvPackageName, serviceBundleName, serviceInstanceName);
+  }
+
+  /**
+   * Builder for {@link ServiceFqin} instances.
+   */
+  public static final class Builder {
+    private String sdvVmName;
+    private String sdvPackageName;
+    private String serviceBundleName;
+    private String serviceInstanceName;
+
+    /** Default constructor. */
+    public Builder() {}
+
+    /**
+     * Sets the SDV VM name.
+     *
+     * @param sdvVmName The name of the SDV VM.
+     * @return The same Builder instance.
+     */
+    public Builder setSdvVmName(String sdvVmName) {
+      this.sdvVmName = Objects.requireNonNull(sdvVmName, "sdvVmName cannot be null");
+      return this;
+    }
+
+    /**
+     * Sets the SDV package name.
+     *
+     * @param sdvPackageName The name of the SDV package.
+     * @return The same Builder instance.
+     */
+    public Builder setSdvPackageName(String sdvPackageName) {
+      this.sdvPackageName = Objects.requireNonNull(sdvPackageName);
+      return this;
+    }
+
+    /**
+     * Sets the service bundle name.
+     *
+     * @param serviceBundleName The name of the service bundle.
+     * @return The same Builder instance.
+     */
+    public Builder setServiceBundleName(String serviceBundleName) {
+      this.serviceBundleName = Objects.requireNonNull(serviceBundleName);
+      return this;
+    }
+
+    /**
+     * Sets the service instance name.
+     *
+     * @param serviceInstanceName The name of the service instance.
+     * @return The same Builder instance.
+     */
+    public Builder setServiceInstanceName(String serviceInstanceName) {
+      this.serviceInstanceName = Objects.requireNonNull(serviceInstanceName);
+      return this;
+    }
+
+    /**
+     * Builds a {@link ServiceFqin} instance with the configured values.
+     *
+     * @return A new {@link ServiceFqin} instance.
+     */
+    public ServiceFqin build() {
+      if (sdvVmName == null) {
+        throw new IllegalStateException("sdvVmName must be specified");
+      }
+      if (sdvPackageName == null) {
+        throw new IllegalStateException("sdvPackageName must be specified");
+      }
+      if (serviceBundleName == null) {
+        throw new IllegalStateException("serviceBundleName must be specified");
+      }
+      if (serviceInstanceName == null) {
+        throw new IllegalStateException("serviceInstanceName must be specified");
+      }
+      return new ServiceFqin(this);
+    }
   }
 }

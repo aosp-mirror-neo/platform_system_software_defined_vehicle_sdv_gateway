@@ -106,6 +106,15 @@ package google.sdv.gateway.client {
     field public final String serviceInstanceName;
   }
 
+  public static final class ServiceFqin.Builder {
+    ctor public ServiceFqin.Builder();
+    method public google.sdv.gateway.client.ServiceFqin build();
+    method public google.sdv.gateway.client.ServiceFqin.Builder setSdvPackageName(String);
+    method public google.sdv.gateway.client.ServiceFqin.Builder setSdvVmName(String);
+    method public google.sdv.gateway.client.ServiceFqin.Builder setServiceBundleName(String);
+    method public google.sdv.gateway.client.ServiceFqin.Builder setServiceInstanceName(String);
+  }
+
   public enum ServiceUnitChangeEventType {
     enum_constant public static final google.sdv.gateway.client.ServiceUnitChangeEventType Registered;
     enum_constant public static final google.sdv.gateway.client.ServiceUnitChangeEventType Unregistered;
