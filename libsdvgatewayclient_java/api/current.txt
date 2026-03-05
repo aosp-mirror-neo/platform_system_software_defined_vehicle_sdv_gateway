@@ -26,6 +26,7 @@ package google.sdv.gateway.client {
   }
 
   public final class RpcServerUnitMetadata {
+    ctor public RpcServerUnitMetadata(int, byte[]);
     field public final byte[] valueHolder;
     field public final int version;
   }
@@ -131,7 +132,17 @@ package google.sdv.gateway.client {
     field public final google.sdv.gateway.client.UnitType unitType;
   }
 
+  public static final class ServiceUnitDefinition.Builder {
+    ctor public ServiceUnitDefinition.Builder();
+    method public google.sdv.gateway.client.ServiceUnitDefinition build();
+    method public google.sdv.gateway.client.ServiceUnitDefinition.Builder setPublisherUnitMetadata(google.sdv.gateway.client.PublisherUnitMetadata);
+    method public google.sdv.gateway.client.ServiceUnitDefinition.Builder setRpcServerUnitMetadata(google.sdv.gateway.client.RpcServerUnitMetadata);
+    method public google.sdv.gateway.client.ServiceUnitDefinition.Builder setServiceUnitIdentifier(google.sdv.gateway.client.ServiceUnitIdentifier);
+    method public google.sdv.gateway.client.ServiceUnitDefinition.Builder setUnitType(google.sdv.gateway.client.UnitType);
+  }
+
   public class ServiceUnitIdentifier {
+    ctor public ServiceUnitIdentifier(google.sdv.gateway.client.ServiceFqin, String);
     field public final google.sdv.gateway.client.ServiceFqin fqin;
     field public final String serviceUnitName;
   }

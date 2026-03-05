@@ -15,6 +15,8 @@
  */
 package google.sdv.gateway.client;
 
+import java.util.Objects;
+
 /** ServiceUnitDefinition contains the information known about a service unit at registration. */
 public class ServiceUnitDefinition {
   /** Identifies the RPC server or Data Tunnel publisher service unit. Mandatory. */
@@ -34,6 +36,102 @@ public class ServiceUnitDefinition {
    * Null if the service unit is a RPC server.
    */
   public final PublisherUnitMetadata publisherUnitMetadata;
+
+  /**
+   * Builder for {@link ServiceUnitDefinition}.
+   */
+  public static final class Builder {
+    private ServiceUnitIdentifier serviceUnitIdentifier;
+    private UnitType unitType;
+    private RpcServerUnitMetadata rpcServerUnitMetadata;
+    private PublisherUnitMetadata publisherUnitMetadata;
+
+    /** Default constructor. */
+    public Builder() {}
+
+    /**
+     * Sets the service unit identifier.
+     *
+     * @param serviceUnitIdentifier Identifies the RPC server or Data Tunnel publisher service unit.
+     * @return This builder instance.
+     */
+    public Builder setServiceUnitIdentifier(ServiceUnitIdentifier serviceUnitIdentifier) {
+      this.serviceUnitIdentifier = Objects.requireNonNull(serviceUnitIdentifier);
+      return this;
+    }
+
+    /**
+     * Sets the unit type.
+     *
+     * @param unitType The unit type of the service unit.
+     * @return This builder instance.
+     */
+    public Builder setUnitType(UnitType unitType) {
+      this.unitType = Objects.requireNonNull(unitType);
+      return this;
+    }
+
+    /**
+     * Sets the RPC server unit metadata.
+     *
+     * @param rpcServerUnitMetadata Metadata specific to RPC servers.
+     * @return This builder instance.
+     */
+    public Builder setRpcServerUnitMetadata(RpcServerUnitMetadata rpcServerUnitMetadata) {
+      this.rpcServerUnitMetadata = rpcServerUnitMetadata;
+      return this;
+    }
+
+    /**
+     * Sets the publisher unit metadata.
+     *
+     * @param publisherUnitMetadata Metadata specific to Data Tunnel publishers.
+     * @return This builder instance.
+     */
+    public Builder setPublisherUnitMetadata(PublisherUnitMetadata publisherUnitMetadata) {
+      this.publisherUnitMetadata = publisherUnitMetadata;
+      return this;
+    }
+
+    /**
+     * Builds and returns a {@link ServiceUnitDefinition} instance.
+     *
+     * @return A new {@link ServiceUnitDefinition} instance.
+     * @throws IllegalStateException if {@code serviceUnitIdentifier} or {@code unitType} is null,
+     *     or if both or neither of {@code rpcServerUnitMetadata} and
+     *     {@code publisherUnitMetadata} are set.
+     */
+    public ServiceUnitDefinition build() {
+      if (serviceUnitIdentifier == null) {
+        throw new IllegalStateException("serviceUnitIdentifier must be set");
+      }
+      if (unitType == null) {
+        throw new IllegalStateException("unitType must be set");
+      }
+
+      boolean hasRpc = rpcServerUnitMetadata != null;
+      boolean hasPublisher = publisherUnitMetadata != null;
+
+      if (hasRpc == hasPublisher) {
+        throw new IllegalStateException(
+            "Exactly one of rpcServerUnitMetadata or publisherUnitMetadata must be set");
+      }
+
+      return new ServiceUnitDefinition(
+          serviceUnitIdentifier, unitType, rpcServerUnitMetadata, publisherUnitMetadata);
+    }
+  }
+
+  ServiceUnitDefinition(
+      ServiceUnitIdentifier serviceUnitIdentifier,
+      UnitType unitType,
+      RpcServerUnitMetadata rpcServerUnitMetadata,
+      PublisherUnitMetadata publisherUnitMetadata) {
+    this.serviceUnitIdentifier = serviceUnitIdentifier;
+    this.unitType = unitType;
+    this.rpcServerUnitMetadata = rpcServerUnitMetadata;
+    this.publisherUnitMetadata = publisherUnitMetadata;
+  }
 
   ServiceUnitDefinition(JniServiceUnitDefinition sud) {
     this.serviceUnitIdentifier = new ServiceUnitIdentifier(sud.identifier);
