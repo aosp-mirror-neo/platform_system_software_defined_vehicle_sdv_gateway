@@ -24,7 +24,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import android.car.hardware.power.CarPowerManager;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.ConnectivityManager.NetworkCallback;
@@ -46,7 +45,6 @@ public class GatewayNetworkingTest {
   private ConnectivityManager mMockConnectivityManager = mock(ConnectivityManager.class);
   private GatewayNetworkingJniInterface mGatewayNetworkingJni =
       mock(GatewayNetworkingJniInterface.class);
-  private CarPowerManager mMockCarPowerManager = mock(CarPowerManager.class);
   private GatewayNetworking mGatewayNetworking;
 
   @Before
@@ -58,7 +56,7 @@ public class GatewayNetworkingTest {
     var executor = Executors.newFixedThreadPool(/* nThreads= */ 1);
     mGatewayNetworking =
         new GatewayNetworking(
-            mGatewayNetworkingJni, mMockConnectivityManager, mMockCarPowerManager, executor);
+            mGatewayNetworkingJni, mMockConnectivityManager, executor);
   }
 
   @Test
@@ -133,31 +131,5 @@ public class GatewayNetworkingTest {
         .when(mGatewayNetworkingJni)
         .setRpcNetworkHandle(0x42_cafed00dL);
     networkCallbackCaptor.getValue().onAvailable(fakeNetwork);
-  }
-
-  @Test
-  public void start_forwardsPowerState() throws Exception {
-    var powerStateListenerCaptor =
-        ArgumentCaptor.forClass(CarPowerManager.CarPowerStateListener.class);
-
-    mGatewayNetworking.start();
-    verify(mMockCarPowerManager, times(1)).setListener(any(), powerStateListenerCaptor.capture());
-    powerStateListenerCaptor.getValue().onStateChanged(CarPowerManager.STATE_SUSPEND_ENTER);
-
-    verify(mGatewayNetworkingJni, times(1))
-        .onCarPowerStateChanged(CarPowerManager.STATE_SUSPEND_ENTER);
-  }
-
-  @Test
-  public void start_failedToPassPowerState_noCrash() throws Exception {
-    var powerStateListenerCaptor =
-        ArgumentCaptor.forClass(CarPowerManager.CarPowerStateListener.class);
-
-    mGatewayNetworking.start();
-    verify(mMockCarPowerManager, times(1)).setListener(any(), powerStateListenerCaptor.capture());
-    doThrow(new Exception("Random exception"))
-        .when(mGatewayNetworkingJni)
-        .onCarPowerStateChanged(CarPowerManager.STATE_SUSPEND_ENTER);
-    powerStateListenerCaptor.getValue().onStateChanged(CarPowerManager.STATE_SUSPEND_ENTER);
   }
 }

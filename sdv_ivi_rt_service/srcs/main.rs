@@ -15,14 +15,20 @@
 //! AAOS SDV supporting runtime for running SDV services on IVI system.
 
 mod identity_verifier;
+mod power;
+mod privileged_gateway_networking;
 
 use anyhow::{Context, Result};
 use binder::{BinderFeatures, Strong};
 use binder_tokio::{Tokio, TokioRuntime};
 use log::{debug, error, info};
+use std::sync::Arc;
 use tokio::runtime::Runtime;
+use tokio::sync::broadcast;
 
 use crate::identity_verifier::IdentityVerifier;
+use crate::power::run_power_state_reporter;
+use crate::privileged_gateway_networking::run_power_state_dispatcher;
 
 use google_sdv_identity_internal::aidl::google::sdv::identity::internal::IIdentityVerifier::{IIdentityVerifier, BpIdentityVerifier, BnIdentityVerifier};
 use google_sdv_packagemanagerproxy::aidl::google::sdv::packagemanagerproxy::IPackageManagerProxy::{IPackageManagerProxy, IPackageManagerProxyAsync, BpPackageManagerProxy};
@@ -66,8 +72,18 @@ fn run() -> Result<()> {
 
     info!("Starting SDV Runtime Service for IVI");
 
-    let tokio_runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let tokio_runtime = Arc::new(
+        tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap(),
+    );
     binder::ProcessState::start_thread_pool();
+
+    // We use a broadcast channel to ensure that no power state changes are missed.
+    // Capacity is 16, which should be more than enough to buffer state changes if a
+    // consumer is slow.
+    let (power_state_tx, power_state_rx) = broadcast::channel(16);
+
+    tokio_runtime.spawn(run_power_state_reporter(tokio_runtime.clone(), power_state_tx));
+    tokio_runtime.spawn(run_power_state_dispatcher(power_state_rx));
 
     let package_manager_proxy = wait_for_package_manager_service();
     info!("Connected to PackageManagerProxy");
