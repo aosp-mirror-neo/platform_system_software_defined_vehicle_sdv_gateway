@@ -58,6 +58,26 @@ public class ServiceFqin {
         sdvVmName, sdvPackageName, serviceBundleName, serviceInstanceName);
   }
 
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) {
+      return true;
+    }
+    if (!(o instanceof ServiceFqin)) {
+      return false;
+    }
+    ServiceFqin that = (ServiceFqin) o;
+    return Objects.equals(sdvVmName, that.sdvVmName)
+        && Objects.equals(sdvPackageName, that.sdvPackageName)
+        && Objects.equals(serviceBundleName, that.serviceBundleName)
+        && Objects.equals(serviceInstanceName, that.serviceInstanceName);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(sdvVmName, sdvPackageName, serviceBundleName, serviceInstanceName);
+  }
+
   /**
    * Builder for {@link ServiceFqin} instances.
    */

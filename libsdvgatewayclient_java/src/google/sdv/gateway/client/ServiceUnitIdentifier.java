@@ -42,4 +42,21 @@ public class ServiceUnitIdentifier {
   public String toString() {
     return String.format("fqin: {%s}, serviceUnitName: %s", fqin, serviceUnitName);
   }
+
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) {
+      return true;
+    }
+    if (!(o instanceof ServiceUnitIdentifier)) {
+      return false;
+    }
+    ServiceUnitIdentifier that = (ServiceUnitIdentifier) o;
+    return Objects.equals(fqin, that.fqin) && Objects.equals(serviceUnitName, that.serviceUnitName);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(fqin, serviceUnitName);
+  }
 }
