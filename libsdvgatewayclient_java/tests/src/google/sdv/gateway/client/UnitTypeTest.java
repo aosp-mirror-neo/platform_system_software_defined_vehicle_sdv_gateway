@@ -16,6 +16,7 @@
 package google.sdv.gateway.client;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 
 import androidx.test.runner.AndroidJUnit4;
 import org.junit.Test;
@@ -28,5 +29,26 @@ public class UnitTypeTest {
     var unitType = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
 
     assertEquals(unitType.toString(), "sdvPackageName=sdv.package.name, typeName=type.Name");
+  }
+
+  @Test
+  public void equals_sameValues_areEqual() {
+    var unitType1 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
+    var unitType2 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
+    assertEquals(unitType1, unitType2);
+  }
+
+  @Test
+  public void equals_differentValues_areNotEqual() {
+    var unitType1 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
+    var unitType2 = new UnitType("sdv.package.name.other", "serviceBundleName", "type.Name");
+    assertNotEquals(unitType1, unitType2);
+  }
+
+  @Test
+  public void hashCode_sameValues_haveSameHashCode() {
+    var unitType1 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
+    var unitType2 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
+    assertEquals(unitType1.hashCode(), unitType2.hashCode());
   }
 }

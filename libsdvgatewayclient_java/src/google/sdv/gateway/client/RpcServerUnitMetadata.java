@@ -29,7 +29,7 @@ public final class RpcServerUnitMetadata {
    * @param valueHolder a metadata byte array for the RPC Server service that can be read by
    *     clients.
    */
-  RpcServerUnitMetadata(int version, byte[] valueHolder) {
+  public RpcServerUnitMetadata(int version, byte[] valueHolder) {
     this.version = version;
     this.valueHolder = valueHolder;
   }

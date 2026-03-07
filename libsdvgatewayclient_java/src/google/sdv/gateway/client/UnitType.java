@@ -15,6 +15,8 @@
  */
 package google.sdv.gateway.client;
 
+import java.util.Objects;
+
 /**
  * Named identifier for a specific Unit Type.
  *
@@ -54,5 +56,24 @@ public final class UnitType {
   @Override
   public String toString() {
     return String.format("sdvPackageName=%s, typeName=%s", sdvPackageName, typeName);
+  }
+
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) {
+      return true;
+    }
+    if (o == null || getClass() != o.getClass()) {
+      return false;
+    }
+    UnitType unitType = (UnitType) o;
+    return Objects.equals(sdvPackageName, unitType.sdvPackageName)
+        && Objects.equals(serviceBundleName, unitType.serviceBundleName)
+        && Objects.equals(typeName, unitType.typeName);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(sdvPackageName, serviceBundleName, typeName);
   }
 }

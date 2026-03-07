@@ -15,6 +15,8 @@
  */
 package google.sdv.gateway.client;
 
+import java.util.Objects;
+
 /** ServiceUnitIdentifier uniquely identifies a registered service unit. */
 public class ServiceUnitIdentifier {
   /** Fully Qualified Instance Name of a registered Service Bundle instance. */
@@ -22,6 +24,14 @@ public class ServiceUnitIdentifier {
 
   /** The name of the RPC server or Data Tunnel publisher service unit. */
   public final String serviceUnitName;
+
+  /**
+   * Constructs a ServiceUnitIdentifier with the given fqin and serviceUnitName)
+   */
+  public ServiceUnitIdentifier(ServiceFqin fqin, String serviceUnitName) {
+    this.fqin = Objects.requireNonNull(fqin);
+    this.serviceUnitName = Objects.requireNonNull(serviceUnitName);
+  }
 
   ServiceUnitIdentifier(JniServiceUnitIdentifier sui) {
     this.fqin = new ServiceFqin(sui.serviceBundleIdentifier);
@@ -31,5 +41,22 @@ public class ServiceUnitIdentifier {
   @Override
   public String toString() {
     return String.format("fqin: {%s}, serviceUnitName: %s", fqin, serviceUnitName);
+  }
+
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) {
+      return true;
+    }
+    if (!(o instanceof ServiceUnitIdentifier)) {
+      return false;
+    }
+    ServiceUnitIdentifier that = (ServiceUnitIdentifier) o;
+    return Objects.equals(fqin, that.fqin) && Objects.equals(serviceUnitName, that.serviceUnitName);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(fqin, serviceUnitName);
   }
 }
