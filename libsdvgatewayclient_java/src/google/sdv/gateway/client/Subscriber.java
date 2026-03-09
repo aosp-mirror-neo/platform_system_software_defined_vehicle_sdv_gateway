@@ -24,9 +24,11 @@ import com.google.protobuf.MessageLite;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 
-// TODO: b/484243563 - Add methods for registering and unregistering a listener
 /**
  * A Subscriber allows for manually polling for new messages on a topic.
  *
@@ -49,6 +51,8 @@ public final class Subscriber<T extends MessageLite> {
 
     // A stable-ordered list of active subscriptions for fair round-robin polling
     private final List<SubscriptionEntry> mSubscriptions = new ArrayList<>();
+
+    private final Map<OnMessagesAvailableListener, Executor> mListeners = new ConcurrentHashMap<>();
 
     private final SdvComms mComms;
     private final SubscriberDescriptor<T> mDescriptor;
@@ -200,6 +204,34 @@ public final class Subscriber<T extends MessageLite> {
     }
 
     /**
+     * Registers a listener to be notified when new messages are available for reading.
+     *
+     * <p>If the listener is already registered, its associated executor will be updated to the
+     * newly provided executor.
+     *
+     * @param executor The {@link Executor} on which the listener will be invoked.
+     * @param listener The {@link OnMessagesAvailableListener} to register.
+     * @throws NullPointerException if either {@code executor} or {@code listener} is null.
+     */
+    public void registerOnMessagesAvailableListener(
+            Executor executor, OnMessagesAvailableListener listener) {
+        Objects.requireNonNull(executor, "executor cannot be null");
+        Objects.requireNonNull(listener, "listener cannot be null");
+        mListeners.put(listener, executor);
+    }
+
+    /**
+     * Unregisters a previously registered listener.
+     *
+     * @param listener The {@link OnMessagesAvailableListener} to unregister.
+     * @throws NullPointerException if {@code listener} is null.
+     */
+    public void unregisterOnMessagesAvailableListener(OnMessagesAvailableListener listener) {
+        Objects.requireNonNull(listener, "listener cannot be null");
+        mListeners.remove(listener);
+    }
+
+    /**
      * Creates a {@link UnitType} from a given protobuf {@link MessageLite}.
      *
      * <p>The package name of the {@code messageClass} is used as the {@code sdvPackageName}.
@@ -287,7 +319,7 @@ public final class Subscriber<T extends MessageLite> {
                                     id.fqin.sdvPackageName,
                                     id.fqin.serviceBundleName,
                                     id.serviceUnitName,
-                                    /* notificationListener= */ null,
+                                    this::handleSubscriptionNotification,
                                     mOptions.getReadOnSubscribe());
                     addSubscription(id, subscription);
                 } catch (SdvGatewayRuntimeException e) {
@@ -295,6 +327,16 @@ public final class Subscriber<T extends MessageLite> {
                 }
             } else if (eventType == ServiceUnitChangeEventType.Unregistered) {
                 markSubscriptionUnregistered(id);
+            }
+        }
+
+        private void handleSubscriptionNotification(
+                SdvComms.Subscription sub, SubscriptionNotificationType type) {
+            if (type == SubscriptionNotificationType.DataAvailable) {
+                for (Map.Entry<OnMessagesAvailableListener, Executor> entry :
+                        mListeners.entrySet()) {
+                    entry.getValue().execute(() -> entry.getKey().onMessagesAvailable());
+                }
             }
         }
     }

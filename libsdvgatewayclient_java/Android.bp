@@ -43,6 +43,7 @@ java_library {
         "src/google/sdv/gateway/client/Base32Encoder.java",
         "src/google/sdv/gateway/client/HeaderClientInterceptor.java",
         "src/google/sdv/gateway/client/HeaderServerInterceptor.java",
+        "src/google/sdv/gateway/client/OnMessagesAvailableListener.java",
         "src/google/sdv/gateway/client/OpaqueGrpcIoFactory.java",
         "src/google/sdv/gateway/client/SdvComms.java",
         "src/google/sdv/gateway/client/SdvGatewayClient.java",

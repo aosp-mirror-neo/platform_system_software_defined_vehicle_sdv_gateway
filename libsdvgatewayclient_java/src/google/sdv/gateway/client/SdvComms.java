@@ -47,4 +47,9 @@ interface SdvComms {
 
         public void close() throws SdvGatewayRuntimeException;
     }
+
+    interface SubscriptionNotificationListener {
+        public void onSubscriptionNotification(
+                Subscription subscription, SubscriptionNotificationType notificationType);
+    }
 }
