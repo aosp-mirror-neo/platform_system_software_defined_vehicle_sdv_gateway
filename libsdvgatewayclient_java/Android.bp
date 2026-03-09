@@ -44,7 +44,10 @@ java_library {
         "src/google/sdv/gateway/client/HeaderClientInterceptor.java",
         "src/google/sdv/gateway/client/HeaderServerInterceptor.java",
         "src/google/sdv/gateway/client/OpaqueGrpcIoFactory.java",
+        "src/google/sdv/gateway/client/SdvComms.java",
         "src/google/sdv/gateway/client/SdvGatewayClient.java",
+        "src/google/sdv/gateway/client/SdvGatewayClientAdapter.java",
+        "src/google/sdv/gateway/client/SubscriptionAdapter.java",
     ],
 
     optimize: {
