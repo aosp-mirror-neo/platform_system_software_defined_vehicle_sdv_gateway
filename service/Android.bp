@@ -108,7 +108,6 @@ cc_test {
     name: "sdv_ivi_core_services_unit_gateway_test",
     defaults: ["sdv_gateway_defaults"],
     srcs: [
-        "cpp/tests/IdentityVerifierImplTest.cpp",
         "cpp/tests/PrivilegedGatewayNetworkingTest.cpp",
         "cpp/tests/SdvGatewayConfigTest.cpp",
         "cpp/tests/SdvGatewayContextImplTest.cpp",

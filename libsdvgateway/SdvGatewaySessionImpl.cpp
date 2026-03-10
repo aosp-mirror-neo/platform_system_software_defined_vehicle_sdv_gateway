@@ -180,7 +180,6 @@ SdvGatewaySessionImpl::SdvGatewaySessionImpl(
         mCommStack = gatewayContext->commStack();
         mGatewayContext = gatewayContext;
         mConfig = gatewayContext->getSdvGatewayConfig();
-        mIdentityVerifier = gatewayContext->getIdentityVerifier();
     }
 
     mCommStack.waitForServices();
@@ -230,30 +229,13 @@ std::string SdvGatewaySessionImpl::getVersion() {
 
 SdvGatewayResult SdvGatewaySessionImpl::initComms(InitCommsParams initCommsParams) {
     const auto callerProcessId = currentCallerProcessId();
-    // Check the package name of the calling process.
-    std::vector<int32_t> uids = {static_cast<int32_t>(callerProcessId.uid)};
-    std::vector<std::string> fetchedNames;
 
-    bool identityAllowed = false;
     auto localServiceFqin =
             LocalServiceFqin{.sdvPackageName = initCommsParams.sdvPackageName,
                              .serviceBundleName = initCommsParams.serviceBundleName,
                              .serviceInstanceName = initCommsParams.serviceInstanceName.has_value()
                                      ? initCommsParams.serviceInstanceName.value()
                                      : std::string("default")};
-    SdvGatewayResult identityCheckResult =
-            mIdentityVerifier->verifyFqinForProcess(localServiceFqin, callerProcessId,
-                                                    &identityAllowed);
-    if (!identityCheckResult.isOk()) {
-        return identityCheckResult;
-    }
-    if (!identityAllowed) {
-        return SdvGatewayResult::failure(SdvGatewayStatusCode::PERMISSION_DENIED,
-                                         "The calling process is not allowed to claim the "
-                                         "provided identity.");
-    }
-    ALOGI("Identity verification passed for package %s with uid %" PRId64,
-          initCommsParams.sdvPackageName.c_str(), callerProcessId.uid);
 
     std::optional<ServiceIdentity> existingServiceIdentity;
     ScopedAStatus status =

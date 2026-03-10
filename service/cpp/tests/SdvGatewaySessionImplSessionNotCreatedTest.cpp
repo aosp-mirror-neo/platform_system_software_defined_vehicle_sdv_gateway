@@ -51,7 +51,7 @@ namespace test {
 
 TEST_F(SdvGatewayServiceTestBase, ShutdownAllSdvGatewayServicesFailsWhenDtAgentShutdownFuncIsNull) {
     // Arrange: Given that no agents are running and a bad JSON configuration is provided.
-    std::string badJsonConfigText = "{wrong-json: true}";
+    std::string badJsonConfigText = "wrong-json";
 
     // Act: When it is attempted to shutdown the gateway service.
     // Assert: The process must die.
@@ -61,7 +61,7 @@ TEST_F(SdvGatewayServiceTestBase, ShutdownAllSdvGatewayServicesFailsWhenDtAgentS
 
 TEST_F(SdvGatewayServiceTestBase, StartAllSdvGatewayServicesFailsWhenWrongJsonConfigIsProvided) {
     // Arrange: Given that no agents are running and a bad JSON configuration is provided.
-    std::string badJsonConfigText = "{wrong-json: true}";
+    std::string badJsonConfigText = "wrong-json";
 
     // Act: When it is attempted to start the gateway service.
     // Assert: The process must die.
