@@ -33,15 +33,23 @@ class SdvGatewayClientAdapter implements SdvComms {
             String sdvPackageName,
             String serviceBundleName,
             String serviceUnitName,
-            SubscriptionNotificationListener notificationListener,
+            SdvComms.SubscriptionNotificationListener notificationListener,
             boolean fetchLastMessageOnSubscribe)
             throws SdvGatewayRuntimeException {
+
+        google.sdv.gateway.client.SubscriptionNotificationListener translatedListener = null;
+        if (notificationListener != null) {
+            translatedListener = (sub, notificationType) ->
+                    notificationListener.onSubscriptionNotification(
+                            new SubscriptionAdapter(sub), notificationType);
+        }
+
         var subscription = mImpl.subscribeToPublicationByName(
                 sdvVmName,
                 sdvPackageName,
                 serviceBundleName,
                 serviceUnitName,
-                notificationListener,
+                translatedListener,
                 fetchLastMessageOnSubscribe);
 
         return new SubscriptionAdapter(subscription);

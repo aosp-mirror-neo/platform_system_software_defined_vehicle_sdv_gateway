@@ -131,6 +131,10 @@ public class SdvGatewayClientTest {
     eventCondition.await(1, TimeUnit.SECONDS);
     eventLock.unlock();
     closable.close();
+
+    server.shutdown();
+    mGatewayClient.unregisterRpcServer("server-unit-name");
+
     assertThat(event.get()).isEqualTo(ServiceUnitChangeEventType.Registered);
     assertThat(definition.get()).isNotNull();
     assertThat(definition.get().toString())
@@ -173,6 +177,9 @@ public class SdvGatewayClientTest {
     var listResult =
         mGatewayClient.listServiceUnitsByType(
             new UnitType("package.name", "ServiceBundle", "TypeName"));
+
+    unusedServer.shutdown();
+    mGatewayClient.unregisterRpcServer("server-unit-name");
 
     assertThat(listResult).hasLength(1);
     // The first part of the string contains vm name, so we just skip it and verify the remaining
@@ -448,6 +455,7 @@ public class SdvGatewayClientTest {
             /* gRpcServerImplementation= */ new SunroofGrpcImpl());
 
     server.shutdown();
+    mGatewayClient.unregisterRpcServer("server-unit-name");
   }
 
   @Test
@@ -509,6 +517,7 @@ public class SdvGatewayClientTest {
                 .setSunroofState(SunroofState.SUNROOF_STATE_PARTIALLY_OPEN)
                 .build());
     server.shutdown();
+    mGatewayClient.unregisterRpcServer("server-unit-name");
   }
 
   private void initComms() throws Exception {
