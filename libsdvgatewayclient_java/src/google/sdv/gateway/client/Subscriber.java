@@ -57,6 +57,8 @@ public final class Subscriber<T extends MessageLite> {
     private final SdvComms mComms;
     private final SubscriberDescriptor<T> mDescriptor;
     private final SubscriberOptions mOptions;
+    private AutoCloseable mServiceUnitListenerHandle;
+    private volatile boolean mDisposed = false;
 
     /**
      * Keeps track of the index of the next subscription to read from. This ensures fair,
@@ -125,7 +127,7 @@ public final class Subscriber<T extends MessageLite> {
             SubscriberOptions options) {
         final Subscriber<T> subscriber = new Subscriber<>(sdvComms, descriptor, options);
         UnitType unitType = createUnitTypeFromMessage(descriptor.getMessageClass());
-        sdvComms.addListenerForServiceUnitChangeByType(
+        subscriber.mServiceUnitListenerHandle = sdvComms.addListenerForServiceUnitChangeByType(
                 unitType, subscriber.new SubscriberServiceUnitChangeListener());
         return subscriber;
     }
@@ -137,8 +139,11 @@ public final class Subscriber<T extends MessageLite> {
      * @return A list of parsed messages.
      * @throws SdvGatewayRuntimeException if there is an error reading messages from the underlying
      *     subscription.
+     * @throws IllegalStateException if {@link #dispose} was called for this subscriber.
      */
     public synchronized List<T> readNextMessages(int maxMessageCount) {
+        checkNotDisposed();
+
         if (maxMessageCount <= 0) {
             return Collections.emptyList();
         }
@@ -195,6 +200,38 @@ public final class Subscriber<T extends MessageLite> {
         return Collections.unmodifiableList(messages);
     }
 
+    /**
+     * Disposes the subscriber.
+     *
+     * No other methods should be called after that.
+     *
+     * @throws IllegalStateException if {@link #dispose} was already called for this subscriber.
+     */
+    public void dispose() {
+        checkNotDisposed();
+        mDisposed = true;
+
+        if (mServiceUnitListenerHandle != null) {
+            try {
+                mServiceUnitListenerHandle.close();
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to close service unit listener handle", e);
+            }
+            mServiceUnitListenerHandle = null;
+        }
+
+        synchronized (mSubscriptions) {
+            for (SubscriptionEntry entry : mSubscriptions) {
+                try {
+                    entry.subscription.close();
+                } catch (SdvGatewayRuntimeException e) {
+                    Log.e(TAG, "Failed to close subscription for " + entry.id, e);
+                }
+            }
+            mSubscriptions.clear();
+        }
+    }
+
     private void parseAndAddMessage(byte[] rawMessage, List<T> messages) {
         try {
             messages.add(mDescriptor.getParser().parseFrom(rawMessage));
@@ -212,9 +249,11 @@ public final class Subscriber<T extends MessageLite> {
      * @param executor The {@link Executor} on which the listener will be invoked.
      * @param listener The {@link OnMessagesAvailableListener} to register.
      * @throws NullPointerException if either {@code executor} or {@code listener} is null.
+     * @throws IllegalStateException if {@link #dispose} was called for this subscriber.
      */
     public void registerOnMessagesAvailableListener(
             Executor executor, OnMessagesAvailableListener listener) {
+        checkNotDisposed();
         Objects.requireNonNull(executor, "executor cannot be null");
         Objects.requireNonNull(listener, "listener cannot be null");
         mListeners.put(listener, executor);
@@ -225,10 +264,18 @@ public final class Subscriber<T extends MessageLite> {
      *
      * @param listener The {@link OnMessagesAvailableListener} to unregister.
      * @throws NullPointerException if {@code listener} is null.
+     * @throws IllegalStateException if {@link #dispose} was called for this subscriber.
      */
     public void unregisterOnMessagesAvailableListener(OnMessagesAvailableListener listener) {
+        checkNotDisposed();
         Objects.requireNonNull(listener, "listener cannot be null");
         mListeners.remove(listener);
+    }
+
+    private void checkNotDisposed() {
+        if (mDisposed) {
+            throw new IllegalStateException("Subscriber is disposed");
+        }
     }
 
     /**
