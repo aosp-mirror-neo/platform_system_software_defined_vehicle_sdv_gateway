@@ -57,13 +57,6 @@ void handleCarPowerStateChange(CarPowerState newPowerState) {
     android::sdv::dt::agent::HandlePowerStateChange(toVpmPowerStateReport(newPowerState));
 }
 
-// TODO: b/453984640 - Replace with config or remove completely.
-#ifdef SDV_USE_VENDOR_NETWORK_READY_PROPERTY
-const char* NETWORK_READY_PROPERTY_NAME = "ro.vendor.sdv.ethernet.ready";
-#else
-const char* NETWORK_READY_PROPERTY_NAME = "ro.sdv.ethernet.ready";
-#endif
-
 }  // namespace
 
 constexpr char kSdvGatewayConfigPath[] = "/vendor/etc/sdv_gateway_config.json";
@@ -112,8 +105,7 @@ int main(int /*argc*/, char** /*argv*/) {
             android::sdv::dt::agent::StartService(listenAddress);
         }
     };
-    startAllSdvGatewayServices(handleCarPowerStateChange, configText, std::move(dtAgentStartFunc),
-                               NETWORK_READY_PROPERTY_NAME);
+    startAllSdvGatewayServices(handleCarPowerStateChange, configText, std::move(dtAgentStartFunc));
 
     // Wait for SIGTERM
     while (true) {

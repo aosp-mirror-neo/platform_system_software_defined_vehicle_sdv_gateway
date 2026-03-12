@@ -89,33 +89,10 @@ public:
                     listener);
     SdvGatewayResult setNetworkServiceWatcher(const ndk::SpAIBinder& linkToDeath);
 
-    // React to Java networking service death (corresponding to System Server crash).
-    // Is public and static to allow the method to be called from the C callback used by
-    // AIBinder_linkToDeath.
-    static void onNetworkServiceDeath(intptr_t cookie);
-
-    // Clears the context used by the Java networking service death watcher. When set, a cookie
-    // checks if the call is permitted (e.g. callback from AIBinder_linkToDeath is still valid). Is
-    // public and static to allow the method to be called from the C callback used by
-    // AIBinder_linkToDeath.
-    static void clearNetworkServiceContext(std::optional<intptr_t> cookie);
-
 private:
-    static constexpr char kGatewayNetworkingPackageName[] = "com.google.sdv.gateway.networking";
-
-    SdvGatewayResult checkCallerAuthorizedForNetworkRequests();
-
-    // Sets the RPC network handle without the caller check.
-    SdvGatewayResult setRpcNetworkHandleInternal(int64_t value);
-    void clearNetworkServiceWatcherInternal();
-    intptr_t prelinkNetworkServiceWatcher();
-
     SdvGatewayConfig mSdvGatewayConfig;
     CommStackForGateway mCommStack;
     std::shared_ptr<aidl::google::sdv::packagemanagerproxy::IPackageManagerProxy> mPmProxyService;
-    AIBinder_DeathRecipient* mNetworkServiceDeathRecipient;
-    std::atomic<std::optional<int64_t>> mRpcNetworkHandle{std::nullopt};
-    std::atomic<bool> mRpcNetworkReadyNotified{false};
 
     std::mutex mSessionListenersMutex;
     std::set<std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySessionListener>>
@@ -129,14 +106,6 @@ private:
 
     std::function<void(aidl::google::sdv::privileged::gatewaynetworking::CarPowerState)>
             mOnCarPowerStateChangedCallback;
-
-    std::mutex mNetworkServiceBinderMutex;
-    ndk::SpAIBinder mNetworkServiceBinder;
-
-    // TODO: b/453984640 - Rework to avoid using static fields.
-    static std::mutex sNetworkServiceDeathMutex;
-    static SdvGatewayContextImpl* sNetworkServiceDeathContext;
-    static intptr_t sNetworkServiceDeathCookie;
 };
 
 }  // namespace android::sdv::gateway

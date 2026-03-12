@@ -237,9 +237,6 @@ void SdvGatewayInsecureRpcClientTestBase::SetUp() {
                 outRpcCredentialsConfigResult->useInsecureRpc = true;
                 return ScopedAStatus::ok();
             });
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, setListener(_)).WillOnce(Return(ScopedAStatus::ok()));
 
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, &mStatus), ASDVGateway_StatusCode_OK);
     ASDVGateway_InitCommsParams_t params = kInitCommsParams;

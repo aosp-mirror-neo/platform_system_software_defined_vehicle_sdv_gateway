@@ -1110,91 +1110,41 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::createPubSubManagerAndNotificatio
 }
 
 bool SdvGatewayClientImpl::isRpcNetworkHandleSetToProc() {
-    return mRpcNetworkHandle.load().has_value();
+    return true;
 }
 
 bool SdvGatewayClientImpl::isProcessBoundToSdvRpcNetworkInterface() {
-    std::optional<int64_t> sdvRpcNetworkHandle = mRpcNetworkHandle.load();
-    if (!sdvRpcNetworkHandle.has_value()) {
-        return false;
-    }
-
-    net_handle_t networkHandle = NETWORK_UNSPECIFIED;
-    const int getProcNetworkResult = android_getprocnetwork(&networkHandle);
-    return (getProcNetworkResult == 0) &&
-            (static_cast<net_handle_t>(sdvRpcNetworkHandle.value()) == networkHandle);
+    return true;
 }
 
 ASDVGateway_StatusCode_t SdvGatewayClientImpl::bindProcessToSdvRpcNetworkInterface(
-        ASDVGateway_Status_t* outStatus) {
-    std::optional<int64_t> sdvRpcNetworkHandle = mRpcNetworkHandle.load();
-    if (!sdvRpcNetworkHandle.has_value()) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
-                                      "RPC network handle is not available", outStatus);
-    }
-
-    const net_handle_t networkHandle = static_cast<net_handle_t>(sdvRpcNetworkHandle.value());
-    const int setProcNetworkResult = android_setprocnetwork(networkHandle);
-    if (setProcNetworkResult != 0) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
-                                      "android_setprocnetwork(" + std::to_string(networkHandle) +
-                                              ") failed with error: " +
-                                              std::to_string(setProcNetworkResult),
-                                      outStatus);
-    }
+        ASDVGateway_Status_t* /*outStatus*/) {
     return ASDVGateway_StatusCode_OK;
 }
 
 ASDVGateway_StatusCode_t SdvGatewayClientImpl::unbindProcessFromSdvRpcNetworkInterface(
-        ASDVGateway_Status_t* outStatus) {
-    const net_handle_t networkHandle = NETWORK_UNSPECIFIED;
-    const int setProcNetworkResult = android_setprocnetwork(networkHandle);
-    if (setProcNetworkResult != 0) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
-                                      "android_setprocnetwork(" + std::to_string(networkHandle) +
-                                              ") failed with error: " +
-                                              std::to_string(setProcNetworkResult),
-                                      outStatus);
-    }
+        ASDVGateway_Status_t* /*outStatus*/) {
     return ASDVGateway_StatusCode_OK;
 }
 
-ASDVGateway_StatusCode_t SdvGatewayClientImpl::ensureRpcNetworkHandleSetToProc(
+ASDVGateway_StatusCode_t SdvGatewayClientImpl::hasRpcCredentialsAvailable(
         ASDVGateway_Status_t* outStatus) {
-    if (isRpcNetworkHandleSetToProc()) {
+    bool hasRpcCredentialsConfig = false;
+    {
+        std::lock_guard guard(mRpcCredentialsConfigMutex);
+        hasRpcCredentialsConfig = mRpcCredentialsConfig.has_value();
+    }
+    if (hasRpcCredentialsConfig) {
         return ASDVGateway_StatusCode_OK;
     }
-
-    return fillStatusIfFirstError(ASDVGateway_StatusCode_UNAVAILABLE,
-                                  "RPC network handle not yet available", outStatus);
+    return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                  "initComms has not been successfully called", outStatus);
 }
 
 void SdvGatewayClientImpl::onSessionListenerEvent(ISdvGatewaySessionListener::EventType eventType) {
     switch (eventType) {
         case ISdvGatewaySessionListener::EventType::RPC_NETWORK_HANDLE_CHANGED: {
-            int64_t networkHandle = 0;
-            const auto status = mSessionService->getRpcNetworkHandle(&networkHandle);
-            if (!status.isOk()) {
-                ALOGE("getRpcNetworkHandle failed");
-                return;
-            }
-
-            int setProcNetworkResult =
-                    android_setprocnetwork(static_cast<net_handle_t>(networkHandle));
-            if (setProcNetworkResult == 0) {
-                if (networkHandle != NETWORK_UNSPECIFIED) {
-                    mRpcNetworkHandle.store(std::make_optional(networkHandle));
-                    ALOGI("Bind process to RPC network handle: %" PRIx64 " post init",
-                          networkHandle);
-                } else {
-                    mRpcNetworkHandle.store(std::nullopt);
-                    ALOGI("Unbind process from RPC network handle: %" PRIx64 " post init",
-                          networkHandle);
-                }
-                getNotificationClient()->notifyRpcNetworkHandleChanged();
-            } else {
-                ALOGE("android_setprocnetwork failed with return value %d", setProcNetworkResult);
-            }
+            getNotificationClient()->notifyRpcNetworkHandleChanged();
         } break;
         default:
             ALOGW("Unhandled ISdvGatewaySessionListener::EventType");
@@ -1505,37 +1455,6 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::initComms(
                 rpcCredentialsConfigResult.subjectAlternativeName;
     }
 
-    // Attempt to retrieve the RPC network handle and set it for the current process. Set a listener
-    // if the handle is not yet available.
-    {
-        int64_t networkHandle = 0;
-        status = mSessionService->getRpcNetworkHandle(&networkHandle);
-        if (!status.isOk()) {
-            mRpcNetworkHandle.store(std::nullopt);
-            ALOGI("RPC network handle not yet available");
-        } else {
-            int setProcNetworkResult =
-                    android_setprocnetwork(static_cast<net_handle_t>(networkHandle));
-            if (setProcNetworkResult != 0) {
-                return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
-                                              "Failed to android_setprocnetwork to " +
-                                                      std::to_string(networkHandle) +
-                                                      " with error: " +
-                                                      std::to_string(setProcNetworkResult),
-                                              outStatus);
-            }
-            mRpcNetworkHandle.store(std::make_optional(networkHandle));
-            ALOGI("Bind process to RPC network handle: %" PRId64 " during init", networkHandle);
-        }
-
-        // Set the session listener to receive notifications for client state changes. The listener
-        // is not triggered for the current state.
-        status = mSessionService->setListener(mSessionListener);
-        if (!status.isOk()) {
-            return fillStatusIfFirstError(status, outStatus);
-        }
-    }
-
     if (rpcCredentialsConfigResult.useInsecureRpc) {
         return ASDVGateway_StatusCode_OK;
     }
@@ -1594,7 +1513,7 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::findRpcServerByName(
         return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "ISdvGatewaySession is null",
                                       outStatus);
     }
-    ASDVGateway_StatusCode_t statusCode = ensureRpcNetworkHandleSetToProc(outStatus);
+    ASDVGateway_StatusCode_t statusCode = hasRpcCredentialsAvailable(outStatus);
     if (statusCode != ASDVGateway_StatusCode_OK) {
         return statusCode;
     }
@@ -1635,7 +1554,7 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::findRpcServerByNameWithFd(
         return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "ISdvGatewaySession is null",
                                       outStatus);
     }
-    ASDVGateway_StatusCode_t statusCode = ensureRpcNetworkHandleSetToProc(outStatus);
+    ASDVGateway_StatusCode_t statusCode = hasRpcCredentialsAvailable(outStatus);
     if (statusCode != ASDVGateway_StatusCode_OK) {
         return statusCode;
     }
@@ -1701,7 +1620,7 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::registerRpcServer(
         return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
                                       "registerRpcServerParams is null", outStatus);
     }
-    ASDVGateway_StatusCode_t statusCode = ensureRpcNetworkHandleSetToProc(outStatus);
+    ASDVGateway_StatusCode_t statusCode = hasRpcCredentialsAvailable(outStatus);
     if (statusCode != ASDVGateway_StatusCode_OK) {
         return statusCode;
     }

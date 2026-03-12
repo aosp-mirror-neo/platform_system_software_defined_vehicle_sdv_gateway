@@ -60,8 +60,6 @@ protected:
     std::shared_ptr<aidl::google::sdv::gateway::ISdvGateway> waitForSdvGateway();
     std::shared_ptr<aidl::google::sdv::privileged::gatewaynetworking::IPrivilegedGatewayNetworking>
     waitForPrivilegedGatewayNetworking();
-
-    static constexpr char NETWORK_READY_PROP_TEST_NAME[] = "ro.sdv.ethernet.ready";
 };
 
 }  // namespace test

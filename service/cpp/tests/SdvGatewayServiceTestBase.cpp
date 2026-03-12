@@ -176,9 +176,8 @@ void SdvGatewayServiceTestBase::dtAgentStartFunc() {
 void SdvGatewayServiceTestBase::startAgentsAndGateway() {
     startAgentsExceptDt();
     std::string configText = createValidJsonConfigurationString();
-    google::sdv::gateway::startAllSdvGatewayServices(
-            handleCarPowerStateChange, configText, [this](in_addr) { dtAgentStartFunc(); },
-            NETWORK_READY_PROP_TEST_NAME);
+    google::sdv::gateway::startAllSdvGatewayServices(handleCarPowerStateChange, configText,
+                                                     [this](in_addr) { dtAgentStartFunc(); });
 }
 
 std::shared_ptr<ISdvGateway> SdvGatewayServiceTestBase::waitForSdvGateway() {

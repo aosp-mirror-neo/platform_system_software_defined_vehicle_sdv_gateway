@@ -141,8 +141,7 @@ void startSdvGatewayService(std::shared_ptr<SdvGatewayContextImpl> gatewayContex
 void startAllSdvGatewayServices(
         std::function<void(aidl::google::sdv::privileged::gatewaynetworking::CarPowerState)>
                 powerStateChangedCallback,
-        const std::string& configText, std::function<void(in_addr)> dtAgentStartFunc,
-        const std::string& networkReadyPropName) {
+        const std::string& configText, std::function<void(in_addr)> dtAgentStartFunc) {
     if (powerStateChangedCallback == nullptr) {
         ALOGE("SdvGateway cannot start if powerStateChangedCallback == null");
         exit(EXIT_FAILURE);
@@ -156,9 +155,6 @@ void startAllSdvGatewayServices(
     auto gatewayContext = createSdvGatewayContext(configText);
     ALOGI("SdvGateway PrivilegedGatewayNetworking service starting...");
     startPrivilegedGatewayNetworkingService(gatewayContext);
-    ALOGI("Waiting for %s=true", networkReadyPropName.c_str());
-    bool waitResult = gatewayContext->waitForNetworkReadyProp(networkReadyPropName);
-    ALOGI("Wait for %s=true finished with status: %d", networkReadyPropName.c_str(), waitResult);
 
     // Start the Data Tunnel Agent
     ALOGI("Data Tunnel agent service starting...");

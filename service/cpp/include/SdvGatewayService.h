@@ -38,8 +38,7 @@ void startSdvGatewayService(
 void startAllSdvGatewayServices(
         std::function<void(aidl::google::sdv::privileged::gatewaynetworking::CarPowerState)>
                 powerStateChangedCallback,
-        const std::string& configText, std::function<void(in_addr)> dtAgentStartFunc,
-        const std::string& networkReadyPropName);
+        const std::string& configText, std::function<void(in_addr)> dtAgentStartFunc);
 void shutdownAllSdvGatewayServices(std::function<void()> dtAgentShutdownFunc);
 
 }  // namespace google::sdv::gateway

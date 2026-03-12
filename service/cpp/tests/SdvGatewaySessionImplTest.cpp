@@ -664,55 +664,6 @@ TEST_F(SdvGatewaySessionImplTest, takeOwnershipOfClientDescriptorIsNotSupported)
     ASSERT_THAT(status.getMessage(), HasSubstr("Not supported. Use dataTunnelAgent in client"));
 }
 
-TEST_F(SdvGatewaySessionImplTest, GetRpcNetworkHandleFailsBeforeHandleIsSet) {
-    // Arrange: Given a mock for getNamesForUids that should not be called.
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _)).Times(0);
-    // Act: When the network handle is retrieved.
-    int64_t networkHandle;
-    auto status = mGatewaySession->getRpcNetworkHandle(&networkHandle);
-
-    // Assert: The status of the response is error.
-    EXPECT_FALSE(status.isOk());
-    ASSERT_THAT(status.getMessage(), HasSubstr("RPC network handle not yet available"));
-}
-
-TEST_F(SdvGatewaySessionImplTest, GetRpcNetworkHandleSucceedsAfterHandleIsSet) {
-    // Arrange: Given a mock for getNamesForUids.
-    std::vector<std::string> stringPackageName{"com.google.sdv.gateway.networking"};
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(stringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-
-    // And that the handle is correctly set.
-    auto setStatus = waitForPrivilegedGatewayNetworking()->setRpcNetworkHandle(0xdeadbeef);
-
-    // Act: When the network handle is retrieved.
-    int64_t networkHandle;
-    auto status = mGatewaySession->getRpcNetworkHandle(&networkHandle);
-
-    // Assert: The status of the response is correct and the obtained value matches the set value.
-    EXPECT_TRUE(setStatus.isOk());
-    EXPECT_TRUE(status.isOk());
-    EXPECT_EQ(networkHandle, 0xdeadbeef);
-}
-
-TEST_F(SdvGatewaySessionImplTest, RegisterRpcServerSucceedsWhenRpcAgentRegisterPortSucceeds) {
-    const int listeningPort = 50505;
-    RegistrationToken expectedToken;
-    EXPECT_CALL(*mPrivilegedServiceRegistrationAgent,
-                registerServiceUnitForProcess(_, _, _, _, _, _))
-            .WillOnce(DoAll(SetArgPointee<5>(expectedToken),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mRpcAgent,
-                registerServerPort(Eq(expectedToken), mRegisterRpcServerParams.listeningPort))
-            .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
-
-    const auto status = mGatewaySession->registerRpcServer(mRegisterRpcServerParams);
-
-    EXPECT_TRUE(status.isOk());
-    EXPECT_THAT(std::string(status.getMessage()), IsEmpty());
-}
-
 TEST_F(SdvGatewaySessionImplTest,
        RegisterRpcServerInternalFailureWhenRpcAgentRegisterServerPortFails) {
     const int listeningPort = 12345;

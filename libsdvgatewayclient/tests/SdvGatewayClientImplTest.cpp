@@ -476,9 +476,6 @@ TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldSucceedWhenSessionCallsS
                 outRpcCredentialsConfigResult->useInsecureRpc = true;
                 return ScopedAStatus::ok();
             });
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, setListener(_)).WillOnce(Return(ScopedAStatus::ok()));
 
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
     ASDVGateway_InitCommsParams_t params = kInitCommsParams;
@@ -515,9 +512,6 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
                 outRpcCredentialsConfigResult->useInsecureRpc = false;
                 return ScopedAStatus::ok();
             });
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, setListener(_)).WillOnce(Return(ScopedAStatus::ok()));
     EXPECT_CALL(*mSessionService, setAuthoritiesListener(_))
             .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
                     ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock error")));
@@ -557,9 +551,6 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
                 outRpcCredentialsConfigResult->useInsecureRpc = false;
                 return ScopedAStatus::ok();
             });
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, setListener(_)).WillOnce(Return(ScopedAStatus::ok()));
     EXPECT_CALL(*mSessionService, setAuthoritiesListener(_)).WillOnce(Return(ScopedAStatus::ok()));
 
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
@@ -597,9 +588,6 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
                 outRpcCredentialsConfigResult->useInsecureRpc = false;
                 return ScopedAStatus::ok();
             });
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, setListener(_)).WillOnce(Return(ScopedAStatus::ok()));
     EXPECT_CALL(*mSessionService, setAuthoritiesListener(_))
             .WillOnce([&](const std::shared_ptr<IAuthoritiesListener>& listener) {
                 listener->onAuthoritiesChanged("");
@@ -641,9 +629,6 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
                 outRpcCredentialsConfigResult->useInsecureRpc = false;
                 return ScopedAStatus::ok();
             });
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, setListener(_)).WillOnce(Return(ScopedAStatus::ok()));
     EXPECT_CALL(*mSessionService, setAuthoritiesListener(_))
             .WillOnce([&](const std::shared_ptr<IAuthoritiesListener>& listener) {
                 listener->onAuthoritiesChanged("");
@@ -668,192 +653,6 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
     ASSERT_THAT(mStatus.errorMessage, HasSubstr("Mock error"));
 }
 
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldReturnErrorWhenFailedToSetprocnetwork) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(
-                    [this](int64_t,
-                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
-                        outClientDescriptor->client_id = kClientId;
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mSrv2ClientPipeFds[0]);
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mClient2SrvPipeFds[1]);
-                        return ScopedAStatus::ok();
-                    });
-    EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-            .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
-                outRpcCredentialsConfigResult->useInsecureRpc = true;
-                return ScopedAStatus::ok();
-            });
-    // Some random number, setprocnetwork should fail here.
-    // This number should never match real network handle, as it does not have the magic number.
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(0xabcd), Return(ScopedAStatus::ok())));
-
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_THAT(mStatus.errorMessage, HasSubstr("Failed to android_setprocnetwork to"));
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest,
-       SetClientNotificationCallbackShouldReceiveClientNotificationsOnRpcNetworkChanged) {
-    // Common setup for initComms
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(
-                    [this](int64_t,
-                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
-                        outClientDescriptor->client_id = kClientId;
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mSrv2ClientPipeFds[0]);
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mClient2SrvPipeFds[1]);
-                        return ScopedAStatus::ok();
-                    });
-    EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-            .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
-                outRpcCredentialsConfigResult->useInsecureRpc = true;
-                return ScopedAStatus::ok();
-            });
-    // Simulate the case when RPC is not available on initComms.
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle),
-                            Return(ScopedAStatus::fromServiceSpecificError(1))));
-    std::shared_ptr<ISdvGatewaySessionListener> listener;
-    EXPECT_CALL(*mSessionService, setListener(_))
-            .WillOnce([&, this](const std::shared_ptr<ISdvGatewaySessionListener>& clientListener) {
-                listener = clientListener;
-                return ScopedAStatus::ok();
-            });
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASDVGateway_Client_setClientNotificationCallback(mClient, ClientNotification,
-                                                     /*userData*/ nullptr, &mStatus);
-    // Simulate the case when network handle is available.
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle), Return(ScopedAStatus::ok())));
-    listener->onEvent(ISdvGatewaySessionListener::EventType::RPC_NETWORK_HANDLE_CHANGED);
-
-    auto notifications = gClientNotifications.getWithin(50ms);
-    ASSERT_EQ(notifications.size(), 1);
-    ASSERT_EQ(notifications[0].event, ASDVGateway_ClientNotificationType_RpcAvailabilityChanged);
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest,
-       ClientNotificationsWillNotBeInvokedOnRpcNetworkChangedButFailedToGetNetworkHandle) {
-    // Common setup for initComms
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(
-                    [this](int64_t,
-                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
-                        outClientDescriptor->client_id = kClientId;
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mSrv2ClientPipeFds[0]);
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mClient2SrvPipeFds[1]);
-                        return ScopedAStatus::ok();
-                    });
-    EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-            .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
-                outRpcCredentialsConfigResult->useInsecureRpc = true;
-                return ScopedAStatus::ok();
-            });
-    // Simulate the case when RPC is not available on initComms.
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle),
-                            Return(ScopedAStatus::fromServiceSpecificError(1))));
-    std::shared_ptr<ISdvGatewaySessionListener> listener;
-    EXPECT_CALL(*mSessionService, setListener(_))
-            .WillOnce([&, this](const std::shared_ptr<ISdvGatewaySessionListener>& clientListener) {
-                listener = clientListener;
-                return ScopedAStatus::ok();
-            });
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASDVGateway_Client_setClientNotificationCallback(mClient, ClientNotification,
-                                                     /*userData*/ nullptr, &mStatus);
-    // Simulate the case when network handle is available.
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle),
-                            Return(ScopedAStatus::fromServiceSpecificError(1))));
-    listener->onEvent(ISdvGatewaySessionListener::EventType::RPC_NETWORK_HANDLE_CHANGED);
-
-    ASSERT_TRUE(gClientNotifications.getWithin(5ms).empty());
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest,
-       InitCommsShouldReturnErrorWhenNoRpcNetworkHandleReceivedAndFailedToRegisterListener) {
-    // Common setup for initComms
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(
-                    [this](int64_t,
-                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
-                        outClientDescriptor->client_id = kClientId;
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mSrv2ClientPipeFds[0]);
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mClient2SrvPipeFds[1]);
-                        return ScopedAStatus::ok();
-                    });
-    EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-            .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
-                outRpcCredentialsConfigResult->useInsecureRpc = true;
-                return ScopedAStatus::ok();
-            });
-    // Simulate the case when RPC is not available on initComms.
-    EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-            .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle),
-                            Return(ScopedAStatus::fromServiceSpecificError(
-                                    ASDVGateway_StatusCode_CANCELLED))));
-    EXPECT_CALL(*mSessionService, setListener(_))
-            .WillOnce(Return(ScopedAStatus::fromServiceSpecificError(1)));
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_CANCELLED);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_CANCELLED);
-}
-
 /**
  * Base class for tests that use a new client without initComms.
  */
@@ -870,9 +669,9 @@ protected:
 };
 
 TEST_F(SdvGatewayClientBeforeInitCommsTest,
-       RpcIsNotAvailableAndProcessIsNotBoundToSdvRpcNetworkInterface) {
-    ASSERT_FALSE(ASDVGateway_Client_isRpcAvailable(mClient));
-    ASSERT_FALSE(ASDVGateway_Client_isProcessBoundToSdvRpcNetworkInterface(mClient));
+       RpcIsAlwaysAvailableAndProcessIsAlwaysBoundToSdvRpcNetworkInterface) {
+    ASSERT_TRUE(ASDVGateway_Client_isRpcAvailable(mClient));
+    ASSERT_TRUE(ASDVGateway_Client_isProcessBoundToSdvRpcNetworkInterface(mClient));
 }
 
 TEST_F(SdvGatewayClientBeforeInitCommsTest, UnbindProcessFromSdvRpcNetworkInterfaceCallSucceeds) {
@@ -884,13 +683,13 @@ TEST_F(SdvGatewayClientBeforeInitCommsTest, UnbindProcessFromSdvRpcNetworkInterf
     ASSERT_STREQ(mStatus.errorMessage, "");
 }
 
-TEST_F(SdvGatewayClientBeforeInitCommsTest, BindProcessToSdvRpcNetworkInterfaceCallFails) {
+TEST_F(SdvGatewayClientBeforeInitCommsTest, BindProcessToSdvRpcNetworkInterfaceCallSucceeds) {
     const auto returnStatusCode =
             ASDVGateway_Client_bindProcessToSdvRpcNetworkInterface(mClient, &mStatus);
 
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
-    ASSERT_STREQ(mStatus.errorMessage, "RPC network handle is not available");
+    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
+    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_OK);
+    ASSERT_STREQ(mStatus.errorMessage, "");
 }
 
 TEST_F(SdvGatewayInitClientAndCommsTest, DeleteWillIgnoreErrorFromCommStack) {
@@ -2664,9 +2463,6 @@ protected:
                     outRpcCredentialsConfigResult->subjectAlternativeName = "notusedbycurrenttests";
                     return ScopedAStatus::ok();
                 });
-        EXPECT_CALL(*mSessionService, getRpcNetworkHandle(_))
-                .WillOnce(DoAll(SetArgPointee<0>(kRpcNetworkHandle), Return(ScopedAStatus::ok())));
-        EXPECT_CALL(*mSessionService, setListener(_)).WillOnce(Return(ScopedAStatus::ok()));
         EXPECT_CALL(*mSessionService, setAuthoritiesListener(_))
                 .WillOnce([&](const std::shared_ptr<IAuthoritiesListener>& listener) {
                     mAuthoritiesListener = listener;

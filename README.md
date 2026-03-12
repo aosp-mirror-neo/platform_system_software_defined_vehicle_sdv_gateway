@@ -92,11 +92,3 @@ Tunnel, RPC.
   "propagate_rpc_network_changes_to_service_discovery": false
 }
 ```
-
-## Service permissions
-
-The Java (`sdv_gatewaynetworking_service`) service requires privileged
-permissions. The config file
-`system/software_defined_vehicle/core_services/sdv_gateway/networking/etc/com.google.sdv.gateway.networking.xml`
-is installed on the target device at
-`/etc/permissions/com.google.sdv.gateway.networking.xml`.

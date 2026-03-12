@@ -65,9 +65,9 @@ TEST_F(SdvGatewayServiceTestBase, StartAllSdvGatewayServicesFailsWhenWrongJsonCo
 
     // Act: When it is attempted to start the gateway service.
     // Assert: The process must die.
-    EXPECT_EXIT(google::sdv::gateway::startAllSdvGatewayServices(
-                        handleCarPowerStateChange, badJsonConfigText,
-                        /* dtAgentStartFunc */ [](in_addr) {}, NETWORK_READY_PROP_TEST_NAME),
+    EXPECT_EXIT(google::sdv::gateway::
+                        startAllSdvGatewayServices(handleCarPowerStateChange, badJsonConfigText,
+                                                   /* dtAgentStartFunc */ [](in_addr) {}),
                 testing::ExitedWithCode(1), "");
 }
 
@@ -80,8 +80,7 @@ TEST_F(SdvGatewayServiceTestBase, StartAllSdvGatewayServicesFailsWhenDtAgentStar
     // Assert: The process must die.
     EXPECT_EXIT(google::sdv::gateway::startAllSdvGatewayServices(handleCarPowerStateChange,
                                                                  configText,
-                                                                 /* dtAgentStartFunc */ nullptr,
-                                                                 NETWORK_READY_PROP_TEST_NAME),
+                                                                 /* dtAgentStartFunc */ nullptr),
                 testing::ExitedWithCode(1), "");
 }
 
@@ -96,8 +95,7 @@ TEST_F(SdvGatewayServiceTestBase, StartAllSdvGatewayServicesFailsWhenCarPowerSta
                                                                  nullptr, configText,
                                                                  [this](in_addr) {
                                                                      dtAgentStartFunc();
-                                                                 },
-                                                                 NETWORK_READY_PROP_TEST_NAME),
+                                                                 }),
                 testing::ExitedWithCode(1), "");
 }
 
@@ -107,14 +105,15 @@ TEST_F(SdvGatewayServiceTestBase, StartAllSdvGatewayServicesFailsWhenStartedTwic
     auto configText = createValidJsonConfigurationString();
 
     // Act: When we try start the sdv gateway service twice.
-    google::sdv::gateway::startAllSdvGatewayServices(
-            handleCarPowerStateChange, configText, [this](in_addr) { dtAgentStartFunc(); },
-            NETWORK_READY_PROP_TEST_NAME);
+    google::sdv::gateway::startAllSdvGatewayServices(handleCarPowerStateChange, configText,
+                                                     [this](in_addr) { dtAgentStartFunc(); });
 
     // Assert: The process must die.
-    EXPECT_EXIT(google::sdv::gateway::startAllSdvGatewayServices(
-                        handleCarPowerStateChange, configText,
-                        [this](in_addr) { dtAgentStartFunc(); }, NETWORK_READY_PROP_TEST_NAME),
+    EXPECT_EXIT(google::sdv::gateway::startAllSdvGatewayServices(handleCarPowerStateChange,
+                                                                 configText,
+                                                                 [this](in_addr) {
+                                                                     dtAgentStartFunc();
+                                                                 }),
                 testing::ExitedWithCode(1), "");
 }
 

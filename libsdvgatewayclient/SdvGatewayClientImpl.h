@@ -181,7 +181,7 @@ private:
                                                            uint32_t* outActualMessageCount,
                                                            ASDVGateway_Status_t* outStatus);
 
-    ASDVGateway_StatusCode_t ensureRpcNetworkHandleSetToProc(ASDVGateway_Status_t* outStatus);
+    ASDVGateway_StatusCode_t hasRpcCredentialsAvailable(ASDVGateway_Status_t* outStatus);
     void onSessionListenerEvent(
             aidl::google::sdv::gateway::ISdvGatewaySessionListener::EventType eventType);
 
@@ -218,7 +218,6 @@ private:
     std::mutex mRpcCredentialsConfigMutex;
     std::map<ASDVGateway_RpcCredentials_t*, std::unique_ptr<RpcCredentialsWrapper>> mRpcCredentials;
     std::mutex mRpcCredentialsMutex;
-    std::atomic<std::optional<int64_t>> mRpcNetworkHandle{std::nullopt};
 
     std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySession> mSessionService;
     std::mutex mSessionServiceMutex;

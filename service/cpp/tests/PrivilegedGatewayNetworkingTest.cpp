@@ -60,19 +60,10 @@ TEST_F(SdvGatewayServiceTestBase, PrivilegedGatewayNetworkingFailsToStartWhenANu
 }
 
 TEST_F(SdvGatewayServiceTestBase,
-       PrivilegedGatewayNetworkingFailsToGetRpcNetworkInterfaceNameBeforeWaitForServices) {
-    // Arrange: Given that the agents are started, a correct JSON configuration is provided,
-    // and mocks for getNamesForUids and getNetworkInterfaceName are given.
+       PrivilegedGatewayNetworkingGetRpcNetworkInterfaceNameNotSupported) {
+    // Arrange: Given that the agents are started, and a correct JSON configuration is provided.
     startAgentsExceptDt();
     auto configText = createValidJsonConfigurationString();
-
-    std::vector<std::string> stringPackageName{"com.google.sdv.gateway.networking"};
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(stringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-
-    std::string expectedInterfaceName = "interface";
-    EXPECT_CALL(*mRpcAgent, getNetworkInterfaceName(_)).Times(0);
 
     SdvGatewayResult result;
     std::optional<SdvGatewayConfig> gatewayConfig =
@@ -90,63 +81,15 @@ TEST_F(SdvGatewayServiceTestBase,
     std::string interfaceName;
     auto status = privilegedGatewayNetworking->getRpcNetworkInterfaceName(&interfaceName);
 
-    // Assert: The call failed.
+    // Assert: The call failed. The operation is not supported.
     EXPECT_FALSE(status.isOk());
-    EXPECT_THAT(status.getDescription(), HasSubstr("RPC Agent is null"));
+    EXPECT_THAT(status.getDescription(), HasSubstr("Not supported"));
 }
 
-TEST_F(SdvGatewayServiceTestBase, PrivilegedGatewayNetworkingSucceedsToGetRpcNetworkInterfaceName) {
-    // Arrange: Given that the agents are started, a correct JSON configuration is provided,
-    // and mocks for getNamesForUids and getNetworkInterfaceName are given.
+TEST_F(SdvGatewayServiceTestBase, PrivilegedGatewayNetworkingSetRpcNetworkHandleNotSupported) {
+    // Arrange: Given that the agents are started, and a correct JSON configuration is provided.
     startAgentsExceptDt();
     auto configText = createValidJsonConfigurationString();
-
-    std::vector<std::string> stringPackageName{"com.google.sdv.gateway.networking"};
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(stringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-
-    std::string expectedInterfaceName = "interface";
-    EXPECT_CALL(*mRpcAgent, getNetworkInterfaceName(_))
-            .WillOnce(DoAll(SetArgPointee<0>(expectedInterfaceName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-
-    SdvGatewayResult result;
-    std::optional<SdvGatewayConfig> gatewayConfig =
-            SdvGatewayConfig::createFromJson(configText, &result);
-    std::shared_ptr<android::sdv::gateway::SdvGatewayContextImpl> gatewayContext =
-            std::make_shared<android::sdv::gateway::SdvGatewayContextImpl>(*gatewayConfig);
-
-    // And that the privileged gateway networking service is started.
-    auto startResult = PrivilegedGatewayNetworking::startService(gatewayContext);
-    ASSERT_TRUE(startResult.ok());
-    std::shared_ptr<google::sdv::gateway::PrivilegedGatewayNetworking> privilegedGatewayNetworking =
-            startResult.value();
-    // And the DT agent is started
-    dtAgentStartFunc();
-    // And that the privileged gateway networking service waits for comms
-    gatewayContext->waitForServices();
-
-    // Act: When getRpcNetworkInterfaceName is called
-    std::string interfaceName;
-    auto status = privilegedGatewayNetworking->getRpcNetworkInterfaceName(&interfaceName);
-
-    // Assert: The call is successful.
-    EXPECT_TRUE(status.isOk());
-    EXPECT_THAT(interfaceName, expectedInterfaceName);
-    EXPECT_THAT(std::string(status.getMessage()), IsEmpty());
-}
-
-TEST_F(SdvGatewayServiceTestBase, PrivilegedGatewayNetworkingSucceedsToSetRpcNetworkHandle) {
-    // Arrange: Given that the agents are started, a correct JSON configuration is provided,
-    // and a mock for getNamesForUids is given.
-    startAgentsExceptDt();
-    auto configText = createValidJsonConfigurationString();
-
-    std::vector<std::string> stringPackageName{"com.google.sdv.gateway.networking"};
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(stringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
 
     SdvGatewayResult result;
     std::optional<SdvGatewayConfig> gatewayConfig =
@@ -164,9 +107,9 @@ TEST_F(SdvGatewayServiceTestBase, PrivilegedGatewayNetworkingSucceedsToSetRpcNet
     int64_t networkHandle = 0xdeadbeef;
     auto status = privilegedGatewayNetworking->setRpcNetworkHandle(networkHandle);
 
-    // Assert: The call is successful.
-    EXPECT_TRUE(status.isOk());
-    EXPECT_THAT(std::string(status.getMessage()), IsEmpty());
+    // Assert: The call failed. The operation is not supported.
+    EXPECT_FALSE(status.isOk());
+    EXPECT_THAT(status.getDescription(), HasSubstr("Not supported"));
 }
 
 TEST_F(SdvGatewayServiceTestBase, PrivilegedGatewayNetworkingSucceedsToCallOnCarPowerStateChanged) {

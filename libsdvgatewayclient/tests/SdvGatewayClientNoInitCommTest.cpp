@@ -114,9 +114,9 @@ TEST_F(SdvGatewayClientNotInitCommTest, FindRpcServerByNameReturnsError) {
             ASDVGateway_Client_findRpcServerByName(mClient, &params, &socketAddress,
                                                    &rpcCredentials, &mStatus);
 
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAVAILABLE);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAVAILABLE);
-    ASSERT_STREQ(mStatus.errorMessage, "RPC network handle not yet available");
+    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
+    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
+    ASSERT_STREQ(mStatus.errorMessage, "initComms has not been successfully called");
 }
 
 TEST_F(SdvGatewayClientNotInitCommTest, VerifyRpcClientAuthorizationReturnsError) {
@@ -238,9 +238,9 @@ TEST_F(SdvGatewayClientNotInitCommTest, RegisterRpcServerReturnsError) {
     };
     const auto returnStatusCode = ASDVGateway_Client_registerRpcServer(mClient, &params, &mStatus);
 
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAVAILABLE);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAVAILABLE);
-    ASSERT_STREQ(mStatus.errorMessage, "RPC network handle not yet available");
+    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
+    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
+    ASSERT_STREQ(mStatus.errorMessage, "initComms has not been successfully called");
 }
 
 TEST_F(SdvGatewayClientNotInitCommTest, UnregisterRpcServerCallsAgentWhenParameterAreValid) {
