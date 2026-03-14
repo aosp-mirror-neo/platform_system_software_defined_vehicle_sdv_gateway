@@ -36,8 +36,6 @@ class GatewayNetworkingJni implements GatewayNetworkingJniInterface {
 
   native void nativeSetRpcNetworkHandle(long networkHandle) throws Exception;
 
-  native void nativeOnCarPowerStateChanged(int networkHandle) throws Exception;
-
   @Override
   public String getRpcNetworkInterfaceName() throws Exception {
     return nativeGetRpcNetworkInterfaceName();
@@ -46,11 +44,6 @@ class GatewayNetworkingJni implements GatewayNetworkingJniInterface {
   @Override
   public void setRpcNetworkHandle(long networkHandle) throws Exception {
     nativeSetRpcNetworkHandle(networkHandle);
-  }
-
-  @Override
-  public void onCarPowerStateChanged(int networkHandle) throws Exception {
-    nativeOnCarPowerStateChanged(networkHandle);
   }
 
   private GatewayNetworkingJni() throws UnsatisfiedLinkError {

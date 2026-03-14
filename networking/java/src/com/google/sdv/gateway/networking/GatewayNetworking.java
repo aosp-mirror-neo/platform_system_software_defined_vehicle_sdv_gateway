@@ -16,7 +16,6 @@
 
 package com.google.sdv.gateway.networking;
 
-import android.car.hardware.power.CarPowerManager;
 import android.net.ConnectivityManager;
 import android.net.ConnectivityManager.NetworkCallback;
 import android.net.EthernetNetworkSpecifier;
@@ -32,7 +31,6 @@ public class GatewayNetworking {
 
   private final GatewayNetworkingJniInterface mJni;
   private final ConnectivityManager mConnectivityManager;
-  private final CarPowerManager mCarPowerManager;
   private final Executor mExecutor;
 
   private final NetworkCallback mNetworkCallback =
@@ -75,38 +73,14 @@ public class GatewayNetworking {
   public GatewayNetworking(
       GatewayNetworkingJniInterface jni,
       ConnectivityManager connectivityManager,
-      CarPowerManager carPowerManager,
       Executor executor) {
     mJni = jni;
     mConnectivityManager = connectivityManager;
-    mCarPowerManager = carPowerManager;
     mExecutor = executor;
   }
 
   public void start() {
-    requestPowerPolicyListener();
     requestNetworkAndSetHandleAsync();
-  }
-
-  private void requestPowerPolicyListener() {
-    mCarPowerManager.setListener(
-        mExecutor,
-        new CarPowerManager.CarPowerStateListener() {
-          @Override
-          public void onStateChanged(int state) {
-            if (mJni == null) {
-              Log.e(TAG, "Failed to load JNI library");
-              return;
-            }
-            Log.i(TAG, "Car power state changed: " + state);
-            try {
-              mJni.onCarPowerStateChanged(state);
-            } catch (Exception e) {
-              Log.e(TAG, "Failed to invoke nativeOnCarPowerStateChanged" + e.getMessage());
-            }
-          }
-        });
-    Log.i(TAG, "Added PowerPolicyListener for CarPowerManager");
   }
 
   private void requestNetworkAndSetHandleAsync() {

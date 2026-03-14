@@ -23,9 +23,11 @@ rust_defaults {
     defaults: [
     ],
     rustlibs: [
-        "google.sdv.identity.internal-V1-rust",
+        "android.frameworks.automotive.power-V1-rust",
         "google.sdv.identity-V2-rust",
+        "google.sdv.identity.internal-V1-rust",
         "google.sdv.packagemanagerproxy-V1-rust",
+        "google.sdv.privileged.gatewaynetworking-V2-rust",
         "libanyhow",
         "liblog_rust",
         "libsdv_log_rust",
@@ -58,7 +60,7 @@ rust_binary {
     ],
     system_ext_specific: true,
     vendor_available: true,
-    min_sdk_version: "35",
+    min_sdk_version: "36",
     apex_available: [
         "//apex_available:platform",
         "com.android.sdv.comms",

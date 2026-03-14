@@ -16,7 +16,6 @@
 
 #define LOG_TAG "libsdvgatewaynetworking_jni"
 
-#include <aidl/google/sdv/privileged/gatewaynetworking/CarPowerState.h>
 #include <aidl/google/sdv/privileged/gatewaynetworking/IPrivilegedGatewayNetworking.h>
 #include <android-base/logging.h>
 #include <android/binder_auto_utils.h>
@@ -160,63 +159,6 @@ void nativeSetRpcNetworkHandle(JNIEnv* env, jclass /*clazz*/, jlong networkHandl
     }
 }
 
-CarPowerState carPowerStateToEnum(jint rawValue) {
-    switch (rawValue) {
-        case 0:
-            return CarPowerState::INVALID;
-        case 1:
-            return CarPowerState::WAIT_FOR_VHAL;
-        case 2:
-            return CarPowerState::SUSPEND_ENTER;
-        case 3:
-            return CarPowerState::SUSPEND_EXIT;
-        case 5:
-            return CarPowerState::SHUTDOWN_ENTER;
-        case 6:
-            return CarPowerState::ON;
-        case 7:
-            return CarPowerState::SHUTDOWN_PREPARE;
-        case 8:
-            return CarPowerState::SHUTDOWN_CANCELLED;
-        case 9:
-            return CarPowerState::HIBERNATION_ENTER;
-        case 10:
-            return CarPowerState::HIBERNATION_EXIT;
-        case 11:
-            return CarPowerState::PRE_SHUTDOWN_PREPARE;
-        case 12:
-            return CarPowerState::POST_SUSPEND_ENTER;
-        case 13:
-            return CarPowerState::POST_SHUTDOWN_ENTER;
-        case 14:
-            return CarPowerState::POST_HIBERNATION_ENTER;
-        default:
-            return CarPowerState::INVALID;
-    }
-}
-
-void nativeOnCarPowerStateChanged(JNIEnv* env, jclass /*clazz*/, jint newState) {
-    std::shared_ptr<IPrivilegedGatewayNetworking> service;
-    std::string errorMessage;
-    bool ok = waitForService<IPrivilegedGatewayNetworking>(service, errorMessage);
-    if (!ok) {
-        throwJException(env, errorMessage);
-        return;
-    }
-
-    auto enumState = carPowerStateToEnum(newState);
-    if (enumState == CarPowerState::INVALID) {
-        throwJException(env, "invalid state");
-        return;
-    }
-
-    auto status = service->onCarPowerStateChanged(enumState);
-    if (!status.isOk()) {
-        throwJException(env, status.getDescription());
-        return;
-    }
-}
-
 /**
  * List of the native methods to register as part of the Java class. The method signature must match
  * the Java file.
@@ -234,8 +176,6 @@ static JNINativeMethod gMethods[] = {
         {"nativeGetRpcNetworkInterfaceName", "()Ljava/lang/String;",
          reinterpret_cast<void*>(nativeGetRpcNetworkInterfaceName)},
         {"nativeSetRpcNetworkHandle", "(J)V", reinterpret_cast<void*>(nativeSetRpcNetworkHandle)},
-        {"nativeOnCarPowerStateChanged", "(I)V",
-         reinterpret_cast<void*>(nativeOnCarPowerStateChanged)},
 };
 
 int registerNativeMethods(JavaVM* vm, JNIEnv* env) {

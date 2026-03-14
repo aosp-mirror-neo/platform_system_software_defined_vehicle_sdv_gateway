@@ -23,5 +23,4 @@ package com.google.sdv.gateway.networking;
 public interface GatewayNetworkingJniInterface {
   String getRpcNetworkInterfaceName() throws Exception;
   void setRpcNetworkHandle(long networkHandle) throws Exception;
-  void onCarPowerStateChanged(int networkHandle) throws Exception;
 }
