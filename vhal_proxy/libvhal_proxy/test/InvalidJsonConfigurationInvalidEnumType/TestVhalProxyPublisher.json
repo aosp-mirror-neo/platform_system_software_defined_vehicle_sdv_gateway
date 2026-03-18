@@ -4,7 +4,7 @@
     "file": [
       {
         "name": "range_remaining.proto",
-        "package": "sdv.sample.vsidl.vhal_proxy_integration",
+        "package": "com.android.sdv.sample.vhal_proxy",
         "messageType": [
           {
             "name": "RangeRemainingMessage",
@@ -14,7 +14,7 @@
                 "number": 1,
                 "label": "LABEL_OPTIONAL",
                 "type": "TYPE_ENUM",
-                "typeName": ".sdv.sample.vsidl.vhal_proxy_integration.RangeStatus",
+                "typeName": ".com.android.sdv.sample.vhal_proxy.RangeStatus",
                 "jsonName": "range_remaining"
               }
             ],
@@ -69,7 +69,7 @@
         ]
       },
       "messageMapping": {
-        "unitType": "sdv.sample.vsidl.vhal_proxy_integration.RangeRemainingPublisher#RangeRemainingMessage",
+        "unitType": "com.android.sdv.sample.vhal_proxy.RangeRemainingPublisher#RangeRemainingMessage",
         "fieldPath": "range_remaining",
         "messageSize": 6,
         "messageCount": 8,
