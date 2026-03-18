@@ -61,7 +61,6 @@ private:
             const aidl::google::sdv::identity::ProcessIdentifier& identifier) const;
 
     constexpr static std::string kSharedUidPackagePrefix = "shared:";
-    constexpr static std::string kWildcardSuffix = ".*";
 
     SdvGatewayConfig mConfig;
     std::shared_ptr<aidl::google::sdv::packagemanagerproxy::IPackageManagerProxy> mPmProxyService;
