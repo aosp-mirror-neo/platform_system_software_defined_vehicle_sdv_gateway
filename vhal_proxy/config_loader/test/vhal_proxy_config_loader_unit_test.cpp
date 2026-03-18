@@ -88,7 +88,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenPropFieldIsMis
             "file": [
             {
                 "name": "range_remaining.proto",
-                "package": "sdv.sample.vsidl.vhal_proxy_integration",
+                "package": "com.android.sdv.sample.vhal_proxy",
                 "messageType": [
                 {
                     "name": "RangeRemainingFloat",
@@ -128,7 +128,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenPropFieldIsMis
                     ]
                 },
                 "messageMapping": {
-                    "unitType": "sdv.sample.vsidl.vhal_proxy_integration.RangeRemainingPublisher#RangeRemainingFloat",
+                    "unitType": "com.android.sdv.sample.vhal_proxy.RangeRemainingPublisher#RangeRemainingFloat",
                     "fieldPath": "range_remaining",
                     "messageSize": 6,
                     "messageCount": 8,
@@ -167,7 +167,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenUnitNameFieldI
             "file": [
             {
                 "name": "range_remaining.proto",
-                "package": "sdv.sample.vsidl.vhal_proxy_integration",
+                "package": "com.android.sdv.sample.vhal_proxy",
                 "messageType": [
                 {
                     "name": "RangeRemainingFloat",
@@ -207,7 +207,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenUnitNameFieldI
                 ]
             },
             "messageMapping": {
-                "unitType": "sdv.sample.vsidl.vhal_proxy_integration.TirePressurePublisher#TirePressure",
+                "unitType": "com.android.sdv.sample.vhal_proxy.TirePressurePublisher#TirePressure",
                 "fieldPath": "pressure",
                 "messageSize": 5,
                 "messageCount": 8,
@@ -228,7 +228,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenUnitNameFieldI
                             100.0
                         ]
                     },
-                    "packageName": "sdv.sample.vsidl.vhal_proxy_integration",
+                    "packageName": "com.android.sdv.sample.vhal_proxy",
                     "serviceBundleName": "TirePressurePublisher"
                 }]
             }]
@@ -248,7 +248,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenAnUnknownDtAct
             "file": [
             {
                 "name": "range_remaining.proto",
-                "package": "sdv.sample.vsidl.vhal_proxy_integration",
+                "package": "com.android.sdv.sample.vhal_proxy",
                 "messageType": [
                 {
                     "name": "RangeRemainingFloat",
@@ -289,7 +289,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenAnUnknownDtAct
                     ]
                 },
                 "messageMapping": {
-                    "unitType": "sdv.sample.vsidl.vhal_proxy_integration.RangeRemainingPublisher#RangeRemainingFloat",
+                    "unitType": "com.android.sdv.sample.vhal_proxy.RangeRemainingPublisher#RangeRemainingFloat",
                     "fieldPath": "range_remaining",
                     "messageSize": 6,
                     "messageCount": 8,
@@ -330,7 +330,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenNameFieldHasIn
             "file": [
             {
                 "name": 123,
-                "package": "sdv.sample.vsidl.vhal_proxy_integration",
+                "package": "com.android.sdv.sample.vhal_proxy",
                 "messageType": [
                 {
                     "name": "RangeRemainingFloat",
@@ -373,7 +373,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenNameFieldHasIn
                     ]
                 },
                 "messageMapping": {
-                    "unitType": "sdv.sample.vsidl.vhal_proxy_integration.RangeRemainingPublisher#RangeRemainingFloat",
+                    "unitType": "com.android.sdv.sample.vhal_proxy.RangeRemainingPublisher#RangeRemainingFloat",
                     "fieldPath": "range_remaining",
                     "messageSize": 6,
                     "messageCount": 8,
@@ -416,7 +416,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenACyclicDepende
                 "dependency": [
                     "b.proto"
                 ],
-                "package": "sdv.sample.vsidl.vhal_proxy_integration",
+                "package": "com.android.sdv.sample.vhal_proxy",
                 "messageType": [
                 {
                     "name": "RangeRemainingFloat",
@@ -436,7 +436,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenACyclicDepende
             },
             {
                 "name": "b.proto",
-                "package": "sdv.sample.vsidl.vhal_proxy_integration",
+                "package": "com.android.sdv.sample.vhal_proxy",
                 "dependency": [
                     "a.proto"
                 ]
@@ -466,7 +466,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenACyclicDepende
                     ]
                 },
                 "messageMapping": {
-                    "unitType": "sdv.sample.vsidl.vhal_proxy_integration.RangeRemainingPublisher#RangeRemainingFloat",
+                    "unitType": "com.android.sdv.sample.vhal_proxy.RangeRemainingPublisher#RangeRemainingFloat",
                     "fieldPath": "range_remaining",
                     "messageSize": 6,
                     "messageCount": 8,
@@ -507,7 +507,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenAreasFieldIsEm
             "file": [
             {
                 "name": "range_remaining.proto",
-                "package": "sdv.sample.vsidl.vhal_proxy_integration",
+                "package": "com.android.sdv.sample.vhal_proxy",
                 "messageType": [
                 {
                     "name": "RangeRemainingFloat",
@@ -548,7 +548,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenAreasFieldIsEm
                     ]
                 },
                 "messageMapping": {
-                    "unitType": "sdv.sample.vsidl.vhal_proxy_integration.RangeRemainingPublisher#RangeRemainingFloat",
+                    "unitType": "com.android.sdv.sample.vhal_proxy.RangeRemainingPublisher#RangeRemainingFloat",
                     "fieldPath": "range_remaining",
                     "messageSize": 6,
                     "messageCount": 8,
@@ -573,7 +573,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenAreaIdFieldIsM
             "file": [
             {
                 "name": "range_remaining.proto",
-                "package": "sdv.sample.vsidl.vhal_proxy_integration",
+                "package": "com.android.sdv.sample.vhal_proxy",
                 "messageType": [
                 {
                     "name": "RangeRemainingFloat",
@@ -614,7 +614,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenAreaIdFieldIsM
                     ]
                 },
                 "messageMapping": {
-                    "unitType": "sdv.sample.vsidl.vhal_proxy_integration.RangeRemainingPublisher#RangeRemainingFloat",
+                    "unitType": "com.android.sdv.sample.vhal_proxy.RangeRemainingPublisher#RangeRemainingFloat",
                     "fieldPath": "range_remaining",
                     "messageSize": 6,
                     "messageCount": 8,
@@ -653,7 +653,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenMessageMapping
             "file": [
             {
                 "name": "range_remaining.proto",
-                "package": "sdv.sample.vsidl.vhal_proxy_integration",
+                "package": "com.android.sdv.sample.vhal_proxy",
                 "messageType": [
                 {
                     "name": "RangeRemainingFloat",
@@ -726,7 +726,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigWhenUnitTypeIsMalformed
             "file": [
             {
                 "name": "range_remaining.proto",
-                "package": "sdv.sample.vsidl.vhal_proxy_integration",
+                "package": "com.android.sdv.sample.vhal_proxy",
                 "messageType": [
                 {
                     "name": "RangeRemainingFloat",
@@ -767,7 +767,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigWhenUnitTypeIsMalformed
                     ]
                 },
                 "messageMapping": {
-                    "unitType": "sdv.sample.vsidl.vhal_proxy_integration.RangeRemaining#Publisher#RangeRemainingFloat",
+                    "unitType": "com.android.sdv.sample.vhal_proxy.RangeRemaining#Publisher#RangeRemainingFloat",
                     "fieldPath": "range_remaining",
                     "messageSize": 6,
                     "messageCount": 8,
@@ -809,7 +809,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigSucceedsWhenMessageMapp
 
     ASSERT_EQ(message_mapping.action, MessageMapping::Action::Subscribe);
     ASSERT_EQ(message_mapping.unit_type_opt->ToString(),
-              "sdv.sample.vsidl.vhal_proxy_integration.TirePressure");
+              "com.android.sdv.sample.vhal_proxy.TirePressure");
     ASSERT_EQ(message_mapping.field_path, "pressure");
     ASSERT_EQ(message_mapping.message_size, 5);
     ASSERT_EQ(message_mapping.message_count, 8);
@@ -826,7 +826,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigSucceedsWhenAValidServi
 
     ASSERT_EQ(service_units_by_area_id[1].unit_name,
               "sdv-sample-vsidl-vhal-proxy-integration-tire-pressure-front-left");
-    ASSERT_EQ(service_units_by_area_id[1].package_name, "sdv.sample.vsidl.vhal_proxy_integration");
+    ASSERT_EQ(service_units_by_area_id[1].package_name, "com.android.sdv.sample.vhal_proxy");
     ASSERT_EQ(service_units_by_area_id[1].service_bundle_name, "TirePressurePublisher");
 }
 

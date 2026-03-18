@@ -4,7 +4,7 @@
     "file": [
       {
         "name": "range_remaining.proto",
-        "package": "sdv.sample.vsidl.vhal_proxy_integration",
+        "package": "com.android.sdv.sample.vhal_proxy",
         "messageType": [
           {
             "name": "RangeRemainingInt32",
@@ -45,7 +45,7 @@
         ]
       },
       "messageMapping": {
-        "unitType": "sdv.sample.vsidl.vhal_proxy_integration.RangeRemainingPublisher#RangeRemainingInt32",
+        "unitType": "com.android.sdv.sample.vhal_proxy.RangeRemainingPublisher#RangeRemainingInt32",
         "fieldPath": "range_remaining",
         "messageSize": 3,
         "messageCount": 8,
