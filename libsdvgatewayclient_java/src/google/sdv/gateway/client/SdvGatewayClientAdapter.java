@@ -16,10 +16,13 @@
 
 package google.sdv.gateway.client;
 
-/**
- * An implementation of {@link SdvComms} that calls the underlying {@link
- * SdvGatewayClient}.
- */
+import android.os.RemoteException;
+
+import io.grpc.ManagedChannel;
+
+import java.io.IOException;
+
+/** An implementation of {@link SdvComms} that calls the underlying {@link SdvGatewayClient}. */
 class SdvGatewayClientAdapter implements SdvComms {
     private final SdvGatewayClient mImpl;
 
@@ -39,25 +42,42 @@ class SdvGatewayClientAdapter implements SdvComms {
 
         google.sdv.gateway.client.SubscriptionNotificationListener translatedListener = null;
         if (notificationListener != null) {
-            translatedListener = (sub, notificationType) ->
-                    notificationListener.onSubscriptionNotification(
-                            new SubscriptionAdapter(sub), notificationType);
+            translatedListener =
+                    (sub, notificationType) ->
+                            notificationListener.onSubscriptionNotification(
+                                    new SubscriptionAdapter(sub), notificationType);
         }
 
-        var subscription = mImpl.subscribeToPublicationByName(
-                sdvVmName,
-                sdvPackageName,
-                serviceBundleName,
-                serviceUnitName,
-                translatedListener,
-                fetchLastMessageOnSubscribe);
+        var subscription =
+                mImpl.subscribeToPublicationByName(
+                        sdvVmName,
+                        sdvPackageName,
+                        serviceBundleName,
+                        serviceUnitName,
+                        translatedListener,
+                        fetchLastMessageOnSubscribe);
 
         return new SubscriptionAdapter(subscription);
     }
 
     @Override
     public AutoCloseable addListenerForServiceUnitChangeByType(
-        UnitType unitType, ServiceUnitChangeListener listener) throws SdvGatewayRuntimeException {
-      return mImpl.addListenerForServiceUnitChangeByType(unitType, listener);
+            UnitType unitType, ServiceUnitChangeListener listener)
+            throws SdvGatewayRuntimeException {
+        return mImpl.addListenerForServiceUnitChangeByType(unitType, listener);
+    }
+
+    @Override
+    public ServiceUnitDefinition[] listServiceUnitsByType(UnitType unitType)
+            throws SdvGatewayRuntimeException {
+        return mImpl.listServiceUnitsByType(unitType);
+    }
+
+    @Override
+    public ManagedChannel connectToRpcServerByName(
+            String sdvVmName, String packageName, String serviceBundleName, String serviceUnitName)
+            throws SdvGatewayRuntimeException, IOException, RemoteException {
+        return mImpl.connectToRpcServerByName(
+                sdvVmName, packageName, serviceBundleName, serviceUnitName);
     }
 }
