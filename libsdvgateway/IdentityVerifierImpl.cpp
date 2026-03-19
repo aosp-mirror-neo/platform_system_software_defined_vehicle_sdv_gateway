@@ -47,21 +47,33 @@ bool IdentityVerifierImpl::checkNameInAllowlist(const std::string& packageName,
         ALOGW("Allowed native package name list is empty.");
     }
 
+    const auto packageNamePrefix =
+            std::string_view(packageName.begin(), packageName.begin() + packageName.rfind('.'));
     for (const auto& [allowedUid, allowedPackageNames] : mConfig.allowedNativePackagename()) {
-        if (allowedUid != identifier.uid) {
+        if (allowedUid != -1 && allowedUid != identifier.uid) {
             continue;
         }
         for (const auto& allowedName : allowedPackageNames) {
-            if (packageName == allowedName) {
-                ALOGI("Package name %s is accepted (equals to %s)", packageName.c_str(),
-                      allowedName.c_str());
-                return true;
+            if (allowedName.ends_with(kWildcardSuffix)) {
+                const auto allowedPrefix =
+                        std::string_view(allowedName.begin(),
+                                         allowedName.end() - kWildcardSuffix.size());
+                if (packageNamePrefix == allowedPrefix) {
+                    ALOGI("Package name %s is accepted (has prefix %s).", packageName.c_str(),
+                          allowedName.c_str());
+                    return true;
+                }
+            } else {
+                if (packageName == allowedName) {
+                    ALOGI("Package name %s is accepted (equals to %s)", packageName.c_str(),
+                          allowedName.c_str());
+                    return true;
+                }
             }
         }
     }
 
-    ALOGE("Package name %s with UID %ld is not allowed for native binaries.", packageName.c_str(),
-          identifier.uid);
+    ALOGE("Package name %s is not allowed for native binaries.", packageName.c_str());
     return false;
 }
 
