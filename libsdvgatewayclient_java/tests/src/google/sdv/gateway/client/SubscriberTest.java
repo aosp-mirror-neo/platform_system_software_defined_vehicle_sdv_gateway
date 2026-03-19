@@ -46,9 +46,9 @@ import java.util.concurrent.Executor;
 public class SubscriberTest {
     private final UnitType tirePressureUnitType =
             new UnitType(
-                    /* sdvPackageName= */ "com.android.sdv.sdvgrpclibrary",
+                    /* sdvPackageName= */ "com.android.sdv.samples.gateway",
                     /* serviceBundleName= */ "", // unused/deprecated
-                    /* typeName= */ TirePressure.class.getSimpleName());
+                    /* typeName= */ "TirePressure");
 
     @Test
     public void create_addsListenerForServiceUnitChangeByType() throws Exception {
@@ -481,7 +481,8 @@ public class SubscriberTest {
         SubscriberDescriptor<TirePressure> descriptor =
                 new SubscriberDescriptor.Builder<TirePressure>()
                         .setTopicName("front-left")
-                        .setMessageContext(TirePressure.class, TirePressure.parser())
+                        .setMessageName("com.android.sdv.samples.gateway.TirePressure")
+                        .setParser(TirePressure.parser())
                         .build();
         return Subscriber.create(mockComms, descriptor, options);
     }

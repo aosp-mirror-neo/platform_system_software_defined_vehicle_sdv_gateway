@@ -207,6 +207,11 @@ public:
             ASDVGateway_PublisherUnitMetadata_t* outPublisherUnitMetadata,
             ASDVGateway_Status_t* outStatus);
 
+    ASDVGateway_StatusCode_t getPublisherUnitMetadataV2(
+            const ASDVGateway_ServiceUnitDefinition* serviceUnitDefinition,
+            ASDVGateway_PublisherUnitMetadataV2_t* outPublisherUnitMetadata,
+            ASDVGateway_Status_t* outStatus);
+
     ASDVGateway_StatusCode_t fetchServiceUnitsByType(const ASDVGateway_UnitType_t* unitType,
                                                      ASDVGateway_FetchServiceUnitsCallback callback,
                                                      void* userData,

@@ -946,6 +946,29 @@ ASDVGateway_StatusCode_t ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetad
         ASDVGateway_Status_t* outStatus);
 
 /**
+ * Returns the publisher unit metadata of the service unit definition in a memory location provided
+ * by the caller.
+ *
+ * Compared to ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadata, V2 takes a
+ * ASDVGateway_PublisherUnitMetadataV2_t parameter. See documentation of
+ * ASDVGateway_PublisherUnitMetadataV2_t for details.
+ *
+ * \param[in] client opaque pointer to a client object.
+ * \param[in] serviceUnitDefinition opaque pointer to a service unit definition.
+ * \param[out] outPublisherUnitMetadata pointer to a structure where the publisher unit metadata
+ * should be stored.
+ * \param[out] outStatus null or pointer to a status structure where the status code and error
+ * message will be filled in.
+ * \return a success status code or the failure code in case of error. The error message can only be
+ * retrieved using 'outStatus'.
+ */
+ASDVGateway_StatusCode_t ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadataV2(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_ServiceUnitDefinition* serviceUnitDefinition,
+        ASDVGateway_PublisherUnitMetadataV2_t* outPublisherUnitMetadata,
+        ASDVGateway_Status_t* outStatus);
+
+/**
  * ServiceUnitChangeListenerCallback is a listener callback function for service unit events.
  */
 typedef void (*ASDVGateway_ServiceUnitChangeListenerCallback)(

@@ -756,6 +756,7 @@ protected:
                                                               .version = 4321,
                                                               .message_size = 1122,
                                                               .message_count = 4242,
+                                                              .topic_name = "i-love-topics",
                                                       }),
                                       }}};
     }
@@ -1061,6 +1062,22 @@ TEST_F(SdvGatewayClientDiscoveryServiceUnitDefinitionTest,
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INVALID_ARGUMENT);
     ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INVALID_ARGUMENT);
     ASSERT_STREQ(mStatus.errorMessage, "outPublisherUnitMetadata is null");
+}
+
+TEST_F(SdvGatewayClientDiscoveryServiceUnitDefinitionTest,
+       GetPublisherUnitMetadataV2ReturnsPublisherMetadata) {
+    ASDVGateway_PublisherUnitMetadataV2_t outGatewayPublisherUnitMetadata;
+
+    auto returnStatusCode = ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadataV2(
+            mClient, &mPublisherDefinition, &outGatewayPublisherUnitMetadata, &mStatus);
+
+    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
+    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_OK);
+    ASSERT_STREQ(mStatus.errorMessage, "");
+    ASSERT_EQ(outGatewayPublisherUnitMetadata.version, 4321u);
+    ASSERT_EQ(outGatewayPublisherUnitMetadata.messageSizeBytes, 1122u);
+    ASSERT_EQ(outGatewayPublisherUnitMetadata.messageCount, 4242u);
+    ASSERT_STREQ(outGatewayPublisherUnitMetadata.topicName, "i-love-topics");
 }
 
 TEST_F(SdvGatewayClientDiscoveryServiceUnitDefinitionTest,

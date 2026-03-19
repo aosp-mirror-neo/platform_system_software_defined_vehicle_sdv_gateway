@@ -126,7 +126,7 @@ public final class Subscriber<T extends MessageLite> {
             SubscriberDescriptor<T> descriptor,
             SubscriberOptions options) {
         final Subscriber<T> subscriber = new Subscriber<>(sdvComms, descriptor, options);
-        UnitType unitType = createUnitTypeFromMessage(descriptor.getMessageClass());
+        UnitType unitType = descriptor.getMessageUnitType();
         subscriber.mServiceUnitListenerHandle = sdvComms.addListenerForServiceUnitChangeByType(
                 unitType, subscriber.new SubscriberServiceUnitChangeListener());
         return subscriber;
@@ -276,20 +276,6 @@ public final class Subscriber<T extends MessageLite> {
         if (mDisposed) {
             throw new IllegalStateException("Subscriber is disposed");
         }
-    }
-
-    /**
-     * Creates a {@link UnitType} from a given protobuf {@link MessageLite}.
-     *
-     * <p>The package name of the {@code messageClass} is used as the {@code sdvPackageName}.
-     *
-     * <p>The simple name of the {@code messageClass} is used as the {@code typeName}.
-     */
-    static <T extends MessageLite> UnitType createUnitTypeFromMessage(Class<T> messageClass) {
-        return new UnitType(
-                messageClass.getPackage().getName(),
-                /* serviceBundleName= */ "", // this field is deprecated/unused
-                messageClass.getSimpleName());
     }
 
     private void addSubscription(ServiceUnitIdentifier id, SdvComms.Subscription subscription) {

@@ -703,8 +703,8 @@ TEST_F(JNIConversionFunctionsTest, FillJniServiceUnitDefinitionSucceedsForPublis
             .unitTypeName = "pubType",
     };
 
-    ASDVGateway_PublisherUnitMetadata_t mockPubMetadata =
-            {200, 10, 5};  // version, messageSizeBytes, messageCount
+    ASDVGateway_PublisherUnitMetadataV2_t mockPubMetadata =
+            {200, 10, 5, "i-love-topics"};  // version, messageSizeBytes, messageCount, topicName
     uint32_t valueHolderSize = 3;
     std::vector<uint8_t> valueHolderBuffer = {0x11, 0x22, 0x33};
     EXPECT_CALL(*MockLibSdvgatewayClient::instance,
@@ -740,7 +740,7 @@ TEST_F(JNIConversionFunctionsTest, FillJniServiceUnitDefinitionSucceedsForPublis
                                                                        fakeServiceUnitDefinition))
             .WillOnce(Return(true));  // Has publisher metadata
     EXPECT_CALL(*MockLibSdvgatewayClient::instance,
-                ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadata(
+                ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadataV2(
                         client, fakeServiceUnitDefinition, _, &outStatus))
             .WillOnce(DoAll(SetArgPointee<2>(mockPubMetadata), Return(ASDVGateway_StatusCode_OK)));
 
@@ -752,6 +752,7 @@ TEST_F(JNIConversionFunctionsTest, FillJniServiceUnitDefinitionSucceedsForPublis
     ASSERT_EQ(outValue.publisherUnitMetadata.metadataVersion, 200);
     ASSERT_EQ(outValue.publisherUnitMetadata.messageSizeBytes, 10);
     ASSERT_EQ(outValue.publisherUnitMetadata.messageCount, 5);
+    ASSERT_EQ(outValue.publisherUnitMetadata.topicName, "i-love-topics");
     ASSERT_EQ(outValue.publisherUnitMetadata.metadataValueHolder,
               (std::vector<uint8_t>{0x11, 0x22, 0x33}));
     ASSERT_EQ(outValue.rpcServerUnitMetadata, JniRpcServerUnitMetadata{});
@@ -953,8 +954,8 @@ TEST_F(JNIConversionFunctionsTest,
             .unitTypeName = "pubType",
     };
 
-    ASDVGateway_PublisherUnitMetadata_t mockPubMetadata =
-            {200, 10, 5};  // version, messageSizeBytes, messageCount
+    ASDVGateway_PublisherUnitMetadataV2_t mockPubMetadata =
+            {200, 10, 5, "i-love-topics"};  // version, messageSizeBytes, messageCount, topicName
     uint32_t valueHolderSize = 3;
     std::vector<uint8_t> valueHolderBuffer = {0x11, 0x22, 0x33};
     EXPECT_CALL(*MockLibSdvgatewayClient::instance,
@@ -989,10 +990,10 @@ TEST_F(JNIConversionFunctionsTest,
                         client, fakeServiceUnitDefinition))
             .WillOnce(Return(true));
     EXPECT_CALL(*MockLibSdvgatewayClient::instance,
-                ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadata(
+                ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadataV2(
                         client, fakeServiceUnitDefinition, _, &outStatus))
             .WillOnce([](const ASDVGateway_Client*, const ASDVGateway_ServiceUnitDefinition*,
-                         ASDVGateway_PublisherUnitMetadata_t*, ASDVGateway_Status_t* outStatus) {
+                         ASDVGateway_PublisherUnitMetadataV2_t*, ASDVGateway_Status_t* outStatus) {
                 return outStatus->statusCode = ASDVGateway_StatusCode_INTERNAL;
             });
 
