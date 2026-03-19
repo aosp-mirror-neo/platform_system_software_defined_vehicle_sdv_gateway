@@ -43,8 +43,8 @@ SdvGatewayResult parseAllowedNativePackagenameValue(const Json::Value& jsonValue
         }
         if (packagename.asString().empty()) {
             return SdvGatewayResult::failure(SdvGatewayStatusCode::INVALID_ARGUMENT,
-                                             "allowed_native_packagename should contain a valid "
-                                             "package name");
+                                             "allowed_native_packagename should contain valid "
+                                             "package name or prefixes");
         }
         outVector->push_back(packagename.asString());
     }
@@ -66,14 +66,10 @@ SdvGatewayResult parseAllowedNativePackagenameList(
                             "allowed_native_packagename should be a map of int to array of string");
         }
         int uid = atoi(expectedUid.c_str());
-        if (uid < 0) {
-            return SdvGatewayResult::failure(SdvGatewayStatusCode::INVALID_ARGUMENT,
-                                             "allowed_native_packagename contains invalid UID");
-        }
         if (outPackagenameMap->find(uid) != outPackagenameMap->end()) {
             return SdvGatewayResult::
                     failure(SdvGatewayStatusCode::INVALID_ARGUMENT,
-                            "allowed_native_packagename contains duplicated or invalid UID");
+                            "allowed_native_packagename contains duplicated or invalid uid");
         }
         const auto result = parseAllowedNativePackagenameValue(jsonValue[expectedUid], &parsedList);
         if (!result.isOk()) {

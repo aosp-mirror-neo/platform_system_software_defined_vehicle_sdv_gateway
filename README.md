@@ -84,8 +84,12 @@ Tunnel, RPC.
 ```json
 {
   "allowed_native_packagename": {
-     "2942": [                          <- Explicit UID allowed to match the SDV Package Names of the array.
+     "2942": [                          <- (Recommended) Explicit UID allowed to match the SDV Package Names of the array.
          "com.oemspecific.vhal"         <- Matches the exact SDV Package Name. The process must have UID=2942.
+     ],
+     "-1": [                            <- (Discouraged) -1 indicates the native service can have any UID.
+         "android.sdv.samples.gateway", <- Matches the exact SDV Package Name. The process can have any UID.
+         "com.google.sdv.*"             <- Matches all SDV Package Names starting with com.google.sdv. and the process can have any UID.
      ]
   },
   "propagate_rpc_network_changes_to_data_tunnel": false,

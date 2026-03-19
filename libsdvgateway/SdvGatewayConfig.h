@@ -31,10 +31,13 @@ namespace android::sdv::gateway {
  * {
  *   // Allowlist for package names can be used by native applications.
  *   "allowed_native_packagename": {
- *      // An integer for the UID of the calling binary
- *      "2902": [
- *          // A single package name, matches exactly com.android.sdv.samples.gateway
- *          "com.android.sdv.samples.gateway"
+ *      // An integer for the UID of the calling binary, -1 means all UIDs
+ *      "-1": [
+ *          // A single package name, matches exactly android.sdv.samples.gateway
+ *          "android.sdv.samples.gateway",
+ *          // A package name prefix, matches com.android.sdv.a, com.android.sdv.somename, but not
+ *          // com.android.sdv.a.b
+ *          "com.android.sdv.*"
  *      ]
  *   }
  * }
