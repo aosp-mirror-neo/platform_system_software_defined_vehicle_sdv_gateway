@@ -1774,6 +1774,7 @@ TEST_F(JniPublisherUnitMetadataToJobjectTest, ConvertsAllFieldsCorrectly) {
     inputMetadata.messageSizeBytes = 256;
     inputMetadata.messageCount = 50;
     inputMetadata.metadataValueHolder = {0x0A, 0x0B, 0x0C, 0x0D};
+    inputMetadata.topicName = "i-love-topics";
 
     // Mocks for JniPublisherUnitMetadata fields
     jfieldID metadataVersionField = reinterpret_cast<jfieldID>(0xF101);
@@ -1781,8 +1782,11 @@ TEST_F(JniPublisherUnitMetadataToJobjectTest, ConvertsAllFieldsCorrectly) {
     jfieldID messageSizeBytesField = reinterpret_cast<jfieldID>(0xF103);
     jfieldID messageCountField = reinterpret_cast<jfieldID>(0xF104);
     jfieldID metadataValueHolderField = reinterpret_cast<jfieldID>(0xF105);
+    jfieldID topicNameField = reinterpret_cast<jfieldID>(0xF106);
 
     jbyteArray metadataValueHolderJbyteArray = reinterpret_cast<jbyteArray>(0xF200);
+
+    jstring topicNameJstring = reinterpret_cast<jstring>(0xD006);
 
     // Expectations for main object's fields
     ExpectSetIntField("metadataVersion", inputMetadata.metadataVersion, metadataVersionField);
@@ -1792,6 +1796,8 @@ TEST_F(JniPublisherUnitMetadataToJobjectTest, ConvertsAllFieldsCorrectly) {
     ExpectSetIntField("messageCount", inputMetadata.messageCount, messageCountField);
     ExpectSetByteArrayFieldIfNotEmpty("metadataValueHolder", inputMetadata.metadataValueHolder,
                                       metadataValueHolderField, metadataValueHolderJbyteArray);
+    ExpectSetStringFieldIfNotEmpty(javaClassMock, "topicName", inputMetadata.topicName,
+                                   topicNameField, topicNameJstring);
 
     jobject result = jniPublisherUnitMetadataToJobject(&mockEnv, inputMetadata);
     EXPECT_EQ(result, newJavaObjectMock);

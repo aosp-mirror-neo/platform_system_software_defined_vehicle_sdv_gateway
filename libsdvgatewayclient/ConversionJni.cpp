@@ -528,6 +528,8 @@ jobject jniPublisherUnitMetadataToJobject(JNIEnv* env,
     setIntField(env, publisherUnitMetadata.messageCount, javaClass, "messageCount", javaObj);
     setByteArrayFieldIfNotEmpty(env, publisherUnitMetadata.metadataValueHolder, javaClass,
                                 "metadataValueHolder", javaObj);
+    setStringFieldIfNotEmpty(env, publisherUnitMetadata.topicName, javaClass, "topicName", javaObj);
+
     return javaObj;
 }
 
