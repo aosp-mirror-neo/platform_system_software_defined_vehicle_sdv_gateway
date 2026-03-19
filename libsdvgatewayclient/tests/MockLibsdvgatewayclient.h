@@ -90,6 +90,11 @@ public:
             const ASDVGateway_ServiceUnitDefinition* serviceUnitDefinition,
             ASDVGateway_PublisherUnitMetadata_t* outPublisherUnitMetadata,
             ASDVGateway_Status_t* outStatus) = 0;
+    virtual ASDVGateway_StatusCode_t ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadataV2(
+            const ASDVGateway_Client* client,
+            const ASDVGateway_ServiceUnitDefinition* serviceUnitDefinition,
+            ASDVGateway_PublisherUnitMetadataV2_t* outPublisherUnitMetadata,
+            ASDVGateway_Status_t* outStatus) = 0;
     virtual ASDVGateway_StatusCode_t ASDVGateway_Client_registerListenerForServiceUnitChangeByType(
             const ASDVGateway_Client* client, const ASDVGateway_UnitType_t* unitType,
             ASDVGateway_ServiceUnitChangeListenerCallback listenerCallback, void* userData,
@@ -267,6 +272,13 @@ public:
                 (const ASDVGateway_Client* client,
                  const ASDVGateway_ServiceUnitDefinition* serviceUnitDefinition,
                  ASDVGateway_PublisherUnitMetadata_t* outPublisherUnitMetadata,
+                 ASDVGateway_Status_t* outStatus),
+                (override));
+    MOCK_METHOD(ASDVGateway_StatusCode_t,
+                ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadataV2,
+                (const ASDVGateway_Client* client,
+                 const ASDVGateway_ServiceUnitDefinition* serviceUnitDefinition,
+                 ASDVGateway_PublisherUnitMetadataV2_t* outPublisherUnitMetadata,
                  ASDVGateway_Status_t* outStatus),
                 (override));
     MOCK_METHOD(ASDVGateway_StatusCode_t,

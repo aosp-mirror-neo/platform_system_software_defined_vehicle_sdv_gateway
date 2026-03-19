@@ -275,10 +275,10 @@ ASDVGateway_StatusCode_t fillJniServiceUnitDefinition(
         result.rpcServerUnitMetadata.metadataValueHolder = std::move(valueHolder);
     } else if (ASDVGateway_ServiceUnitDefinition_hasPublisherUnitMetadata(client,
                                                                           serviceUnitDefinition)) {
-        ASDVGateway_PublisherUnitMetadata_t metadata;
-        status = ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadata(client,
-                                                                            serviceUnitDefinition,
-                                                                            &metadata, outStatus);
+        ASDVGateway_PublisherUnitMetadataV2_t metadata;
+        status = ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadataV2(client,
+                                                                              serviceUnitDefinition,
+                                                                              &metadata, outStatus);
         if (status != ASDVGateway_StatusCode_OK) {
             return status;
         }
@@ -286,6 +286,7 @@ ASDVGateway_StatusCode_t fillJniServiceUnitDefinition(
         result.publisherUnitMetadata.metadataValueHolder = std::move(valueHolder);
         result.publisherUnitMetadata.messageSizeBytes = metadata.messageSizeBytes;
         result.publisherUnitMetadata.messageCount = metadata.messageCount;
+        MY_CSTR_TO_STR(metadata.topicName, result.publisherUnitMetadata.topicName, outStatus);
     }
 
     *outValue = result;

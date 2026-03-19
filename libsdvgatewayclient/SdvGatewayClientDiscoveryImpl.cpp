@@ -36,6 +36,37 @@ using aidl::google::sdv::service_discovery::discovery::ServiceUnitDefinition;
 using aidl::google::sdv::service_discovery::discovery::UnitNameParameters;
 using ndk::ScopedAStatus;
 using ndk::SpAIBinder;
+
+/*
+ * Fills out the fields that are common between
+ * ASDVGateway_PublisherUnitMetadata_t and ASDVGateway_PublisherUnitMetadataV2_t
+ */
+template <typename T>
+ASDVGateway_StatusCode_t fillCommonPublisherUnitMetadata(
+        const ASDVGateway_ServiceUnitDefinition* serviceUnitDefinition, T* outPublisherUnitMetadata,
+        ASDVGateway_Status_t* outStatus) {
+    if (serviceUnitDefinition == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "serviceUnitDefinition is null", outStatus);
+    }
+    if (outPublisherUnitMetadata == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "outPublisherUnitMetadata is null", outStatus);
+    }
+
+    const auto& aidlServiceUnitDefinition = serviceUnitDefinition->aidlServiceUnitDefinition;
+    const auto& typedMetadata = aidlServiceUnitDefinition.appMetadata.typedMetadata;
+    if (typedMetadata.getTag() != ApplicationMetadata::TypedMetadata::publisherUnit) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                      "Not a Publisher unit", outStatus);
+    }
+    const auto& publisherMetadata =
+            typedMetadata.get<ApplicationMetadata::TypedMetadata::publisherUnit>();
+    outPublisherUnitMetadata->version = publisherMetadata.version;
+    outPublisherUnitMetadata->messageCount = publisherMetadata.message_count;
+    outPublisherUnitMetadata->messageSizeBytes = publisherMetadata.message_size;
+    return ASDVGateway_StatusCode_OK;
+}
 }  // namespace
 
 ServiceUnitChangeListenerImpl::ServiceUnitChangeListenerImpl(
@@ -229,27 +260,28 @@ ASDVGateway_StatusCode_t SdvGatewayClientDiscoveryImpl::getPublisherUnitMetadata
         const ASDVGateway_ServiceUnitDefinition* serviceUnitDefinition,
         ASDVGateway_PublisherUnitMetadata_t* outPublisherUnitMetadata,
         ASDVGateway_Status_t* outStatus) {
-    if (serviceUnitDefinition == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
-                                      "serviceUnitDefinition is null", outStatus);
-    }
-    if (outPublisherUnitMetadata == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
-                                      "outPublisherUnitMetadata is null", outStatus);
+    return fillCommonPublisherUnitMetadata(serviceUnitDefinition, outPublisherUnitMetadata,
+                                           outStatus);
+}
+
+ASDVGateway_StatusCode_t SdvGatewayClientDiscoveryImpl::getPublisherUnitMetadataV2(
+        const ASDVGateway_ServiceUnitDefinition* serviceUnitDefinition,
+        ASDVGateway_PublisherUnitMetadataV2_t* outPublisherUnitMetadata,
+        ASDVGateway_Status_t* outStatus) {
+    ASDVGateway_StatusCode_t status =
+            fillCommonPublisherUnitMetadata(serviceUnitDefinition, outPublisherUnitMetadata,
+                                            outStatus);
+    if (status != ASDVGateway_StatusCode_OK) {
+        return status;
     }
 
-    const auto& aidlServiceUnitDefinition = serviceUnitDefinition->aidlServiceUnitDefinition;
-    const auto& typedMetadata = aidlServiceUnitDefinition.appMetadata.typedMetadata;
-    if (typedMetadata.getTag() != ApplicationMetadata::TypedMetadata::publisherUnit) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
-                                      "Not a Publisher unit", outStatus);
-    }
     const auto& publisherMetadata =
-            typedMetadata.get<ApplicationMetadata::TypedMetadata::publisherUnit>();
-    outPublisherUnitMetadata->version = publisherMetadata.version;
-    outPublisherUnitMetadata->messageCount = publisherMetadata.message_count;
-    outPublisherUnitMetadata->messageSizeBytes = publisherMetadata.message_size;
-    return ASDVGateway_StatusCode_OK;
+            serviceUnitDefinition->aidlServiceUnitDefinition.appMetadata.typedMetadata
+                    .get<ApplicationMetadata::TypedMetadata::publisherUnit>();
+    // V2 has an extra field compared to ASDVGateway_PublisherUnitMetadata_t:
+    // topicName
+    return copyStrToCStr(publisherMetadata.topic_name, outPublisherUnitMetadata->topicName,
+                         sizeof(outPublisherUnitMetadata->topicName), outStatus);
 }
 
 ASDVGateway_StatusCode_t SdvGatewayClientDiscoveryImpl::fetchServiceUnitsByType(
