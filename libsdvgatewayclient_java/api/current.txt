@@ -1,6 +1,5 @@
 // Signature format: 6.0
 // - style=java
-// - strip-java-lang-prefix=legacy
 // - type-argument-spacing=legacy
 package google.sdv.gateway.client {
 
@@ -76,7 +75,7 @@ package google.sdv.gateway.client {
     field public TServer server;
   }
 
-  public final class SdvGatewayRuntimeException extends java.lang.RuntimeException {
+  public final class SdvGatewayRuntimeException extends RuntimeException {
     ctor public SdvGatewayRuntimeException(google.sdv.gateway.client.SdvGatewayStatusCode, String);
     ctor public SdvGatewayRuntimeException(google.sdv.gateway.client.SdvGatewayStatusCode, String, Throwable);
     ctor public SdvGatewayRuntimeException(int, String);
