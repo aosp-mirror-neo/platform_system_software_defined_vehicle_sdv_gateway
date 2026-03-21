@@ -1,6 +1,5 @@
 // Signature format: 6.0
 // - style=java
-// - type-argument-spacing=legacy
 package google.sdv.gateway.client {
 
   public interface ClientNotificationListener {
@@ -34,7 +33,7 @@ package google.sdv.gateway.client {
   }
 
   public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClient> {
-    ctor public SdvGatewayClientWithOpaqueRpc(google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueRpcFactory<TServer,TServerService,TClient>);
+    ctor public SdvGatewayClientWithOpaqueRpc(google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueRpcFactory<TServer, TServerService, TClient>);
     method public AutoCloseable addListenerForServiceUnitChangeByName(google.sdv.gateway.client.UnitNameDiscoveryArgs, google.sdv.gateway.client.ServiceUnitChangeListener) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public AutoCloseable addListenerForServiceUnitChangeByType(google.sdv.gateway.client.UnitType, google.sdv.gateway.client.ServiceUnitChangeListener) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public void bindProcessToSdvRpcNetworkInterface() throws google.sdv.gateway.client.SdvGatewayRuntimeException;
