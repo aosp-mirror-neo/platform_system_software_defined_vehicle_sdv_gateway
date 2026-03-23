@@ -39,8 +39,8 @@ using aidl::google::sdv::packagemanagerproxy::IPackageManagerProxy;
 using aidl::google::sdv::privileged::gatewaynetworking::CarPowerState;
 using aidl::google::sdv::privileged::gatewaynetworking::INetworkStateListener;
 
-const char* VENDOR_RPC_READY_PROPERTY_NAME = "ro.vendor.sdv.rpc.network.ready";
-const char* VENDOR_RPC_AVAILABLE_PROPERTY_NAME = "vendor.sdv.rpc.network.available";
+const char* RPC_READY_PROPERTY_NAME = "ro.sdv.rpc.network.ready";
+const char* RPC_AVAILABLE_PROPERTY_NAME = "sdv.rpc.network.available";
 
 // Callback called after the unlinkToDeath, or after the binder died, or after the death recipient
 // is deleted.
@@ -166,16 +166,15 @@ SdvGatewayResult SdvGatewayContextImpl::setRpcNetworkHandleInternal(int64_t valu
         // Set the system properties
         bool isReadyNotified = mRpcNetworkReadyNotified.exchange(true);
         if (!isReadyNotified) {
-            bool setResult = ::android::base::SetProperty(VENDOR_RPC_READY_PROPERTY_NAME, "true");
-            ALOGD("Set %s=true finished with status: %d", VENDOR_RPC_READY_PROPERTY_NAME,
-                  setResult);
+            bool setResult = ::android::base::SetProperty(RPC_READY_PROPERTY_NAME, "true");
+            ALOGD("Set %s=true finished with status: %d", RPC_READY_PROPERTY_NAME, setResult);
         } else {
             const char* availableValue = (value != NETWORK_UNSPECIFIED) ? "true" : "false";
             ALOGD("setRpcNetworkAvailableProp %s", availableValue);
-            bool setResult = ::android::base::SetProperty(VENDOR_RPC_AVAILABLE_PROPERTY_NAME,
-                                                          availableValue);
-            ALOGD("Set %s=%s finished with status: %d", VENDOR_RPC_AVAILABLE_PROPERTY_NAME,
-                  availableValue, setResult);
+            bool setResult =
+                    ::android::base::SetProperty(RPC_AVAILABLE_PROPERTY_NAME, availableValue);
+            ALOGD("Set %s=%s finished with status: %d", RPC_AVAILABLE_PROPERTY_NAME, availableValue,
+                  setResult);
         }
 
         if (mSdvGatewayConfig.shouldPropagateRpcToDataTunnel()) {

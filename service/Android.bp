@@ -36,13 +36,9 @@ cc_defaults {
     srcs: [
         "cpp/main.cpp",
     ],
-    shared_libs: [
-        "dt_agent_lib",
-    ],
     static_libs: [
         "libsdvgatewayservice",
     ],
-    vendor: true,
 }
 
 cc_library {
@@ -67,6 +63,10 @@ cc_binary {
         "google.sdv.gateway.xml",
         "google.sdv.privileged.gatewaynetworking.xml",
     ],
+    shared_libs: [
+        "dt_agent_lib",
+    ],
+    system_ext_specific: true,
 }
 
 // This is an alternative binary for sdv_gateway that does not embed the
@@ -83,10 +83,14 @@ cc_binary {
     cflags: [
         "-DSDV_USE_VENDOR_NETWORK_READY_PROPERTY",
     ],
+    shared_libs: [
+        "dt_agent_lib_vendor",
+    ],
     stem: "sdv_gateway",
     relative_install_path: "subdir/",
     visibility: ["//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi/apex"],
     min_sdk_version: "35",
+    vendor: true,
 }
 
 cc_library_static {
@@ -139,4 +143,16 @@ cc_test {
     test_options: {
         unit_test: true,
     },
+}
+
+vintf_fragment {
+    name: "google.sdv.privileged.gatewaynetworking.xml",
+    src: "manifest/google.sdv.privileged.gatewaynetworking.xml",
+    system_ext_specific: true,
+}
+
+vintf_fragment {
+    name: "google.sdv.gateway.xml",
+    src: "manifest/google.sdv.gateway.xml",
+    system_ext_specific: true,
 }
