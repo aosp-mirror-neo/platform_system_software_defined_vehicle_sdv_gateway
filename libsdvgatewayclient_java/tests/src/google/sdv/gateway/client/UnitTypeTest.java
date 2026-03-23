@@ -19,36 +19,51 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 
 import androidx.test.runner.AndroidJUnit4;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class UnitTypeTest {
-  @Test
-  public void toString_formatsString() throws Exception {
-    var unitType = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
+    @Test
+    public void toString_formatsString() throws Exception {
+        var unitType = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
 
-    assertEquals(unitType.toString(), "sdvPackageName=sdv.package.name, typeName=type.Name");
-  }
+        assertEquals(unitType.toString(), "sdvPackageName=sdv.package.name, typeName=type.Name");
+    }
 
-  @Test
-  public void equals_sameValues_areEqual() {
-    var unitType1 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
-    var unitType2 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
-    assertEquals(unitType1, unitType2);
-  }
+    @Test
+    public void constructor_fullyQualifiedNameWithDot_parsesCorrectly() {
+        var unitType = UnitType.fromFullyQualifiedName("sdv.package.name.ServiceName");
 
-  @Test
-  public void equals_differentValues_areNotEqual() {
-    var unitType1 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
-    var unitType2 = new UnitType("sdv.package.name.other", "serviceBundleName", "type.Name");
-    assertNotEquals(unitType1, unitType2);
-  }
+        assertEquals(unitType.sdvPackageName, "sdv.package.name");
+        assertEquals(unitType.serviceBundleName, "");
+        assertEquals(unitType.typeName, "ServiceName");
+    }
 
-  @Test
-  public void hashCode_sameValues_haveSameHashCode() {
-    var unitType1 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
-    var unitType2 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
-    assertEquals(unitType1.hashCode(), unitType2.hashCode());
-  }
+    @Test(expected = IllegalArgumentException.class)
+    public void constructor_fullyQualifiedNameWithoutDot_throwsException() {
+        UnitType.fromFullyQualifiedName("ServiceName");
+    }
+
+    @Test
+    public void equals_sameValues_areEqual() {
+        var unitType1 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
+        var unitType2 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
+        assertEquals(unitType1, unitType2);
+    }
+
+    @Test
+    public void equals_differentValues_areNotEqual() {
+        var unitType1 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
+        var unitType2 = new UnitType("sdv.package.name.other", "serviceBundleName", "type.Name");
+        assertNotEquals(unitType1, unitType2);
+    }
+
+    @Test
+    public void hashCode_sameValues_haveSameHashCode() {
+        var unitType1 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
+        var unitType2 = new UnitType("sdv.package.name", "serviceBundleName", "type.Name");
+        assertEquals(unitType1.hashCode(), unitType2.hashCode());
+    }
 }

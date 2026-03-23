@@ -175,6 +175,7 @@ package google.sdv.gateway.client {
 
   public final class UnitType {
     ctor public UnitType(String, String, String);
+    method public static google.sdv.gateway.client.UnitType fromFullyQualifiedName(String);
     field public final String sdvPackageName;
     field public final String serviceBundleName;
     field public final String typeName;
