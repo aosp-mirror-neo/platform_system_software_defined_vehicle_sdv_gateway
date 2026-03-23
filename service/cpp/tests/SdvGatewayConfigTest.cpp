@@ -34,9 +34,8 @@ TEST_F(SdvGatewayConfigTest, ValidConfigFileShouldPass) {
     auto config = SdvGatewayConfig::createFromJson(R"(
             {
                 "allowed_native_packagename": {
-                    "-1": [
+                    "1": [
                         "a.b",
-                        "c.d.*",
                         "com.android.sdv.gateway.test"
                     ],
                     "123": ["x.y.z"]
@@ -48,7 +47,7 @@ TEST_F(SdvGatewayConfigTest, ValidConfigFileShouldPass) {
                                                    &result);
 
     std::map<int, std::vector<std::string>> expectConfig;
-    expectConfig[-1] = {"a.b", "c.d.*", "com.android.sdv.gateway.test"};
+    expectConfig[1] = {"a.b", "com.android.sdv.gateway.test"};
     expectConfig[123] = {"x.y.z"};
     EXPECT_EQ(result.statusCode, SdvGatewayStatusCode::OK);
     EXPECT_TRUE(config.has_value());
@@ -93,7 +92,7 @@ INSTANTIATE_TEST_SUITE_P(
                 {.testName = "DuplicatedOrInvalidAllowedNativePackagenameKey",
                  .jsonContent = R"({"allowed_native_packagename": {"x": [], "y": []}})",
                  .expectedErrorMessage =
-                         "allowed_native_packagename contains duplicated or invalid uid"},
+                         "allowed_native_packagename contains duplicated or invalid UID"},
                 {.testName = "AllowedNativePackagenameValueIsNotArray",
                  .jsonContent = R"({"allowed_native_packagename": {"1": 42}})",
                  .expectedErrorMessage =
@@ -104,8 +103,11 @@ INSTANTIATE_TEST_SUITE_P(
                          "allowed_native_packagename should be a map of int to array of string"},
                 {.testName = "AllowedNativePackagenameValueArrayElementEmpty",
                  .jsonContent = R"({"allowed_native_packagename": {"1": [""]}})",
-                 .expectedErrorMessage = "allowed_native_packagename should contain valid package "
-                                         "name or prefixes"},
+                 .expectedErrorMessage = "allowed_native_packagename should contain a valid "
+                                         "package name"},
+                {.testName = "NegativeUidInAllowedNativePackagename",
+                 .jsonContent = R"({"allowed_native_packagename": {"-1": ["a.b"]}})",
+                 .expectedErrorMessage = "allowed_native_packagename contains invalid UID"},
         }),
         [](const testing::TestParamInfo<SdvGatewayConfigNegativeTest::ParamType>& info) {
             return info.param.testName;

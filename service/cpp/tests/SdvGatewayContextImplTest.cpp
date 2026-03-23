@@ -124,15 +124,17 @@ protected:
                     return ndk::ScopedAStatus::ok();
                 });
 
+        // Test are run using the shell
+        std::string shell_uid = "2000";
+
         // Reference configuration
         {
             SdvGatewayResult result;
             Json::Value configJson;
             configJson["propagate_rpc_network_changes_to_data_tunnel"] = false;
             configJson["propagate_rpc_network_changes_to_service_discovery"] = false;
-            configJson["allowed_native_packagename"]["-1"][0] = "a.b";
-            configJson["allowed_native_packagename"]["-1"][1] = "c.d.*";
-            configJson["allowed_native_packagename"]["-1"][2] = "com.android.sdv.gateway.test";
+            configJson["allowed_native_packagename"][shell_uid][0] = "a.b";
+            configJson["allowed_native_packagename"][shell_uid][1] = "com.android.sdv.gateway.test";
             configJson["allowed_native_packagename"]["99999"][0] = "x.y.z";
             configJson["allowed_native_packagename"][std::to_string(AIBinder_getCallingUid())][0] =
                     "u.v.w";
@@ -150,9 +152,8 @@ protected:
             Json::Value configJson;
             configJson["propagate_rpc_network_changes_to_data_tunnel"] = true;
             configJson["propagate_rpc_network_changes_to_service_discovery"] = true;
-            configJson["allowed_native_packagename"]["-1"][0] = "a.b";
-            configJson["allowed_native_packagename"]["-1"][1] = "c.d.*";
-            configJson["allowed_native_packagename"]["-1"][2] = "com.android.sdv.gateway.test";
+            configJson["allowed_native_packagename"][shell_uid][0] = "a.b";
+            configJson["allowed_native_packagename"][shell_uid][1] = "com.android.sdv.gateway.test";
             configJson["allowed_native_packagename"]["99999"][0] = "x.y.z";
             configJson["allowed_native_packagename"][std::to_string(AIBinder_getCallingUid())][0] =
                     "u.v.w";

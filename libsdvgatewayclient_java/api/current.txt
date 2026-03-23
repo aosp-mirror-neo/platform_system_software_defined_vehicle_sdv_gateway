@@ -1,4 +1,5 @@
-// Signature format: 2.0
+// Signature format: 6.0
+// - style=java
 package google.sdv.gateway.client {
 
   public interface ClientNotificationListener {
@@ -32,7 +33,7 @@ package google.sdv.gateway.client {
   }
 
   public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClient> {
-    ctor public SdvGatewayClientWithOpaqueRpc(google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueRpcFactory<TServer,TServerService,TClient>);
+    ctor public SdvGatewayClientWithOpaqueRpc(google.sdv.gateway.client.SdvGatewayClientWithOpaqueRpc.OpaqueRpcFactory<TServer, TServerService, TClient>);
     method public AutoCloseable addListenerForServiceUnitChangeByName(google.sdv.gateway.client.UnitNameDiscoveryArgs, google.sdv.gateway.client.ServiceUnitChangeListener) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public AutoCloseable addListenerForServiceUnitChangeByType(google.sdv.gateway.client.UnitType, google.sdv.gateway.client.ServiceUnitChangeListener) throws google.sdv.gateway.client.SdvGatewayRuntimeException;
     method public void bindProcessToSdvRpcNetworkInterface() throws google.sdv.gateway.client.SdvGatewayRuntimeException;
@@ -73,9 +74,9 @@ package google.sdv.gateway.client {
     field public TServer server;
   }
 
-  public final class SdvGatewayRuntimeException extends java.lang.RuntimeException {
-    ctor public SdvGatewayRuntimeException(google.sdv.gateway.client.SdvGatewayStatusCode, String, Throwable);
+  public final class SdvGatewayRuntimeException extends RuntimeException {
     ctor public SdvGatewayRuntimeException(google.sdv.gateway.client.SdvGatewayStatusCode, String);
+    ctor public SdvGatewayRuntimeException(google.sdv.gateway.client.SdvGatewayStatusCode, String, Throwable);
     ctor public SdvGatewayRuntimeException(int, String);
     method public google.sdv.gateway.client.SdvGatewayStatusCode getSdvGatewayStatusCode();
   }
@@ -174,6 +175,7 @@ package google.sdv.gateway.client {
 
   public final class UnitType {
     ctor public UnitType(String, String, String);
+    method public static google.sdv.gateway.client.UnitType fromFullyQualifiedName(String);
     field public final String sdvPackageName;
     field public final String serviceBundleName;
     field public final String typeName;
