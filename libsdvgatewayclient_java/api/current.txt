@@ -2,6 +2,12 @@
 // - style=java
 package google.sdv.gateway.client {
 
+  public interface ChannelAvailabilityListener {
+    method public void onChannelAvailabilityChanged(String, int);
+    field public static final int AVAILABLE = 1; // 0x1
+    field public static final int UNAVAILABLE = 2; // 0x2
+  }
+
   public interface ClientNotificationListener {
     method public void onClientNotification(google.sdv.gateway.client.ClientNotificationType);
   }
