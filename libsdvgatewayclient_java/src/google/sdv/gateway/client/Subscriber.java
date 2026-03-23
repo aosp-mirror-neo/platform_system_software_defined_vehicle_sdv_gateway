@@ -21,6 +21,7 @@ import android.util.Log;
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.MessageLite;
 
+import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -234,7 +235,13 @@ public final class Subscriber<T extends MessageLite> {
 
     private void parseAndAddMessage(byte[] rawMessage, List<T> messages) {
         try {
-            messages.add(mDescriptor.getParser().parseFrom(rawMessage));
+            // Parses a protobuf message from a delimited and potentially zero-padded byte array.
+            ByteArrayInputStream inputStream = new ByteArrayInputStream(rawMessage);
+            T parsedMessage = mDescriptor.getParser().parseDelimitedFrom(inputStream);
+
+            if (parsedMessage != null) {
+                messages.add(parsedMessage);
+            }
         } catch (InvalidProtocolBufferException e) {
             Log.e(TAG, "Failed to parse message", e);
         }
