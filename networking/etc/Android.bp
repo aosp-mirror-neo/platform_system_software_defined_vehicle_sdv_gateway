@@ -23,5 +23,8 @@ prebuilt_etc {
     src: "com.google.sdv.gateway.networking.xml",
     filename_from_src: true,
     vendor: true,
-    visibility: ["//system/software_defined_vehicle/sdv_gateway:__subpackages__"],
+    visibility: [
+        "//system/software_defined_vehicle/sdv_gateway:__subpackages__",
+        "//vendor:__subpackages__",
+    ],
 }

@@ -17,9 +17,21 @@ package {
     default_visibility: ["//visibility:private"],
 }
 
+apex_defaults {
+    name: "defaults@com.android.sdv.gateway.client_apex",
+    manifest: "manifest.json",
+    androidManifest: "AndroidManifest.xml",
+    updatable: false,
+    platform_apis: false,
+    file_contexts: "file_contexts",
+    min_sdk_version: "36",
+    vendor: true,
+    defaults_visibility: ["//system/software_defined_vehicle/sdv_gateway/libsdvgatewayclient_apex"],
+}
+
 apex {
     name: "com.android.sdv.gateway.client",
-    defaults: ["defaults@sdv_comms_for_ivi_apex"],
+    defaults: ["defaults@com.android.sdv.gateway.client_apex"],
     visibility: ["//visibility:public"],
     key: "com.android.sdv.gateway.client.key",
     certificate: ":com.android.sdv.gateway.client.certificate",
