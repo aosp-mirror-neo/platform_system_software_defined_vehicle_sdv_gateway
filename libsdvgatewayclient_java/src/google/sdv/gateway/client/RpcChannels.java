@@ -32,6 +32,80 @@ public final class RpcChannels {
     }
 
     /**
+     * Adds a {@link ChannelAvailabilityListener} that receives notifications about channel
+     * availability.
+     *
+     * <p>The listener is invoked for any service unit that matches both the {@code serviceFullName}
+     * and {@code channelName} provided in the {@code descriptor}. It will continue to receive
+     * notifications until the returned {@link AutoCloseable} is closed.
+     *
+     * @param client the underlying SDV Gateway client.
+     * @param descriptor The descriptor containing the {@code serviceFullName} and {@code
+     *     channelName} to listen for.
+     * @param listener The listener to be notified of channel availability.
+     * @return An {@link AutoCloseable} handle to unregister the listener upon closing.
+     * @throws SdvGatewayRuntimeException if the listener cannot be registered.
+     * @throws NullPointerException if {@code client}, {@code descriptor}, or {@code listener} is
+     *     null.
+     * @throws IllegalArgumentException if the {@code serviceFullName} in the descriptor is not a
+     *     fully-qualified name.
+     */
+    public static AutoCloseable addChannelAvailabilityListener(
+            SdvGatewayClient client,
+            RpcChannelDescriptor descriptor,
+            ChannelAvailabilityListener listener)
+            throws SdvGatewayRuntimeException {
+        Objects.requireNonNull(client, "client cannot be null");
+        Objects.requireNonNull(descriptor, "descriptor cannot be null");
+        Objects.requireNonNull(listener, "listener cannot be null");
+        return addChannelAvailabilityListener(
+                new SdvGatewayClientAdapter(client), descriptor, listener);
+    }
+
+    /**
+     * Adds a {@link ChannelAvailabilityListener} that receives notifications about channel
+     * availability.
+     *
+     * <p>This method is not public to allow for unit testing with a fake {@link SdvComms}.
+     *
+     * @param sdvComms the underlying SDV communications interface.
+     * @param descriptor The descriptor containing the {@code serviceFullName} and {@code
+     *     channelName} to listen for.
+     * @param listener The listener to be notified of channel availability.
+     * @return An {@link AutoCloseable} handle to unregister the listener upon closing.
+     * @throws SdvGatewayRuntimeException if the listener cannot be registered.
+     * @throws IllegalArgumentException if the {@code serviceFullName} in the descriptor is not a
+     *     fully-qualified name.
+     */
+    static AutoCloseable addChannelAvailabilityListener(
+            SdvComms sdvComms,
+            RpcChannelDescriptor descriptor,
+            ChannelAvailabilityListener listener)
+            throws SdvGatewayRuntimeException {
+        UnitType unitType = UnitType.fromFullyQualifiedName(descriptor.getServiceFullName());
+        String channelName = descriptor.getChannelName();
+
+        // TODO b/495347964: Handle cases where multiple servers with the same unitType and
+        // channelName exist.
+        // Currently, if one server becomes unavailable while another is still available,
+        // the listener will incorrectly receive an UNAVAILABLE event.
+        ServiceUnitChangeListener wrappingListener =
+                (eventType, serviceUnitDefinition) -> {
+                    if (channelName.equals(
+                            serviceUnitDefinition.serviceUnitIdentifier.serviceUnitName)) {
+                        int event =
+                                eventType == ServiceUnitChangeEventType.Registered
+                                        ? ChannelAvailabilityListener.AVAILABLE
+                                        : ChannelAvailabilityListener.UNAVAILABLE;
+                        listener.onChannelAvailabilityChanged(
+                                serviceUnitDefinition.serviceUnitIdentifier.serviceUnitName, event);
+                    }
+                };
+
+        return sdvComms.addListenerForServiceUnitChangeByType(unitType, wrappingListener);
+    }
+
+    /**
      * Creates a ManagedChannel connecting based on the {@code descriptor}.
      *
      * @param client the underlying SDV Gateway client.

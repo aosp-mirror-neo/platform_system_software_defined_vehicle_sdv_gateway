@@ -19,8 +19,10 @@ package google.sdv.gateway.client;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import androidx.test.runner.AndroidJUnit4;
@@ -31,6 +33,7 @@ import io.grpc.ManagedChannel;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
 @RunWith(AndroidJUnit4.class)
@@ -83,5 +86,126 @@ public class RpcChannelsTest {
         inOrder.verify(mockComms)
                 .connectToRpcServerByName(
                         "vm", "com.android.sdv.sdvgrpclibrary", "bundle", "my-channel");
+    }
+
+    @Test
+    public void addChannelAvailabilityListener_registersListener() throws Exception {
+        // Set up mock SdvComms and a listener to be registered.
+        SdvComms mockComms = mock(SdvComms.class);
+        ChannelAvailabilityListener mockListener = mock(ChannelAvailabilityListener.class);
+
+        RpcChannelDescriptor descriptor =
+                new RpcChannelDescriptor.Builder()
+                        .setChannelName("my-channel")
+                        .setServiceFullName(SunroofGrpc.SERVICE_NAME)
+                        .build();
+
+        // Register the listener using the descriptor.
+        RpcChannels.addChannelAvailabilityListener(mockComms, descriptor, mockListener);
+
+        // Verify that the listener was registered with SdvComms for the correct UnitType.
+        verify(mockComms)
+                .addListenerForServiceUnitChangeByType(
+                        eq(UnitType.fromFullyQualifiedName(SunroofGrpc.SERVICE_NAME)), any());
+    }
+
+    @Test
+    public void addChannelAvailabilityListener_onRegistered_invokesListenerAvailable()
+            throws Exception {
+        // Set up mock SdvComms and register a listener, capturing the internal change listener.
+        SdvComms mockComms = mock(SdvComms.class);
+        ChannelAvailabilityListener mockListener = mock(ChannelAvailabilityListener.class);
+
+        RpcChannelDescriptor descriptor =
+                new RpcChannelDescriptor.Builder()
+                        .setChannelName("my-channel")
+                        .setServiceFullName(SunroofGrpc.SERVICE_NAME)
+                        .build();
+
+        RpcChannels.addChannelAvailabilityListener(mockComms, descriptor, mockListener);
+
+        ArgumentCaptor<ServiceUnitChangeListener> captor =
+                ArgumentCaptor.forClass(ServiceUnitChangeListener.class);
+        verify(mockComms).addListenerForServiceUnitChangeByType(any(), captor.capture());
+
+        ServiceUnitDefinition mockUnit = createMockServiceUnitDefinition();
+
+        // Trigger a 'Registered' event for the matching service unit.
+        captor.getValue().onServiceUnitChanged(ServiceUnitChangeEventType.Registered, mockUnit);
+
+        // Verify that the external listener is notified that the channel is AVAILABLE.
+        verify(mockListener)
+                .onChannelAvailabilityChanged("my-channel", ChannelAvailabilityListener.AVAILABLE);
+    }
+
+    @Test
+    public void addChannelAvailabilityListener_onUnregistered_invokesListenerUnavailable()
+            throws Exception {
+        // Set up mock SdvComms and register a listener, capturing the internal change listener.
+        SdvComms mockComms = mock(SdvComms.class);
+        ChannelAvailabilityListener mockListener = mock(ChannelAvailabilityListener.class);
+
+        RpcChannelDescriptor descriptor =
+                new RpcChannelDescriptor.Builder()
+                        .setChannelName("my-channel")
+                        .setServiceFullName(SunroofGrpc.SERVICE_NAME)
+                        .build();
+
+        RpcChannels.addChannelAvailabilityListener(mockComms, descriptor, mockListener);
+
+        ArgumentCaptor<ServiceUnitChangeListener> captor =
+                ArgumentCaptor.forClass(ServiceUnitChangeListener.class);
+        verify(mockComms).addListenerForServiceUnitChangeByType(any(), captor.capture());
+
+        ServiceUnitDefinition mockUnit = createMockServiceUnitDefinition();
+
+        // Trigger an 'Unregistered' event for the matching service unit.
+        captor.getValue().onServiceUnitChanged(ServiceUnitChangeEventType.Unregistered, mockUnit);
+
+        // Verify that the external listener is notified that the channel is UNAVAILABLE.
+        verify(mockListener)
+                .onChannelAvailabilityChanged(
+                        "my-channel", ChannelAvailabilityListener.UNAVAILABLE);
+    }
+
+    @Test
+    public void addChannelAvailabilityListener_onClose_unregistersListener() throws Exception {
+        // Set up mock SdvComms to return a handle when a listener is registered.
+        SdvComms mockComms = mock(SdvComms.class);
+        ChannelAvailabilityListener mockListener = mock(ChannelAvailabilityListener.class);
+        AutoCloseable mockHandle = mock(AutoCloseable.class);
+        when(mockComms.addListenerForServiceUnitChangeByType(any(), any())).thenReturn(mockHandle);
+
+        RpcChannelDescriptor descriptor =
+                new RpcChannelDescriptor.Builder()
+                        .setChannelName("my-channel")
+                        .setServiceFullName(SunroofGrpc.SERVICE_NAME)
+                        .build();
+
+        AutoCloseable handle =
+                RpcChannels.addChannelAvailabilityListener(mockComms, descriptor, mockListener);
+
+        // Close the handle returned by addChannelAvailabilityListener.
+        handle.close();
+
+        // Verify that the internal SdvComms handle was closed to unregister the listener.
+        verify(mockHandle).close();
+    }
+
+    /** Helper method to create a mock ServiceUnitDefinition for testing. */
+    private ServiceUnitDefinition createMockServiceUnitDefinition() {
+        return new ServiceUnitDefinition.Builder()
+                .setServiceUnitIdentifier(
+                        new ServiceUnitIdentifier(
+                                new ServiceFqin.Builder()
+                                        .setSdvVmName("vm")
+                                        .setSdvPackageName("com.android.sdv.sdvgrpclibrary")
+                                        .setServiceBundleName("bundle")
+                                        .setServiceInstanceName("inst")
+                                        .build(),
+                                "my-channel"))
+                .setUnitType(UnitType.fromFullyQualifiedName(SunroofGrpc.SERVICE_NAME))
+                .setRpcServerUnitMetadata(new RpcServerUnitMetadata(1, new byte[0]))
+                .build();
     }
 }
