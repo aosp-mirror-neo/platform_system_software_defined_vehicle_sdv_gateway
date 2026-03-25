@@ -22,7 +22,7 @@
 /lib(64)?/libsdv.*\.so       u:object_r:same_process_hal_file:s0
 # This alternative path (subdir) is required to avoid path clashing
 # with the sdv_gateway module (module used here is sdv_gateway_for_a15)
-/bin/subdir/sdv_gateway      u:object_r:sdv_gateway_exec:s0
+/bin/subdir/sdv_gateway      u:object_r:sdv_gateway_vendor_exec:s0
 /bin/rpcagent                u:object_r:sdv_rpcagent_default_vendor_exec:s0
 /bin/sdv_sd_agent            u:object_r:sdv_sd_default_vendor_exec:s0
 /bin/sdv_ivi_rt_service      u:object_r:sdv_ivi_rt_default_vendor_exec:s0
