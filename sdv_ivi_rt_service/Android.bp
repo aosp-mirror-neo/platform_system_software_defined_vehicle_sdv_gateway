@@ -63,9 +63,10 @@ rust_binary {
     min_sdk_version: "36",
     apex_available: [
         "//apex_available:platform",
-        "com.android.sdv.comms",
     ],
-    visibility: ["//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi/apex"],
+    visibility: [
+        "//vendor:__subpackages__",
+    ],
 }
 
 rust_test {

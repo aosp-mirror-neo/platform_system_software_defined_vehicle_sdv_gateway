@@ -88,7 +88,9 @@ cc_binary {
     ],
     stem: "sdv_gateway",
     relative_install_path: "subdir/",
-    visibility: ["//system/software_defined_vehicle/sdv_gateway/sdv_comms_for_ivi/apex"],
+    visibility: [
+        "//vendor:__subpackages__",
+    ],
     min_sdk_version: "35",
     vendor: true,
 }

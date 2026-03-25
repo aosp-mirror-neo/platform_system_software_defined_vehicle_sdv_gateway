@@ -51,15 +51,3 @@ cc_defaults {
     ],
     defaults_visibility: ["//system/software_defined_vehicle/sdv_gateway:__subpackages__"],
 }
-
-apex_defaults {
-    name: "defaults@sdv_comms_for_ivi_apex",
-    manifest: "manifest.json",
-    androidManifest: "AndroidManifest.xml",
-    updatable: false,
-    platform_apis: false,
-    file_contexts: "file_contexts",
-    min_sdk_version: "36",
-    vendor: true,
-    defaults_visibility: ["//system/software_defined_vehicle/sdv_gateway:__subpackages__"],
-}
