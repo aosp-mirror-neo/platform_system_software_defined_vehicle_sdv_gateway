@@ -35,13 +35,6 @@ public:
                  const aidl::google::sdv::identity::ServiceFqin& object,
                  const std::string& objectServiceUnitName, bool* _aidl_return),
                 (override));
-
-    MOCK_METHOD(ndk::ScopedAStatus, isAuthorizedForTopic,
-                (const aidl::google::sdv::identity::ServiceFqin& subject,
-                 const std::string& topicName,
-                 const aidl::google::sdv::service_discovery::common::UnitType& unitType,
-                 bool* _aidl_return),
-                (override));
 };
 
 }  // namespace test

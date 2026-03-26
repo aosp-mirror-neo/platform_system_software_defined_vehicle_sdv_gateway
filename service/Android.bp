@@ -146,15 +146,3 @@ cc_test {
         unit_test: true,
     },
 }
-
-vintf_fragment {
-    name: "google.sdv.privileged.gatewaynetworking.xml",
-    src: "manifest/google.sdv.privileged.gatewaynetworking.xml",
-    system_ext_specific: true,
-}
-
-vintf_fragment {
-    name: "google.sdv.gateway.xml",
-    src: "manifest/google.sdv.gateway.xml",
-    system_ext_specific: true,
-}
