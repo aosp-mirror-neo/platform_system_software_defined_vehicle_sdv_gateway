@@ -33,13 +33,6 @@ public:
                  const std::string& objectServiceUnitName, bool* _aidl_return),
                 (override));
 
-    MOCK_METHOD(ndk::ScopedAStatus, isAuthorizedForTopic,
-                (const ::aidl::google::sdv::identity::ServiceFqin& in_subject,
-                 const std::string& in_topic_name,
-                 const ::aidl::google::sdv::service_discovery::common::UnitType& in_unit_type,
-                 bool* _aidl_return),
-                (override));
-
     MOCK_METHOD(ndk::ScopedAStatus, getInterfaceVersion, (int32_t* _aidl_return), (override));
     MOCK_METHOD(ndk::ScopedAStatus, getInterfaceHash, (std::string * _aidl_return), (override));
 
