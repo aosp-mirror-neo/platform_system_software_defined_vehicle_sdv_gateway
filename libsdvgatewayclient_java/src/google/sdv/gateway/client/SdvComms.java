@@ -65,4 +65,14 @@ interface SdvComms {
     ManagedChannel connectToRpcServerByName(
             String sdvVmName, String packageName, String serviceBundleName, String serviceUnitName)
             throws SdvGatewayRuntimeException, IOException, RemoteException;
+
+    interface Publisher {
+        public void publish(byte[] message) throws SdvGatewayRuntimeException;
+
+        public void destroyPublication() throws SdvGatewayRuntimeException;
+    }
+
+    Publisher createPublication(
+            String serviceUnitName, UnitType unitType, PublisherUnitMetadata publisherUnitMetadata)
+            throws SdvGatewayRuntimeException, RemoteException;
 }

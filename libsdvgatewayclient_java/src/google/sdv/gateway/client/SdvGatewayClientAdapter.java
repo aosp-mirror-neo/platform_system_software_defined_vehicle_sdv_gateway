@@ -80,4 +80,12 @@ class SdvGatewayClientAdapter implements SdvComms {
         return mImpl.connectToRpcServerByName(
                 sdvVmName, packageName, serviceBundleName, serviceUnitName);
     }
+
+    @Override
+    public SdvComms.Publisher createPublication(
+            String serviceUnitName, UnitType unitType, PublisherUnitMetadata publisherUnitMetadata)
+            throws SdvGatewayRuntimeException, RemoteException {
+        return new PublisherAdapter(
+                mImpl.createPublication(serviceUnitName, unitType, publisherUnitMetadata));
+    }
 }
