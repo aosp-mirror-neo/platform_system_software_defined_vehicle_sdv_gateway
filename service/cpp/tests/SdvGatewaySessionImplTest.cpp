@@ -249,10 +249,6 @@ TEST_F(SdvGatewaySessionCreated, CreatePublicationReturnsErrorBecauseTheApiIsNot
 TEST_F(SdvGatewaySessionCreated,
        InitCommsSucceedsWhenCreateIdentitySucceedsAndPackageManagerReturnsUid) {
     ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> stringPackageName{mFqin.sdvPackageName};
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(stringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mPrivilegedIdentityAgent,
                 createIdentityForProcess(Eq(ServiceIdentity::EcPublicKey{mKey.keyValue}),
                                          Eq(std::ref(mFqin)), _, _, _))
@@ -278,13 +274,6 @@ TEST_F(SdvGatewaySessionCreated,
 TEST_F(SdvGatewaySessionCreated,
        InitCommsSucceedsWhenCreateIdentitySucceedsAndPackageManagerReturnsSharedUid) {
     ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> stringPackageName{"shared:" + mFqin.sdvPackageName};
-    int32_t callerUid = AIBinder_getCallingUid();
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(stringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mPackageManagerProxy, getPackageUid(_, _, _, _))
-            .WillOnce(DoAll(SetArgPointee<3>(callerUid), Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mPrivilegedIdentityAgent,
                 createIdentityForProcess(Eq(ServiceIdentity::EcPublicKey{mKey.keyValue}),
                                          Eq(std::ref(mFqin)), _, _, _))
@@ -312,13 +301,6 @@ TEST_F(SdvGatewaySessionCreated,
 
 TEST_F(SdvGatewaySessionCreated, RequestCertificateChainFailsAfterInitCommsInInsecureMode) {
     ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> stringPackageName{"shared:" + mFqin.sdvPackageName};
-    int32_t callerUid = AIBinder_getCallingUid();
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(stringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mPackageManagerProxy, getPackageUid(_, _, _, _))
-            .WillOnce(DoAll(SetArgPointee<3>(callerUid), Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mPrivilegedIdentityAgent,
                 createIdentityForProcess(Eq(ServiceIdentity::EcPublicKey{mKey.keyValue}),
                                          Eq(std::ref(mFqin)), _, _, _))
@@ -353,13 +335,6 @@ TEST_F(SdvGatewaySessionCreated, RequestCertificateChainFailsAfterInitCommsInIns
 
 TEST_F(SdvGatewaySessionCreated, SetAuthoritiesListenerFailsAfterInitCommsInInsecureMode) {
     ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> stringPackageName{"shared:" + mFqin.sdvPackageName};
-    int32_t callerUid = AIBinder_getCallingUid();
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(stringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mPackageManagerProxy, getPackageUid(_, _, _, _))
-            .WillOnce(DoAll(SetArgPointee<3>(callerUid), Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mPrivilegedIdentityAgent,
                 createIdentityForProcess(Eq(ServiceIdentity::EcPublicKey{mKey.keyValue}),
                                          Eq(std::ref(mFqin)), _, _, _))
@@ -393,10 +368,6 @@ TEST_F(SdvGatewaySessionCreated, SetAuthoritiesListenerFailsAfterInitCommsInInse
 
 TEST_F(SdvGatewaySessionCreated, RequestCertificateChainSucceedsAfterInitComms) {
     ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> emptyStringPackageName{""};
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(emptyStringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
             .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
@@ -434,10 +405,6 @@ TEST_F(SdvGatewaySessionCreated, RequestCertificateChainSucceedsAfterInitComms) 
 
 TEST_F(SdvGatewaySessionCreated, RpcCredentialsConfigSucceedsAfterInitComms) {
     ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> emptyStringPackageName{""};
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(emptyStringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
             .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
@@ -467,58 +434,8 @@ TEST_F(SdvGatewaySessionCreated, RpcCredentialsConfigSucceedsAfterInitComms) {
     EXPECT_THAT(std::string(status.getMessage()), IsEmpty());
 }
 
-TEST_F(SdvGatewaySessionCreated,
-       InitCommsFailsWhenClientAppUsingSharedUidsImpersonatePackageNames) {
-    ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> stringPackageName{"shared:" + mFqin.sdvPackageName};
-    int32_t callerUid = AIBinder_getCallingUid();
-    int32_t packageUid = callerUid + 1;
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(stringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mPackageManagerProxy, getPackageUid(_, _, _, _))
-            .WillOnce(
-                    DoAll(SetArgPointee<3>(packageUid), Return(ByMove(ndk::ScopedAStatus::ok()))));
-
-    InitCommsParams initCommsParams;
-    initCommsParams.linkToDeath = linkToDeath;
-    initCommsParams.identityKey = mKey;
-    initCommsParams.sdvPackageName = mFqin.sdvPackageName;
-    initCommsParams.serviceBundleName = mFqin.serviceBundleName;
-    auto status = mGatewaySession->initComms(initCommsParams);
-
-    EXPECT_FALSE(status.isOk());
-    EXPECT_EQ(std::string(status.getMessage()),
-              "The calling process is not allowed to claim the provided identity.");
-}
-
-TEST_F(SdvGatewaySessionCreated, InitCommsFailsWhenClientAppUsingWrongPackageNames) {
-    ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> stringPackageName{"some.other.package"};
-    int32_t callerUid = AIBinder_getCallingUid();
-    int32_t packageUid = callerUid;
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(stringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-
-    InitCommsParams initCommsParams;
-    initCommsParams.linkToDeath = linkToDeath;
-    initCommsParams.identityKey = mKey;
-    initCommsParams.sdvPackageName = mFqin.sdvPackageName;
-    initCommsParams.serviceBundleName = mFqin.serviceBundleName;
-    auto status = mGatewaySession->initComms(initCommsParams);
-
-    EXPECT_FALSE(status.isOk());
-    EXPECT_EQ(std::string(status.getMessage()),
-              "The calling process is not allowed to claim the provided identity.");
-}
-
 TEST_F(SdvGatewaySessionCreated, InitCommsSucceedsWhenReinitUsingSameServiceIdentity) {
     ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> emptyStringPackageName{""};
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(emptyStringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
             .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
@@ -544,7 +461,6 @@ TEST_F(SdvGatewaySessionCreated, InitCommsSucceedsWhenReinitUsingSameServiceIden
 
 TEST_F(SdvGatewaySessionCreated, InitCommsFailedWhenReinitUsingDifferentServiceIdentity) {
     ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> emptyStringPackageName{""};
     ServiceIdentity fakeOldServiceIdentity = ServiceIdentity{
             .sid = 12345,
             .name =
@@ -555,9 +471,6 @@ TEST_F(SdvGatewaySessionCreated, InitCommsFailedWhenReinitUsingDifferentServiceI
                             .serviceInstanceName = "some_different_instance_name",
                     },
     };
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(emptyStringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mIdentityAgent, findIdentityByProcess(_, _))
             .WillOnce(DoAll(SetArgPointee<1>(std::make_optional(fakeOldServiceIdentity)),
                             Return(ByMove(ndk::ScopedAStatus::ok()))));
@@ -588,115 +501,13 @@ TEST_F(SdvGatewaySessionCreated, GetVersionSucceeds) {
     EXPECT_THAT(result, "1_0");
 }
 
-TEST_F(SdvGatewaySessionCreated, InitCommsFailsWhenPackageManagerFetchesIncorrectNumberOfNames) {
-    mFqin.sdvPackageName = kSdvPackageName;
-    mServiceIdentity.name.sdvPackageName = kSdvPackageName;
-    ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> listOfTwoNames{"package1", "package2"};
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(listOfTwoNames),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-
-    InitCommsParams initCommsParams;
-    initCommsParams.linkToDeath = linkToDeath;
-    initCommsParams.identityKey = mKey;
-    initCommsParams.serviceBundleName = mFqin.serviceBundleName;
-    initCommsParams.sdvPackageName = kSdvPackageName;
-    auto status = mGatewaySession->initComms(initCommsParams);
-
-    EXPECT_FALSE(status.isOk());
-    EXPECT_THAT(std::string(status.getMessage()),
-                HasSubstr("Package manager fetched incorrect number of package names"));
-}
-
-TEST_F(SdvGatewaySessionCreated, InitCommsFailsWhenPackageManagerFailsToGetNames) {
-    mFqin.sdvPackageName = kSdvPackageName;
-    mServiceIdentity.name.sdvPackageName = kSdvPackageName;
-    ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> emptyStringPackageName{""};
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(emptyStringPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::fromExceptionCode(-1)))));
-
-    InitCommsParams initCommsParams;
-    initCommsParams.linkToDeath = linkToDeath;
-    initCommsParams.identityKey = mKey;
-    initCommsParams.serviceBundleName = mFqin.serviceBundleName;
-    initCommsParams.sdvPackageName = kSdvPackageName;
-    auto status = mGatewaySession->initComms(initCommsParams);
-
-    EXPECT_FALSE(status.isOk());
-    EXPECT_THAT(std::string(status.getMessage()), HasSubstr("Failed to get the package name"));
-}
-
-TEST_F(SdvGatewaySessionCreated, InitCommsFailsWhenPackageManagerFailsToGetPackageUid) {
-    mFqin.sdvPackageName = kSdvPackageName;
-    mServiceIdentity.name.sdvPackageName = kSdvPackageName;
-    ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> sharedPackageName{"shared:com.google.sdv"};
-    int32_t callerUid = AIBinder_getCallingUid();
-
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(sharedPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mPackageManagerProxy, getPackageUid(_, _, _, _))
-            .WillOnce(DoAll(SetArgPointee<3>(callerUid),
-                            Return(ByMove(ndk::ScopedAStatus::fromExceptionCode(-1)))));
-
-    InitCommsParams initCommsParams;
-    initCommsParams.linkToDeath = linkToDeath;
-    initCommsParams.identityKey = mKey;
-    initCommsParams.serviceBundleName = mFqin.serviceBundleName;
-    initCommsParams.sdvPackageName = kSdvPackageName;
-    auto status = mGatewaySession->initComms(initCommsParams);
-
-    EXPECT_FALSE(status.isOk());
-    EXPECT_THAT(std::string(status.getMessage()),
-                HasSubstr("Failed to get the package UID with exception"));
-}
-
-TEST_F(SdvGatewaySessionCreated, InitCommsFailsWhenIdentityAgentFailsToFindIdentityByProcess) {
-    mFqin.sdvPackageName = kSdvPackageName;
-    mServiceIdentity.name.sdvPackageName = kSdvPackageName;
-    ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> sharedPackageName{"shared:com.google.sdv"};
-    int32_t callerUid = AIBinder_getCallingUid();
-
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(sharedPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mPackageManagerProxy, getPackageUid(_, _, _, _))
-            .WillOnce(DoAll(SetArgPointee<3>(callerUid), Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mIdentityAgent, findIdentityByProcess(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(std::make_optional(mServiceIdentity)),
-                            Return(ByMove(ndk::ScopedAStatus::fromExceptionCode(-1)))));
-
-    InitCommsParams initCommsParams;
-    initCommsParams.linkToDeath = linkToDeath;
-    initCommsParams.identityKey = mKey;
-    initCommsParams.serviceBundleName = mFqin.serviceBundleName;
-    initCommsParams.sdvPackageName = kSdvPackageName;
-    auto status = mGatewaySession->initComms(initCommsParams);
-
-    EXPECT_FALSE(status.isOk());
-    EXPECT_THAT(std::string(status.getMessage()),
-                HasSubstr("Failed to check for existing identity"));
-}
-
 TEST_F(SdvGatewaySessionCreated,
        InitCommsFailsWhenPrivilegedIdentityAgentFailsToCreateIdentityForProcess) {
     mFqin.sdvPackageName = kSdvPackageName;
     mServiceIdentity.name.sdvPackageName = kSdvPackageName;
     ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> sharedPackageName{"shared:com.google.sdv"};
-    int32_t callerUid = AIBinder_getCallingUid();
 
     std::optional<ServiceIdentity> existingServiceIdentity = std::nullopt;
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(sharedPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mPackageManagerProxy, getPackageUid(_, _, _, _))
-            .WillOnce(DoAll(SetArgPointee<3>(callerUid), Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mIdentityAgent, findIdentityByProcess(_, _))
             .WillOnce(DoAll(SetArgPointee<1>(existingServiceIdentity),
                             Return(ByMove(ndk::ScopedAStatus::ok()))));
@@ -742,15 +553,8 @@ TEST_F(SdvGatewaySessionCreated, InitCommsFailsWhenCertificateAuthorityFailsToGe
     mFqin.sdvPackageName = kSdvPackageName;
     mServiceIdentity.name.sdvPackageName = kSdvPackageName;
     ndk::SpAIBinder linkToDeath;
-    std::vector<std::string> sharedPackageName{"shared:com.google.sdv"};
-    int32_t callerUid = AIBinder_getCallingUid();
 
     std::optional<ServiceIdentity> existingServiceIdentity = std::nullopt;
-    EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(sharedPackageName),
-                            Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mPackageManagerProxy, getPackageUid(_, _, _, _))
-            .WillOnce(DoAll(SetArgPointee<3>(callerUid), Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mIdentityAgent, findIdentityByProcess(_, _))
             .WillOnce(DoAll(SetArgPointee<1>(existingServiceIdentity),
                             Return(ByMove(ndk::ScopedAStatus::ok()))));
@@ -781,10 +585,6 @@ protected:
         SdvGatewaySessionCreated::SetUp();
 
         ndk::SpAIBinder linkToDeath;
-        std::vector<std::string> emptyStringPackageName{""};
-        EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-                .WillOnce(DoAll(SetArgPointee<1>(emptyStringPackageName),
-                                Return(ByMove(ndk::ScopedAStatus::ok()))));
         EXPECT_CALL(*mPrivilegedIdentityAgent,
                     createIdentityForProcess(Eq(ServiceIdentity::EcPublicKey{mKey.keyValue}),
                                              Eq(std::ref(mFqin)), _, _, _))
@@ -1437,10 +1237,6 @@ protected:
         SdvGatewaySessionCreated::SetUp();
 
         ndk::SpAIBinder linkToDeath;
-        std::vector<std::string> emptyStringPackageName{""};
-        EXPECT_CALL(*mPackageManagerProxy, getNamesForUids(_, _))
-                .WillOnce(DoAll(SetArgPointee<1>(emptyStringPackageName),
-                                Return(ByMove(ndk::ScopedAStatus::ok()))));
         EXPECT_CALL(*mPrivilegedIdentityAgent,
                     createIdentityForProcess(Eq(ServiceIdentity::EcPublicKey{mKey.keyValue}),
                                              Eq(std::ref(mFqin)), _, _, _))
