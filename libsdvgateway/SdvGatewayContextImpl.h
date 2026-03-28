@@ -17,7 +17,6 @@
 #pragma once
 
 #include "CommStackForGateway.h"
-#include "IdentityVerifierImpl.h"
 #include "SdvGatewayConfig.h"
 #include "SdvGatewayResult.h"
 
@@ -58,14 +57,6 @@ public:
             std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySessionListener> listener);
     void removeRpcNetworkHandleListener(
             std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySessionListener> listener);
-
-    inline void setIdentityVerifier(std::shared_ptr<IdentityVerifierImpl> identityVerifier) {
-        mIdentityVerifier = identityVerifier;
-    }
-
-    inline std::shared_ptr<IdentityVerifierImpl> getIdentityVerifier() const {
-        return mIdentityVerifier;
-    }
 
     // Returns the RPC network interface name. Can only be called by the Java GatewayNetworking
     // service.
@@ -138,8 +129,6 @@ private:
 
     std::function<void(aidl::google::sdv::privileged::gatewaynetworking::CarPowerState)>
             mOnCarPowerStateChangedCallback;
-
-    std::shared_ptr<IdentityVerifierImpl> mIdentityVerifier;
 
     std::mutex mNetworkServiceBinderMutex;
     ndk::SpAIBinder mNetworkServiceBinder;

@@ -18,7 +18,6 @@
 
 #include "SdvGatewayService.h"
 
-#include "IdentityVerifierImpl.h"
 #include "PrivilegedGatewayNetworking.h"
 #include "SdvGateway.h"
 #include "SdvGatewayConfig.h"
@@ -38,7 +37,6 @@
 namespace google::sdv::gateway {
 
 namespace {
-using ::android::sdv::gateway::IdentityVerifierImpl;
 using ::android::sdv::gateway::SdvGatewayConfig;
 using ::android::sdv::gateway::SdvGatewayContextImpl;
 using ::android::sdv::gateway::SdvGatewayResult;
@@ -177,12 +175,6 @@ void startAllSdvGatewayServices(
     // was started.
     gatewayContext->setOnCarPowerStateChangedCallback(powerStateChangedCallback);
     gatewayContext->waitForServices();
-
-    // Start the identity verifier.
-    auto identityVerifier =
-            std::make_shared<IdentityVerifierImpl>(gatewayContext->getSdvGatewayConfig(), nullptr);
-    identityVerifier->init();
-    gatewayContext->setIdentityVerifier(identityVerifier);
 
     // Start the SdvGateway service
     ALOGI("SdvGateway service starting...");

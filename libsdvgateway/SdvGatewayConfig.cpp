@@ -28,63 +28,6 @@ using aidl::google::sdv::gateway::SdvGatewayStatusCode;
 namespace android::sdv::gateway {
 
 namespace {
-SdvGatewayResult parseAllowedNativePackagenameValue(const Json::Value& jsonValue,
-                                                    std::vector<std::string>* outVector) {
-    if (!jsonValue.isArray()) {
-        return SdvGatewayResult::
-                failure(SdvGatewayStatusCode::INVALID_ARGUMENT,
-                        "allowed_native_packagename should be a map of int to array of string");
-    }
-    for (const Json::Value& packagename : jsonValue) {
-        if (!packagename.isString()) {
-            return SdvGatewayResult::
-                    failure(SdvGatewayStatusCode::INVALID_ARGUMENT,
-                            "allowed_native_packagename should be a map of int to array of string");
-        }
-        if (packagename.asString().empty()) {
-            return SdvGatewayResult::failure(SdvGatewayStatusCode::INVALID_ARGUMENT,
-                                             "allowed_native_packagename should contain a valid "
-                                             "package name");
-        }
-        outVector->push_back(packagename.asString());
-    }
-    return SdvGatewayResult::ok();
-}
-
-SdvGatewayResult parseAllowedNativePackagenameList(
-        const Json::Value& jsonValue, std::map<int, std::vector<std::string>>* outPackagenameMap) {
-    if (!jsonValue.isObject()) {
-        return SdvGatewayResult::failure(SdvGatewayStatusCode::INVALID_ARGUMENT,
-                                         "allowed_native_packagename should be an object");
-    }
-
-    for (const std::string& expectedUid : jsonValue.getMemberNames()) {
-        std::vector<std::string> parsedList;
-        if (expectedUid.empty()) {
-            return SdvGatewayResult::
-                    failure(SdvGatewayStatusCode::INVALID_ARGUMENT,
-                            "allowed_native_packagename should be a map of int to array of string");
-        }
-        int uid = atoi(expectedUid.c_str());
-        if (uid < 0) {
-            return SdvGatewayResult::failure(SdvGatewayStatusCode::INVALID_ARGUMENT,
-                                             "allowed_native_packagename contains invalid UID");
-        }
-        if (outPackagenameMap->find(uid) != outPackagenameMap->end()) {
-            return SdvGatewayResult::
-                    failure(SdvGatewayStatusCode::INVALID_ARGUMENT,
-                            "allowed_native_packagename contains duplicated or invalid UID");
-        }
-        const auto result = parseAllowedNativePackagenameValue(jsonValue[expectedUid], &parsedList);
-        if (!result.isOk()) {
-            return result;
-        }
-        outPackagenameMap->emplace(std::make_pair(uid, std::move(parsedList)));
-    }
-
-    return SdvGatewayResult::ok();
-}
-
 bool parseBoolValue(const Json::Value& jsonValue, const char fieldName[], bool defaultValue) {
     const Json::Value jsonBoolValue = jsonValue[fieldName];
     if (!jsonBoolValue.isBool()) {
@@ -109,24 +52,12 @@ std::optional<SdvGatewayConfig> SdvGatewayConfig::createFromJson(const std::stri
         return std::nullopt;
     }
 
-    const Json::Value& allowedNativePackagenameList =
-            parsedJson[kAllowedNativePackagenameListFieldName];
-    std::map<int, std::vector<std::string>> packagenameMap;
-    auto result = parseAllowedNativePackagenameList(allowedNativePackagenameList, &packagenameMap);
-    if (!result.isOk()) {
-        if (outResult != nullptr) {
-            *outResult = result;
-        }
-        return std::nullopt;
-    }
-
     bool propagateRpcToDataTunnel = parseBoolValue(parsedJson, kPropagateRpcToDataTunnelFieldName,
                                                    /* defaultValue= */ false);
     bool propagateRpcToServiceDiscovery =
             parseBoolValue(parsedJson, kPropagateRpcToServiceDiscoveryFieldName,
                            /* defaultValue= */ false);
-    return SdvGatewayConfig(packagenameMap, propagateRpcToDataTunnel,
-                            propagateRpcToServiceDiscovery);
+    return SdvGatewayConfig(propagateRpcToDataTunnel, propagateRpcToServiceDiscovery);
 }
 
 }  // namespace android::sdv::gateway

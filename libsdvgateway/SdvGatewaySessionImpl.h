@@ -18,7 +18,6 @@
 
 #include "CommStackForGateway.h"
 #include "DataTunnelSubscriptionImpl.h"
-#include "IdentityVerifierImpl.h"
 #include "SdvGatewayContextImpl.h"
 #include "SdvGatewayResult.h"
 
@@ -173,8 +172,6 @@ private:
 
     std::mutex mListenerMutex;
     std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySessionListener> mListener;
-
-    std::shared_ptr<IdentityVerifierImpl> mIdentityVerifier;
 
     SdvGatewayConfig mConfig;
 };

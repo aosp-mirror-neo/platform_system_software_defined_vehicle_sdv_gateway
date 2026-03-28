@@ -26,19 +26,6 @@ namespace android::sdv::gateway {
 
 /**
  * Configs for SdvGateway
- *
- * Example JSON file for schema (with comments)
- * {
- *   // Allowlist for package names can be used by native applications.
- *   "allowed_native_packagename": {
- *      // An integer for the UID of the calling binary
- *      "2902": [
- *          // A single package name, matches exactly com.android.sdv.samples.gateway
- *          "com.android.sdv.samples.gateway"
- *      ]
- *   }
- * }
- *
  */
 class SdvGatewayConfig {
 public:
@@ -49,28 +36,20 @@ public:
     // Creates an empty config.
     SdvGatewayConfig() = default;
 
-    const std::map<int, std::vector<std::string>>& allowedNativePackagename() const {
-        return mAllowedNativePackagenameMap;
-    }
-
     bool shouldPropagateRpcToDataTunnel() const { return mPropagateRpcToDataTunnel; }
 
     bool shouldPropagateRpcToServiceDiscovery() const { return mPropagateRpcToServiceDiscovery; }
 
 private:
-    SdvGatewayConfig(std::map<int, std::vector<std::string>> allowedNativePackagenameMap,
-                     bool propagateRpcToDataTunnel, bool propagateRpcToServiceDiscovery) :
-          mAllowedNativePackagenameMap(std::move(allowedNativePackagenameMap)),
+    SdvGatewayConfig(bool propagateRpcToDataTunnel, bool propagateRpcToServiceDiscovery) :
           mPropagateRpcToDataTunnel(propagateRpcToDataTunnel),
           mPropagateRpcToServiceDiscovery(propagateRpcToServiceDiscovery) {}
 
-    constexpr static char kAllowedNativePackagenameListFieldName[] = "allowed_native_packagename";
     constexpr static char kPropagateRpcToDataTunnelFieldName[] =
             "propagate_rpc_network_changes_to_data_tunnel";
     constexpr static char kPropagateRpcToServiceDiscoveryFieldName[] =
             "propagate_rpc_network_changes_to_service_discovery";
 
-    std::map<int, std::vector<std::string>> mAllowedNativePackagenameMap;
     bool mPropagateRpcToDataTunnel;
     bool mPropagateRpcToServiceDiscovery;
 };
