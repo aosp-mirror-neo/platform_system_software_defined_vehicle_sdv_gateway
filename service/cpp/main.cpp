@@ -19,12 +19,10 @@
 #define LOG_TAG "SdvGateway"
 
 #include <aidl/google/sdv/privileged/gatewaynetworking/CarPowerState.h>
-#include <aidl/google/sdv/vpm/PowerStateReport.h>
 #include <android/binder_process.h>
 #include <log/log.h>
 #include <netinet/in.h>
 
-#include <CarPowerStateReportSupport.h>
 #include <signal.h>
 
 #include <condition_variable>
@@ -33,29 +31,10 @@
 #include <fstream>
 #include <mutex>
 
-// Forward declare the Data Tunnel start/shutdown service functions to avoid having to refactor the
-// Data Tunnel agent src code.
-// TODO: b/374055280 - Refactor the Data Tunnel agent to export relevant includes.
-namespace android::sdv::dt::agent {
-
-int StartService();
-int StartService(in_addr listenAddress);
-int ShutdownService();
-void HandlePowerStateChange(::aidl::google::sdv::vpm::PowerStateReport);
-
-}  // namespace android::sdv::dt::agent
-
 namespace {
 
-using ::android::sdv::gateway::toVpmPowerStateReport;
 using ::google::sdv::gateway::shutdownAllSdvGatewayServices;
 using ::google::sdv::gateway::startAllSdvGatewayServices;
-
-using ::aidl::google::sdv::privileged::gatewaynetworking::CarPowerState;
-
-void handleCarPowerStateChange(CarPowerState newPowerState) {
-    android::sdv::dt::agent::HandlePowerStateChange(toVpmPowerStateReport(newPowerState));
-}
 
 }  // namespace
 
@@ -98,14 +77,7 @@ int main(int /*argc*/, char** /*argv*/) {
     ABinderProcess_setThreadPoolMaxThreadCount(1);
     ABinderProcess_startThreadPool();
 
-    auto dtAgentStartFunc = [](in_addr listenAddress) {
-        if (listenAddress.s_addr == INADDR_ANY) {
-            android::sdv::dt::agent::StartService();
-        } else {
-            android::sdv::dt::agent::StartService(listenAddress);
-        }
-    };
-    startAllSdvGatewayServices(handleCarPowerStateChange, configText, std::move(dtAgentStartFunc));
+    startAllSdvGatewayServices(configText);
 
     // Wait for SIGTERM
     while (true) {
@@ -120,8 +92,7 @@ int main(int /*argc*/, char** /*argv*/) {
     }
 
     // Do graceful shutdown
-    shutdownAllSdvGatewayServices(
-            /* dtAgentShutdownFunc */ []() { android::sdv::dt::agent::ShutdownService(); });
+    shutdownAllSdvGatewayServices();
 
     return EXIT_FAILURE;
 }

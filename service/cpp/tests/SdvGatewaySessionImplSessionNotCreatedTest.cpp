@@ -22,15 +22,11 @@
 #include "SdvGatewayServiceTestBase.h"
 #include "SdvGatewaySessionImpl.h"
 
-#include <aidl/google/sdv/privileged/gatewaynetworking/CarPowerState.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <CarPowerStateReportSupport.h>
-
 namespace {
 using namespace ::android::sdv::gateway::test;
-using ::aidl::google::sdv::privileged::gatewaynetworking::CarPowerState;
 using ::testing::_;
 using ::testing::ByMove;
 using ::testing::DoAll;
@@ -41,23 +37,10 @@ using ::testing::SetArgPointee;
 
 using ::android::sdv::gateway::SdvGatewayConfig;
 
-void handleCarPowerStateChange(CarPowerState /*newPowerState*/) {
-    // No Op: Not under test here
-}
 }  // namespace
 
 namespace android::sdv::gateway {
 namespace test {
-
-TEST_F(SdvGatewayServiceTestBase, ShutdownAllSdvGatewayServicesFailsWhenDtAgentShutdownFuncIsNull) {
-    // Arrange: Given that no agents are running and a bad JSON configuration is provided.
-    std::string badJsonConfigText = "wrong-json";
-
-    // Act: When it is attempted to shutdown the gateway service.
-    // Assert: The process must die.
-    EXPECT_EXIT(google::sdv::gateway::shutdownAllSdvGatewayServices(/* dtAgentStartFunc */ nullptr),
-                testing::ExitedWithCode(1), "");
-}
 
 TEST_F(SdvGatewayServiceTestBase, StartAllSdvGatewayServicesFailsWhenWrongJsonConfigIsProvided) {
     // Arrange: Given that no agents are running and a bad JSON configuration is provided.
@@ -65,61 +48,26 @@ TEST_F(SdvGatewayServiceTestBase, StartAllSdvGatewayServicesFailsWhenWrongJsonCo
 
     // Act: When it is attempted to start the gateway service.
     // Assert: The process must die.
-    EXPECT_EXIT(google::sdv::gateway::
-                        startAllSdvGatewayServices(handleCarPowerStateChange, badJsonConfigText,
-                                                   /* dtAgentStartFunc */ [](in_addr) {}),
-                testing::ExitedWithCode(1), "");
-}
-
-TEST_F(SdvGatewayServiceTestBase, StartAllSdvGatewayServicesFailsWhenDtAgentStartCbIsNull) {
-    // Arrange: Given that the agents are started and a correct JSON configuration is provided.
-    startAgentsExceptDt();
-    auto configText = createValidJsonConfigurationString();
-
-    // Act: When it is attempted to start the gateway service.
-    // Assert: The process must die.
-    EXPECT_EXIT(google::sdv::gateway::startAllSdvGatewayServices(handleCarPowerStateChange,
-                                                                 configText,
-                                                                 /* dtAgentStartFunc */ nullptr),
-                testing::ExitedWithCode(1), "");
-}
-
-TEST_F(SdvGatewayServiceTestBase, StartAllSdvGatewayServicesFailsWhenCarPowerStateCallbackIsNull) {
-    // Arrange: Given that the agents are started and a correct JSON configuration is provided.
-    startAgentsExceptDt();
-    auto configText = createValidJsonConfigurationString();
-
-    // Act: When it is attempted to start the gateway service.
-    // Assert: The process must die.
-    EXPECT_EXIT(google::sdv::gateway::startAllSdvGatewayServices(/*handleCarPowerStateChange*/
-                                                                 nullptr, configText,
-                                                                 [this](in_addr) {
-                                                                     dtAgentStartFunc();
-                                                                 }),
+    EXPECT_EXIT(google::sdv::gateway::startAllSdvGatewayServices(badJsonConfigText),
                 testing::ExitedWithCode(1), "");
 }
 
 TEST_F(SdvGatewayServiceTestBase, StartAllSdvGatewayServicesFailsWhenStartedTwice) {
     // Arrange: Given that the agents are started and a correct JSON configuration is provided.
-    startAgentsExceptDt();
+    startAgents();
     auto configText = createValidJsonConfigurationString();
 
     // Act: When we try start the sdv gateway service twice.
-    google::sdv::gateway::startAllSdvGatewayServices(handleCarPowerStateChange, configText,
-                                                     [this](in_addr) { dtAgentStartFunc(); });
+    google::sdv::gateway::startAllSdvGatewayServices(configText);
 
     // Assert: The process must die.
-    EXPECT_EXIT(google::sdv::gateway::startAllSdvGatewayServices(handleCarPowerStateChange,
-                                                                 configText,
-                                                                 [this](in_addr) {
-                                                                     dtAgentStartFunc();
-                                                                 }),
+    EXPECT_EXIT(google::sdv::gateway::startAllSdvGatewayServices(configText),
                 testing::ExitedWithCode(1), "");
 }
 
 TEST_F(SdvGatewayServiceTestBase, SdvGatewayFailsWhenStartedTwice) {
     // Arrange: Given that the agents are started and a correct JSON configuration is provided.
-    startAgentsExceptDt();
+    startAgents();
     auto configText = createValidJsonConfigurationString();
 
     // And SdvGateway::startService is called
@@ -157,8 +105,7 @@ TEST_F(SdvGatewayServiceTestBase, SdvGatewayStartServiceFailsWhenANullContextIsP
 TEST_F(SdvGatewayServiceTestBase,
        SdvGatewaySessionFailsToGetRpcNetworkHandleWhenNullContextIsGiven) {
     // Arrange: Given that the agents are started.
-    startAgentsExceptDt();
-    dtAgentStartFunc();
+    startAgents();
 
     // And that the gateway session is created with a null context (default arg value in constructor
     // is null).
@@ -176,8 +123,7 @@ TEST_F(SdvGatewayServiceTestBase,
 
 TEST_F(SdvGatewayServiceTestBase, SdvGatewaySessionFailsToSetListenerWhenNullContextIsGiven) {
     // Arrange: Given that the agents are started.
-    startAgentsExceptDt();
-    dtAgentStartFunc();
+    startAgents();
 
     // And that the gateway session is created with a null context (default arg value in constructor
     // is null).

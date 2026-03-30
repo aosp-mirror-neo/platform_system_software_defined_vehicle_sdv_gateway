@@ -78,12 +78,6 @@ public:
     // Returns the config for SDV gateway.
     const SdvGatewayConfig& getSdvGatewayConfig();
 
-    // Sets the callback to be invoked when car power state changed.
-    // This method is for passing related signal to data tunnel agent for service registration.
-    void setOnCarPowerStateChangedCallback(
-            std::function<void(aidl::google::sdv::privileged::gatewaynetworking::CarPowerState)>
-                    callback);
-
     SdvGatewayResult registerNetworkStateListener(
             std::shared_ptr<aidl::google::sdv::privileged::gatewaynetworking::INetworkStateListener>
                     listener);
@@ -98,7 +92,6 @@ private:
     std::set<std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySessionListener>>
             mSessionListeners;
 
-    std::mutex mOnCarPowerStateChangedCallbackMutex;
     std::mutex mNetworkStateListenersMutex;
     std::set<std::shared_ptr<
             aidl::google::sdv::privileged::gatewaynetworking::INetworkStateListener>>

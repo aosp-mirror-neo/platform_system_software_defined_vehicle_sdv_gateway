@@ -40,69 +40,6 @@ namespace {
 using ::android::sdv::gateway::SdvGatewayConfig;
 using ::android::sdv::gateway::SdvGatewayContextImpl;
 using ::android::sdv::gateway::SdvGatewayResult;
-
-// Flag storing if the DT agent was created. This is needed because shutting down the DT agent does
-// not internally check if the service exists.
-static bool gIsDtAgentCreated = false;
-
-const char* NETWORK_INTERFACE_PROPERTY_NAME = "ro.boot.sdv.rpc.interface";
-
-std::string getRpcNetworkInterfaceName() {
-    // We are using the __system_property_find and __system_property_read_callback API (instead of
-    // the android::base::GetProperty C++ API wrapping this internal C APIs) because the C APIs
-    // allow us to differentiate between property does not exist and empty property value.
-    const prop_info* property = __system_property_find(NETWORK_INTERFACE_PROPERTY_NAME);
-    if (property == nullptr) {
-        ALOGE("Unable to find system property %s", NETWORK_INTERFACE_PROPERTY_NAME);
-        return "";
-    }
-
-    // The __system_property_read_callback is a blocking call executed in the calling thread.
-    std::string networkInterfaceName;
-    __system_property_read_callback(
-            property,
-            [](void* cookie, const char*, const char* value, unsigned) {
-                auto networkInterfaceName = reinterpret_cast<std::string*>(cookie);
-                *networkInterfaceName = value;
-            },
-            &networkInterfaceName);
-
-    if (networkInterfaceName.empty()) {
-        ALOGE("Unable to read system property %s", NETWORK_INTERFACE_PROPERTY_NAME);
-    }
-    return networkInterfaceName;
-}
-
-bool getRpcNetworkInterfaceAddress(in_addr* outAddress) {
-    std::string interfaceName = getRpcNetworkInterfaceName();
-    if (interfaceName.empty()) {
-        return false;
-    }
-    if (interfaceName.size() >= IFNAMSIZ) {
-        ALOGE("Invalid network interface name: %s", interfaceName.c_str());
-        return false;
-    }
-
-    // Retrieve the configured interface.
-    struct ifreq ifr = {
-            .ifr_addr.sa_family = AF_INET,
-    };
-    int fd = socket(AF_INET, SOCK_DGRAM, 0);
-    // IFNAMSIZ includes the null terminator. strncpy might not null-terminate if the source
-    // string is as long as the destination. We must ensure null termination to prevent reads
-    // past the end of the buffer by ioctl.
-    strncpy(ifr.ifr_name, interfaceName.c_str(), IFNAMSIZ);
-    ifr.ifr_name[IFNAMSIZ - 1] = '\0';
-    int result = ioctl(fd, SIOCGIFADDR, &ifr);
-    close(fd);
-
-    if (result == 0) {
-        *outAddress = ((struct sockaddr_in*)&ifr.ifr_addr)->sin_addr;
-        return true;
-    }
-    ALOGE("Failed to get IP address for: %s", interfaceName.c_str());
-    return false;
-}
 }  // namespace
 
 std::shared_ptr<SdvGatewayContextImpl> createSdvGatewayContext(const std::string& configText) {
@@ -138,38 +75,12 @@ void startSdvGatewayService(std::shared_ptr<SdvGatewayContextImpl> gatewayContex
     }
 }
 
-void startAllSdvGatewayServices(
-        std::function<void(aidl::google::sdv::privileged::gatewaynetworking::CarPowerState)>
-                powerStateChangedCallback,
-        const std::string& configText, std::function<void(in_addr)> dtAgentStartFunc) {
-    if (powerStateChangedCallback == nullptr) {
-        ALOGE("SdvGateway cannot start if powerStateChangedCallback == null");
-        exit(EXIT_FAILURE);
-    }
-    if (dtAgentStartFunc == nullptr) {
-        ALOGE("SdvGateway cannot start if dtAgentStartFunc == null");
-        exit(EXIT_FAILURE);
-    }
-
+void startAllSdvGatewayServices(const std::string& configText) {
     // Create the context object for the SDV Gateway
     auto gatewayContext = createSdvGatewayContext(configText);
     ALOGI("SdvGateway PrivilegedGatewayNetworking service starting...");
     startPrivilegedGatewayNetworkingService(gatewayContext);
 
-    // Start the Data Tunnel Agent
-    ALOGI("Data Tunnel agent service starting...");
-    in_addr listenAddress = {INADDR_ANY};
-    if (gatewayContext->getSdvGatewayConfig().shouldPropagateRpcToDataTunnel()) {
-        getRpcNetworkInterfaceAddress(&listenAddress);
-    }
-    dtAgentStartFunc(listenAddress);
-    gIsDtAgentCreated = true;
-    ALOGI("Data Tunnel agent service started");
-
-    // The power state changed callback interacts with DT agent. It must be set after DT is created
-    // to avoid a crash since the DT function for handling power state changes assumes that the DT
-    // was started.
-    gatewayContext->setOnCarPowerStateChangedCallback(powerStateChangedCallback);
     gatewayContext->waitForServices();
 
     // Start the SdvGateway service
@@ -178,18 +89,8 @@ void startAllSdvGatewayServices(
     ALOGI("SdvGateway service started");
 }
 
-void shutdownAllSdvGatewayServices(std::function<void()> dtAgentShutdownFunc) {
-    if (dtAgentShutdownFunc == nullptr) {
-        ALOGE("SdvGateway cannot shutdown if dtAgentShutdownFunc == null");
-        exit(EXIT_FAILURE);
-    }
-
+void shutdownAllSdvGatewayServices() {
     SdvGateway::terminateService();
-    if (gIsDtAgentCreated) {
-        ALOGI("Data Tunnel agent service shutting down");
-        dtAgentShutdownFunc();
-        gIsDtAgentCreated = false;
-    }
     PrivilegedGatewayNetworking::terminateService();
 }
 

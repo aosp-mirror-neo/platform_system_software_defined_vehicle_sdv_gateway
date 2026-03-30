@@ -52,7 +52,6 @@ cc_library_static {
     name: "libsdvgateway",
     defaults: ["libsdvgateway@cc_defaults"],
     srcs: [
-        "CarPowerStateReportSupport.cpp",
         "CommStackForGateway.cpp",
         "SdvGatewayContextImpl.cpp",
         "SdvGatewaySessionImpl.cpp",

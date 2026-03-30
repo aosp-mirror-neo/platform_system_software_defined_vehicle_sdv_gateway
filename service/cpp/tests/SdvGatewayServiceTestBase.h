@@ -54,8 +54,7 @@ protected:
     std::shared_ptr<MockAuthzService> mAuthzService;
 
     std::string createValidJsonConfigurationString();
-    void startAgentsExceptDt();
-    void dtAgentStartFunc();
+    void startAgents();
     void startAgentsAndGateway();
     std::shared_ptr<aidl::google::sdv::gateway::ISdvGateway> waitForSdvGateway();
     std::shared_ptr<aidl::google::sdv::privileged::gatewaynetworking::IPrivilegedGatewayNetworking>

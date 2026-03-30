@@ -101,13 +101,6 @@ SdvGatewayResult SdvGatewayContextImpl::getRpcNetworkHandle(int64_t* /*outValue*
 SdvGatewayResult SdvGatewayContextImpl::onCarPowerStateChanged(CarPowerState newState) {
     ALOGI("CarPowerState changed to %" PRId32, newState);
     {
-        std::lock_guard guard(mOnCarPowerStateChangedCallbackMutex);
-        if (mOnCarPowerStateChangedCallback) {
-            mOnCarPowerStateChangedCallback(newState);
-        }
-    }
-    ALOGD("DT finished handling power state change");
-    {
         std::lock_guard guard(mNetworkStateListenersMutex);
         for (const auto& listener : mNetworkStateListeners) {
             listener->onCarPowerStateChanged(newState);
@@ -135,13 +128,6 @@ SdvGatewayResult SdvGatewayContextImpl::registerNetworkStateListener(
 SdvGatewayResult SdvGatewayContextImpl::setNetworkServiceWatcher(
         const ndk::SpAIBinder& /*linkToDeath*/) {
     return SdvGatewayResult::failure(SdvGatewayStatusCode::UNIMPLEMENTED, "Not supported");
-}
-
-void SdvGatewayContextImpl::setOnCarPowerStateChangedCallback(
-        std::function<void(aidl::google::sdv::privileged::gatewaynetworking::CarPowerState)>
-                callback) {
-    std::lock_guard guard(mOnCarPowerStateChangedCallbackMutex);
-    mOnCarPowerStateChangedCallback = callback;
 }
 
 // Returns the config for SDV gateway.

@@ -62,9 +62,6 @@ cc_binary {
         "google.sdv.gateway.xml",
         "google.sdv.privileged.gatewaynetworking.xml",
     ],
-    shared_libs: [
-        "dt_agent_lib",
-    ],
     system_ext_specific: true,
 }
 
@@ -81,9 +78,6 @@ cc_binary {
     defaults: ["sdv_gateway_binary_defaults"],
     cflags: [
         "-DSDV_USE_VENDOR_NETWORK_READY_PROPERTY",
-    ],
-    shared_libs: [
-        "dt_agent_lib_vendor",
     ],
     stem: "sdv_gateway",
     relative_install_path: "subdir/",
@@ -120,11 +114,8 @@ cc_test {
         "libprotobuf-cpp-full",
         "libbinder",
         "libutils",
-        // Below libs are needed due to dt_agent_lib
-        "android.hardware.common.fmq-V1-ndk",
         "libfmq",
         "libgrpc++",
-        "libsdv_dt_core",
         "libsdv_log",
         "libsdv_status",
         "libsdv_status_cpp",
@@ -134,7 +125,6 @@ cc_test {
         "libgmock",
         "mock_data_protos",
         "libfakeservicemanager",
-        "dt_agent_lib",
     ],
     test_suites: [
         "general-tests",

@@ -26,8 +26,6 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <CarPowerStateReportSupport.h>
-
 namespace {
 using namespace ::android::sdv::gateway::test;
 using ::aidl::google::sdv::privileged::gatewaynetworking::CarPowerState;
@@ -60,9 +58,9 @@ TEST_F(SdvGatewayServiceTestBase, PrivilegedGatewayNetworkingFailsToStartWhenANu
 }
 
 TEST_F(SdvGatewayServiceTestBase,
-       PrivilegedGatewayNetworkingGetRpcNetworkInterfaceNameNotSupported) {
-    // Arrange: Given that the agents are started, and a correct JSON configuration is provided.
-    startAgentsExceptDt();
+       PrivilegedGatewayNetworkingFailsToGetRpcNetworkInterfaceNameBeforeWaitForServices) {
+    // Arrange: Given that the agents are started, a correct JSON configuration is provided.
+    startAgents();
     auto configText = createValidJsonConfigurationString();
 
     SdvGatewayResult result;
@@ -88,7 +86,7 @@ TEST_F(SdvGatewayServiceTestBase,
 
 TEST_F(SdvGatewayServiceTestBase, PrivilegedGatewayNetworkingSetRpcNetworkHandleNotSupported) {
     // Arrange: Given that the agents are started, and a correct JSON configuration is provided.
-    startAgentsExceptDt();
+    startAgents();
     auto configText = createValidJsonConfigurationString();
 
     SdvGatewayResult result;
@@ -114,7 +112,7 @@ TEST_F(SdvGatewayServiceTestBase, PrivilegedGatewayNetworkingSetRpcNetworkHandle
 
 TEST_F(SdvGatewayServiceTestBase, PrivilegedGatewayNetworkingSucceedsToCallOnCarPowerStateChanged) {
     // Arrange: Given that the agents are started, a correct JSON configuration is provided.
-    startAgentsExceptDt();
+    startAgents();
     auto configText = createValidJsonConfigurationString();
 
     SdvGatewayResult result;

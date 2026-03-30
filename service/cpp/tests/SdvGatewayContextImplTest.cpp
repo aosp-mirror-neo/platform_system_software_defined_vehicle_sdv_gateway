@@ -255,18 +255,6 @@ TEST_F(SdvGatewayContextImplTest, RemoveRpcNetworkHandleListenerReceivesNoUpdate
     gatewayContext.setRpcNetworkHandle(0x123456abcdefull);
 }
 
-TEST_F(SdvGatewayContextImplTest, OnCarPowerStateChangedInvokesCallback) {
-    MockFunction<void(aidl::google::sdv::privileged::gatewaynetworking::CarPowerState)>
-            carPowerStateChangedCallback;
-    auto gatewayContext = SdvGatewayContextImpl(mGatewayConfig, mCommStack, mPackageManagerProxy);
-    EXPECT_CALL(carPowerStateChangedCallback,
-                Call(aidl::google::sdv::privileged::gatewaynetworking::CarPowerState::ON));
-
-    gatewayContext.setOnCarPowerStateChangedCallback(carPowerStateChangedCallback.AsStdFunction());
-    gatewayContext.onCarPowerStateChanged(
-            aidl::google::sdv::privileged::gatewaynetworking::CarPowerState::ON);
-}
-
 TEST_F(SdvGatewayContextImplTest,
        RegisterNetworkStateListenerInvokesCarPowerStateChangedForSingleVlan) {
     std::shared_ptr<MockNetworkStateListener> mockNetworkStateListener =

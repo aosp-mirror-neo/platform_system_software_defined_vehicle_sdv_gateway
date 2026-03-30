@@ -19,15 +19,12 @@
 #include "SdvGatewayService.h"
 
 #include <aidl/google/sdv/gateway/ISdvGateway.h>
-#include <aidl/google/sdv/privileged/gatewaynetworking/CarPowerState.h>
 #include <android/binder_manager.h>
 #include <android/binder_process.h>
 #include <fakeservicemanager/FakeServiceManager.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <json/json.h>
-
-#include <CarPowerStateReportSupport.h>
 
 #include <chrono>
 #include <string>
@@ -40,7 +37,6 @@ namespace {
 using ::aidl::google::sdv::gateway::ISdvGateway;
 using ::aidl::google::sdv::identity::ProcessIdentifier;
 using ::aidl::google::sdv::identity::ServiceIdentity;
-using ::aidl::google::sdv::privileged::gatewaynetworking::CarPowerState;
 using ::aidl::google::sdv::privileged::gatewaynetworking::IPrivilegedGatewayNetworking;
 using ::testing::_;
 using ::testing::NotNull;
@@ -48,9 +44,6 @@ using ::testing::NotNull;
 sp<FakeServiceManager> gFakeServiceManager;
 std::once_flag gSmOnce;
 
-void handleCarPowerStateChange(CarPowerState /*newPowerState*/) {
-    // No Op: Not under test here
-}
 }  // namespace
 
 /**
@@ -90,7 +83,7 @@ void SdvGatewayServiceTestBase::SetUp() {
 }
 
 void SdvGatewayServiceTestBase::TearDown() {
-    google::sdv::gateway::shutdownAllSdvGatewayServices(/* dtAgentShutdownFunc */ []() {});
+    google::sdv::gateway::shutdownAllSdvGatewayServices();
 }
 
 std::string SdvGatewayServiceTestBase::createValidJsonConfigurationString() {
@@ -108,7 +101,7 @@ std::string SdvGatewayServiceTestBase::createValidJsonConfigurationString() {
     return Json::writeString(jsonBuilder, configJson);
 }
 
-void SdvGatewayServiceTestBase::startAgentsExceptDt() {
+void SdvGatewayServiceTestBase::startAgents() {
     auto addAuthzServiceStatus =
             AServiceManager_addService(mAuthzService->asBinder().get(),
                                        "google.sdv.authz.IAuthzService/default");
@@ -164,9 +157,7 @@ void SdvGatewayServiceTestBase::startAgentsExceptDt() {
                                        "google.sdv.packagemanagerproxy.IPackageManagerProxy/"
                                        "default");
     ASSERT_EQ(addPackageManagerProxyStatus, EX_NONE);
-}
 
-void SdvGatewayServiceTestBase::dtAgentStartFunc() {
     auto addDataTunnelAgentStatus =
             AServiceManager_addService(mDataTunnelAgent->asBinder().get(),
                                        "google.sdv.data_tunnel.IAgentService/default");
@@ -174,10 +165,9 @@ void SdvGatewayServiceTestBase::dtAgentStartFunc() {
 }
 
 void SdvGatewayServiceTestBase::startAgentsAndGateway() {
-    startAgentsExceptDt();
+    startAgents();
     std::string configText = createValidJsonConfigurationString();
-    google::sdv::gateway::startAllSdvGatewayServices(handleCarPowerStateChange, configText,
-                                                     [this](in_addr) { dtAgentStartFunc(); });
+    google::sdv::gateway::startAllSdvGatewayServices(configText);
 }
 
 std::shared_ptr<ISdvGateway> SdvGatewayServiceTestBase::waitForSdvGateway() {
