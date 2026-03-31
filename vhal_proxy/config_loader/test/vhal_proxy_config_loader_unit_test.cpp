@@ -146,7 +146,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenPropFieldIsMis
                         "access": "READ"
                     },
                     "unitName": "sdv-sample-vhal-proxy-proxy-range-remaining",
-                    "packageName": "com.google.sdv.vhal_tests",
+                    "packageName": "com.android.sdv.sample.vhal_tests",
                     "serviceBundleName": "VHALUnitTest"
                     }
                 ]
@@ -307,7 +307,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenAnUnknownDtAct
                         "access": "READ"
                     },
                     "unitName": "sdv-sample-vhal-proxy-proxy-range-remaining",
-                    "packageName": "com.google.sdv.vhal_tests",
+                    "packageName": "com.android.sdv.sample.vhal_tests",
                     "serviceBundleName": "VHALUnitTest"
                     }
                 ]
@@ -391,7 +391,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenNameFieldHasIn
                         "access": "READ"
                     },
                     "unitName": "sdv-sample-vhal-proxy-proxy-range-remaining",
-                    "packageName": "com.google.sdv.vhal_tests",
+                    "packageName": "com.android.sdv.sample.vhal_tests",
                     "serviceBundleName": "VHALUnitTest"
                     }
                 ]
@@ -484,7 +484,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenACyclicDepende
                         "access": "READ"
                     },
                     "unitName": "sdv-sample-vhal-proxy-proxy-range-remaining",
-                    "packageName": "com.google.sdv.vhal_tests",
+                    "packageName": "com.android.sdv.sample.vhal_tests",
                     "serviceBundleName": "VHALUnitTest"
                     }
                 ]
@@ -631,7 +631,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenAreaIdFieldIsM
                         "access": "READ"
                     },
                     "unitName": "sdv-sample-vhal-proxy-proxy-range-remaining",
-                    "packageName": "com.google.sdv.vhal_tests",
+                    "packageName": "com.android.sdv.sample.vhal_tests",
                     "serviceBundleName": "VHALUnitTest"
                     }
                 ]
@@ -704,7 +704,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigFailsWhenMessageMapping
                         "access": "READ"
                     },
                     "unitName": "sdv-sample-vhal-proxy-proxy-range-remaining",
-                    "packageName": "com.google.sdv.vhal_tests",
+                    "packageName": "com.android.sdv.sample.vhal_tests",
                     "serviceBundleName": "VHALUnitTest"
                     }
                 ]
@@ -785,7 +785,7 @@ TEST_F(VhalProxyConfigLoaderUnitTest, LoadVhalProxyConfigWhenUnitTypeIsMalformed
                         "access": "READ"
                     },
                     "unitName": "sdv-sample-vhal-proxy-proxy-range-remaining",
-                    "packageName": "com.google.sdv.vhal_tests",
+                    "packageName": "com.android.sdv.sample.vhal_tests",
                     "serviceBundleName": "VHALUnitTest"
                     }
                 ]
