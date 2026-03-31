@@ -92,7 +92,7 @@
             ]
           },
           "unitName": "sdv-sample-vhal-proxy-proxy-range-remaining",
-          "packageName": "com.google.sdv.vhal_tests",
+          "packageName": "com.android.sdv.sample.vhal_tests",
           "serviceBundleName": "VHALUnitTest"
         }
       ]

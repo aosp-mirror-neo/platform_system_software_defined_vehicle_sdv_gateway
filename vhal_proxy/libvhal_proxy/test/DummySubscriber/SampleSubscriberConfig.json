@@ -66,7 +66,7 @@
             ]
           },
           "unitName": "sdv-sample-vhal-property-first",
-          "packageName": "com.google.sdv.vhal_tests",
+          "packageName": "com.android.sdv.sample.vhal_tests",
           "serviceBundleName": "VHALUnitTest"
         },
         {
@@ -85,7 +85,7 @@
             ]
           },
           "unitName": "sdv-sample-vhal-property-second",
-          "packageName": "com.google.sdv.vhal_tests",
+          "packageName": "com.android.sdv.sample.vhal_tests",
           "serviceBundleName": "VHALUnitTest"
         }
       ]

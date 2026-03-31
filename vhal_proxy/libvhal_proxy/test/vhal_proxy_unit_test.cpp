@@ -217,7 +217,7 @@ void VhalProxyUnitTest::SetField(char* dest_field, const std::string& value, siz
 const std::string VhalProxyUnitTest::kDefaultConfigDir = android::base::GetExecutableDirectory();
 
 const std::string VhalProxyUnitTest::kSdvVmName = "";
-const std::string VhalProxyUnitTest::kPackageName = "com.google.sdv.vhal_tests";
+const std::string VhalProxyUnitTest::kPackageName = "com.android.sdv.sample.vhal_tests";
 const std::string VhalProxyUnitTest::kServiceBundleName = "VHALUnitTest";
 const std::string VhalProxyUnitTest::kServiceUnitName =
         "sdv-sample-vhal-proxy-proxy-range-remaining";
