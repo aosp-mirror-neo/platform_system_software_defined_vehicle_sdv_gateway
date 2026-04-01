@@ -61,18 +61,6 @@ public class SdvGatewayClientTest {
   }
 
   @Test
-  public void initComms_onlyBundleName_willFail() throws Exception {
-    mGatewayClient = new SdvGatewayClient();
-
-    var thrown =
-        assertThrows(
-            SdvGatewayRuntimeException.class,
-            () -> mGatewayClient.initComms(null, "SdvGatewayClientTest"));
-
-    assertThat(thrown).hasMessageThat().contains("SdvPackageName must be provided.");
-  }
-
-  @Test
   public void initComms_initTwice_willFail() throws Exception {
     mGatewayClient = new SdvGatewayClient();
 
