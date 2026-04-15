@@ -21,7 +21,6 @@
 #include "ConversionJni.h"
 #include "libsdvgatewayclient.h"
 
-#include <aidl/google/sdv/gateway/IDataTunnelPublication.h>
 #include <aidl/google/sdv/gateway/ISdvGatewaySession.h>
 #include <aidl/google/sdv/gateway/SdvGatewayStatusCode.h>
 #include <aidl/google/sdv/gateway/data_tunnel/ClientDescriptor.h>
@@ -49,7 +48,6 @@
 namespace android::sdv::gateway::client {
 
 namespace {
-using aidl::google::sdv::gateway::IDataTunnelPublication;
 using aidl::google::sdv::gateway::ISdvGatewaySession;
 using aidl::google::sdv::gateway::SdvGatewayStatusCode;
 using aidl::google::sdv::gateway::data_tunnel::ClientDescriptor;

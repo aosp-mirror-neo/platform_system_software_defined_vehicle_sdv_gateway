@@ -17,7 +17,6 @@
 #include "MockAuthzService.h"
 #include "MockCertificateAuthority.h"
 #include "MockDataTunnelAgentService.h"
-#include "MockDataTunnelPublication.h"
 #include "MockSdvGatewaySession.h"
 #include "MockServiceDiscoveryAgent.h"
 #include "MockServiceRegistrationAgent.h"
@@ -66,7 +65,11 @@ using aidl::google::sdv::gateway::service_discovery::ServerUnitMetadata;
 using aidl::google::sdv::gateway::service_discovery::UnitType;
 using aidl::google::sdv::identity::ServiceFqin;
 using aidl::google::sdv::identity::ServiceIdentity;
+using aidl::google::sdv::identity::UnitIdentifier;
 using aidl::google::sdv::service_discovery::common::RegistrationToken;
+using aidl::google::sdv::service_discovery::discovery::IServiceUnitFetchListener;
+using aidl::google::sdv::service_discovery::discovery::ServiceUnitDefinition;
+using aidl::google::sdv::service_discovery::discovery::UnitNameParameters;
 using android::sdv::dt::core::CommChannel;
 using android::sdv::dt::core::InvalidTopicId;
 using android::sdv::gateway::test::MockDataTunnelAgentService;
@@ -153,7 +156,7 @@ TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenAidlInitCommsCal
     EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
             .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
                     ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock initComms AIDL error")));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_)).Times(0);
+    EXPECT_CALL(*mDataTunnelAgent, Connect(_, _)).Times(0);
 
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
     ASDVGateway_InitCommsParams_t params = kInitCommsParams;
@@ -243,13 +246,6 @@ TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenDataTunnelAgentF
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
     EXPECT_CALL(*mSessionService, dataTunnelAgent(_))
             .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
                     ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock error")));
@@ -272,13 +268,6 @@ TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenDataTunnelAgentR
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
     EXPECT_CALL(*mSessionService, dataTunnelAgent(_)).WillOnce(Return(ScopedAStatus::ok()));
 
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
@@ -300,15 +289,19 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
     EXPECT_CALL(*mSessionService, dataTunnelAgent(_))
             .WillOnce(DoAll(SetArgPointee<0>(mDataTunnelAgent), Return(ScopedAStatus::ok())));
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, serviceRegistrationAgent(_))
             .WillOnce(Return(ScopedAStatus::ok()));
 
@@ -330,15 +323,19 @@ TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenServiceRegistrat
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
     EXPECT_CALL(*mSessionService, dataTunnelAgent(_))
             .WillOnce(DoAll(SetArgPointee<0>(mDataTunnelAgent), Return(ScopedAStatus::ok())));
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, serviceRegistrationAgent(_))
             .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
                     ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock error")));
@@ -373,8 +370,7 @@ TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenOwnIdentityCallF
                  "Status(-8, EX_SERVICE_SPECIFIC): '16: Mock ownServiceIdentity AIDL error'");
 }
 
-TEST_F(SdvGatewayInitClientAndCommsTest,
-       InitCommsShouldFailWhenTakeOwnershipOfClientDescriptorCallSucceedsButContainsNoFDs) {
+TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenConnectSucceedsButContainsNoFDs) {
     EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
             .WillOnce(Return(ScopedAStatus::ok()));
     EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
@@ -383,7 +379,9 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
+    EXPECT_CALL(*mSessionService, dataTunnelAgent(_))
+            .WillOnce(DoAll(SetArgPointee<0>(mDataTunnelAgent), Return(ScopedAStatus::ok())));
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
             .WillOnce(Return(ScopedAStatus::ok()));
 
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
@@ -392,11 +390,10 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
 
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
     ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_STREQ(mStatus.errorMessage, "Comm channel is in a bad state");
+    ASSERT_STREQ(mStatus.errorMessage, "comm_pipe_handle.size() != 2");
 }
 
-TEST_F(SdvGatewayInitClientAndCommsTest,
-       InitCommsShouldFailWhenTakeOwnershipOfClientDescriptorCallFails) {
+TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenConnectCallFails) {
     EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
             .WillOnce(Return(ScopedAStatus::ok()));
     EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
@@ -405,10 +402,9 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
             .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED,
-                    "Mock takeOwnershipOfClientDescriptor AIDL error")));
+                    ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock Connect AIDL error")));
 
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
     ASDVGateway_InitCommsParams_t params = kInitCommsParams;
@@ -417,8 +413,7 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
     ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
     ASSERT_STREQ(mStatus.errorMessage,
-                 "Status(-8, EX_SERVICE_SPECIFIC): '16: Mock takeOwnershipOfClientDescriptor AIDL "
-                 "error'");
+                 "Status(-8, EX_SERVICE_SPECIFIC): '16: Mock Connect AIDL error'");
 }
 
 TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenRpcCredentialsConfigCallFails) {
@@ -430,13 +425,17 @@ TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenRpcCredentialsCo
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
             .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
                     ASDVGateway_StatusCode_UNAUTHENTICATED,
@@ -461,13 +460,17 @@ TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldSucceedWhenSessionCallsS
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
             .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
                 outRpcCredentialsConfigResult->useInsecureRpc = true;
@@ -496,13 +499,17 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
             .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
                 outRpcCredentialsConfigResult->useInsecureRpc = false;
@@ -534,13 +541,17 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
             .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
                 outRpcCredentialsConfigResult->useInsecureRpc = false;
@@ -570,13 +581,17 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
             .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
                 outRpcCredentialsConfigResult->useInsecureRpc = false;
@@ -610,13 +625,17 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
             .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
                 outRpcCredentialsConfigResult->useInsecureRpc = false;
@@ -658,13 +677,17 @@ TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldReturnErrorWhenFailedToS
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
             .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
                 outRpcCredentialsConfigResult->useInsecureRpc = true;
@@ -695,13 +718,17 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
             .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
                 outRpcCredentialsConfigResult->useInsecureRpc = true;
@@ -744,13 +771,17 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
             .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
                 outRpcCredentialsConfigResult->useInsecureRpc = true;
@@ -792,13 +823,17 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
             .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
                 outRpcCredentialsConfigResult->useInsecureRpc = true;
@@ -1351,25 +1386,48 @@ TEST_F(SdvGatewayClientTest, VerifyRpcClientAuthorizationReturnsErrorWhenAuthzSe
     ASSERT_THAT(mStatus.errorMessage, HasSubstr("Mock error"));
 }
 
-TEST_F(SdvGatewayClientTest, SubscribeToPublicationByNameShouldSucceedWhenSessionCallSucceeds) {
-    auto publication = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    EXPECT_CALL(*mSessionService,
-                subscribeToPublicationByName(Eq(SubscribeToPublicationByNameParams{
-                                                     .sdvVmName = "vm1",
-                                                     .sdvPackageName = "test.package.impl.name",
-                                                     .serviceBundleName = "TestBundleImpl",
-                                                     .serviceUnitName = "GrpcServerImpl",
-                                             }),
-                                             _))
-            .WillOnce(DoAll(SetArgPointee<1>(publication), Return(ScopedAStatus::ok())));
+TEST_F(SdvGatewayClientTest, SubscribeToPublicationByNameShouldSucceed) {
+    const std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
+            .identity =
+                    ServiceIdentity{
+                            .name =
+                                    ServiceFqin{
+                                            .sdvVmName = "vm1",
+                                            .sdvPackageName = "test.package.impl.name",
+                                            .serviceBundleName = "TestBundleImpl",
+                                            .serviceInstanceName = "default",
+                                    },
+                    },
+            .serviceUnitName = "DtPubImpl",
+    }};
+
+    EXPECT_CALL(*mServiceDiscoveryAgent,
+                fetchServiceUnitsByName(Eq(UnitNameParameters{
+                                                .sdvVmName = std::make_optional("vm1"),
+                                                .sdvPackageName = "test.package.impl.name",
+                                                .serviceBundleName = "TestBundleImpl",
+                                                .unitName = "DtPubImpl",
+                                        }),
+                                        _))
+            .WillOnce([services](const UnitNameParameters&,
+                                 const std::shared_ptr<IServiceUnitFetchListener>& listener) {
+                listener->onServiceUnitFound(services);
+                return ScopedAStatus::ok();
+            });
+
     auto mq = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq = mq.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq->dupeDesc();
+    EXPECT_CALL(*mDataTunnelAgent,
+                SubscribeToPublication(Eq(UnitIdentifier{
+                                               .service_identity = services[0].identity,
+                                               .unit_name = "DtPubImpl",
+                                       }),
+                                       _))
+            .WillOnce([&](const UnitIdentifier&,
+                          CommPublicationDescriptor* outPublicationDescriptor) {
+                outPublicationDescriptor->publication_id = kPublicationId;
+                outPublicationDescriptor->message_size = kMessageSizeBytes;
+                outPublicationDescriptor->message_count = kMessageCount;
+                outPublicationDescriptor->mq_desc = mq->dupeDesc();
                 return ScopedAStatus::ok();
             });
 
@@ -1377,7 +1435,7 @@ TEST_F(SdvGatewayClientTest, SubscribeToPublicationByNameShouldSucceedWhenSessio
             .sdvVmName = "vm1",
             .packageName = "test.package.impl.name",
             .serviceBundleName = "TestBundleImpl",
-            .serviceUnitName = "GrpcServerImpl",
+            .serviceUnitName = "DtPubImpl",
     };
     ASDVGateway_PublicationMetadata_t publicationMetadata;
     const auto returnStatusCode =
@@ -1403,32 +1461,57 @@ TEST_F(SdvGatewayClientTest, SubscribeToPublicationByNameShouldSucceedWhenSessio
 
 TEST_F(SdvGatewayClientTest,
        SubscribeToPublicationByNameShouldNotEnableDtNotificationIfSubscriptionCallbackIsNull) {
-    auto publication = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    EXPECT_CALL(*mSessionService,
-                subscribeToPublicationByName(Eq(SubscribeToPublicationByNameParams{
-                                                     .sdvVmName = "vm1",
-                                                     .sdvPackageName = "test.package.impl.name",
-                                                     .serviceBundleName = "TestBundleImpl",
-                                                     .serviceUnitName = "GrpcServerImpl",
-                                             }),
-                                             _))
-            .WillOnce(DoAll(SetArgPointee<1>(publication), Return(ScopedAStatus::ok())));
+    std::vector<ServiceUnitDefinition> services{
+            ServiceUnitDefinition{
+                    .identity =
+                            ServiceIdentity{
+                                    .name =
+                                            ServiceFqin{
+                                                    .sdvVmName = "vm1",
+                                                    .sdvPackageName = "test.package",
+                                                    .serviceBundleName = "TestBundle",
+                                                    .serviceInstanceName = "default",
+                                            },
+                            },
+                    .serviceUnitName = "DtPubImpl",
+            },
+    };
+
+    EXPECT_CALL(*mServiceDiscoveryAgent,
+                fetchServiceUnitsByName(Eq(UnitNameParameters{
+                                                .sdvVmName = std::make_optional("vm1"),
+                                                .sdvPackageName = "test.package",
+                                                .serviceBundleName = "TestBundle",
+                                                .unitName = "DtPubImpl",
+                                        }),
+                                        _))
+            .WillOnce([services](const UnitNameParameters&,
+                                 const std::shared_ptr<IServiceUnitFetchListener>& listener) {
+                listener->onServiceUnitFound(services);
+                return ScopedAStatus::ok();
+            });
+
     auto mq = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq = mq.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq->dupeDesc();
+    EXPECT_CALL(*mDataTunnelAgent,
+                SubscribeToPublication(Eq(UnitIdentifier{
+                                               .service_identity = services[0].identity,
+                                               .unit_name = "DtPubImpl",
+                                       }),
+                                       _))
+            .WillOnce([&](const UnitIdentifier&,
+                          CommPublicationDescriptor* outPublicationDescriptor) {
+                outPublicationDescriptor->publication_id = kPublicationId;
+                outPublicationDescriptor->message_size = kMessageSizeBytes;
+                outPublicationDescriptor->message_count = kMessageCount;
+                outPublicationDescriptor->mq_desc = mq->dupeDesc();
                 return ScopedAStatus::ok();
             });
 
     ASDVGateway_SubscribeToPublicationByNameParams_t params{
             .sdvVmName = "vm1",
-            .packageName = "test.package.impl.name",
-            .serviceBundleName = "TestBundleImpl",
-            .serviceUnitName = "GrpcServerImpl",
+            .packageName = "test.package",
+            .serviceBundleName = "TestBundle",
+            .serviceUnitName = "DtPubImpl",
     };
     ASDVGateway_PublicationMetadata_t publicationMetadata;
     auto returnStatusCode =
@@ -1451,24 +1534,50 @@ TEST_F(SdvGatewayClientTest,
 
 TEST_F(SdvGatewayClientTest,
        SettingNotificationCallbackTogglesDtNotificationDependingOnCallbackNullness) {
-    auto publication = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    EXPECT_CALL(*mSessionService,
-                subscribeToPublicationByName(Eq(SubscribeToPublicationByNameParams{
-                                                     .sdvVmName = "vm1",
-                                                     .sdvPackageName = "test.package.impl.name",
-                                                     .serviceBundleName = "TestBundleImpl",
-                                                     .serviceUnitName = "GrpcServerImpl",
-                                             }),
-                                             _))
-            .WillOnce(DoAll(SetArgPointee<1>(publication), Return(ScopedAStatus::ok())));
+    std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
+            .identity =
+                    ServiceIdentity{
+                            .name =
+                                    ServiceFqin{
+                                            .sdvVmName = "vm1",
+                                            .sdvPackageName = "test.package.impl.name",
+                                            .serviceBundleName = "TestBundleImpl",
+                                            .serviceInstanceName = "default",
+                                    },
+                    },
+            .serviceUnitName = "GrpcServerImpl",
+    }};
+
+    EXPECT_CALL(*mServiceDiscoveryAgent,
+                fetchServiceUnitsByName(Eq(UnitNameParameters{
+                                                .sdvVmName = "vm1",
+                                                .sdvPackageName = "test.package."
+                                                                  "impl.name",
+                                                .serviceBundleName = "TestBundleImp"
+                                                                     "l",
+                                                .unitName = "GrpcServerImp"
+                                                            "l",
+                                        }),
+                                        _))
+            .WillOnce([services](const UnitNameParameters&,
+                                 const std::shared_ptr<IServiceUnitFetchListener>& listener) {
+                listener->onServiceUnitFound(services);
+                return ScopedAStatus::ok();
+            });
+
     auto mq = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq = mq.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq->dupeDesc();
+    EXPECT_CALL(*mDataTunnelAgent,
+                SubscribeToPublication(Eq(UnitIdentifier{
+                                               .service_identity = services[0].identity,
+                                               .unit_name = "GrpcServerImpl",
+                                       }),
+                                       _))
+            .WillOnce([&](const UnitIdentifier&,
+                          CommPublicationDescriptor* outPublicationDescriptor) {
+                outPublicationDescriptor->publication_id = kPublicationId;
+                outPublicationDescriptor->message_size = kMessageSizeBytes;
+                outPublicationDescriptor->message_count = kMessageCount;
+                outPublicationDescriptor->mq_desc = mq->dupeDesc();
                 return ScopedAStatus::ok();
             });
 
@@ -1518,17 +1627,50 @@ TEST_F(SdvGatewayClientTest,
 
 TEST_F(SdvGatewayClientTest,
        SubscribeToPublicationByNameShouldReceiveNotificationInstantlyWhenNoOptionsAreSet) {
-    auto publication = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    EXPECT_CALL(*mSessionService, subscribeToPublicationByName(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(publication), Return(ScopedAStatus::ok())));
+    std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
+            .identity =
+                    ServiceIdentity{
+                            .name =
+                                    ServiceFqin{
+                                            .sdvVmName = "vm1",
+                                            .sdvPackageName = "test.package.impl.name",
+                                            .serviceBundleName = "TestBundleImpl",
+                                            .serviceInstanceName = "default",
+                                    },
+                    },
+            .serviceUnitName = "GrpcServerImpl",
+    }};
+
+    EXPECT_CALL(*mServiceDiscoveryAgent,
+                fetchServiceUnitsByName(Eq(UnitNameParameters{
+                                                .sdvVmName = "vm1",
+                                                .sdvPackageName = "test.package."
+                                                                  "impl.name",
+                                                .serviceBundleName = "TestBundleImp"
+                                                                     "l",
+                                                .unitName = "GrpcServerImp"
+                                                            "l",
+                                        }),
+                                        _))
+            .WillOnce([services](const UnitNameParameters&,
+                                 const std::shared_ptr<IServiceUnitFetchListener>& listener) {
+                listener->onServiceUnitFound(services);
+                return ScopedAStatus::ok();
+            });
+
     auto mq = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq = mq.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq->dupeDesc();
+    EXPECT_CALL(*mDataTunnelAgent,
+                SubscribeToPublication(Eq(UnitIdentifier{
+                                               .service_identity = services[0].identity,
+                                               .unit_name = "GrpcServerImpl",
+                                       }),
+                                       _))
+            .WillOnce([&](const UnitIdentifier&,
+                          CommPublicationDescriptor* outPublicationDescriptor) {
+                outPublicationDescriptor->publication_id = kPublicationId;
+                outPublicationDescriptor->message_size = kMessageSizeBytes;
+                outPublicationDescriptor->message_count = kMessageCount;
+                outPublicationDescriptor->mq_desc = mq->dupeDesc();
                 return ScopedAStatus::ok();
             });
 
@@ -1567,17 +1709,50 @@ TEST_F(SdvGatewayClientTest,
 
 TEST_F(SdvGatewayClientTest,
        SubscribeToPublicationByNameShouldReceive2ndNotificationWithDelayIntervalOfMinInterval) {
-    auto publication = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    EXPECT_CALL(*mSessionService, subscribeToPublicationByName(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(publication), Return(ScopedAStatus::ok())));
+    std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
+            .identity =
+                    ServiceIdentity{
+                            .name =
+                                    ServiceFqin{
+                                            .sdvVmName = "vm1",
+                                            .sdvPackageName = "test.package.impl.name",
+                                            .serviceBundleName = "TestBundleImpl",
+                                            .serviceInstanceName = "default",
+                                    },
+                    },
+            .serviceUnitName = "GrpcServerImpl",
+    }};
+
+    EXPECT_CALL(*mServiceDiscoveryAgent,
+                fetchServiceUnitsByName(Eq(UnitNameParameters{
+                                                .sdvVmName = "vm1",
+                                                .sdvPackageName = "test.package."
+                                                                  "impl.name",
+                                                .serviceBundleName = "TestBundleImp"
+                                                                     "l",
+                                                .unitName = "GrpcServerImp"
+                                                            "l",
+                                        }),
+                                        _))
+            .WillOnce([services](const UnitNameParameters&,
+                                 const std::shared_ptr<IServiceUnitFetchListener>& listener) {
+                listener->onServiceUnitFound(services);
+                return ScopedAStatus::ok();
+            });
+
     auto mq = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq = mq.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq->dupeDesc();
+    EXPECT_CALL(*mDataTunnelAgent,
+                SubscribeToPublication(Eq(UnitIdentifier{
+                                               .service_identity = services[0].identity,
+                                               .unit_name = "GrpcServerImpl",
+                                       }),
+                                       _))
+            .WillOnce([&](const UnitIdentifier&,
+                          CommPublicationDescriptor* outPublicationDescriptor) {
+                outPublicationDescriptor->publication_id = kPublicationId;
+                outPublicationDescriptor->message_size = kMessageSizeBytes;
+                outPublicationDescriptor->message_count = kMessageCount;
+                outPublicationDescriptor->mq_desc = mq->dupeDesc();
                 return ScopedAStatus::ok();
             });
 
@@ -1616,17 +1791,50 @@ TEST_F(SdvGatewayClientTest,
 
 TEST_F(SdvGatewayClientTest,
        SubscribeToPublicationByNameShouldInstantlyNotifyAfterMinIntervalExited) {
-    auto publication = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    EXPECT_CALL(*mSessionService, subscribeToPublicationByName(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(publication), Return(ScopedAStatus::ok())));
+    std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
+            .identity =
+                    ServiceIdentity{
+                            .name =
+                                    ServiceFqin{
+                                            .sdvVmName = "vm1",
+                                            .sdvPackageName = "test.package.impl.name",
+                                            .serviceBundleName = "TestBundleImpl",
+                                            .serviceInstanceName = "default",
+                                    },
+                    },
+            .serviceUnitName = "GrpcServerImpl",
+    }};
+
+    EXPECT_CALL(*mServiceDiscoveryAgent,
+                fetchServiceUnitsByName(Eq(UnitNameParameters{
+                                                .sdvVmName = "vm1",
+                                                .sdvPackageName = "test.package."
+                                                                  "impl.name",
+                                                .serviceBundleName = "TestBundleImp"
+                                                                     "l",
+                                                .unitName = "GrpcServerImp"
+                                                            "l",
+                                        }),
+                                        _))
+            .WillOnce([services](const UnitNameParameters&,
+                                 const std::shared_ptr<IServiceUnitFetchListener>& listener) {
+                listener->onServiceUnitFound(services);
+                return ScopedAStatus::ok();
+            });
+
     auto mq = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq = mq.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq->dupeDesc();
+    EXPECT_CALL(*mDataTunnelAgent,
+                SubscribeToPublication(Eq(UnitIdentifier{
+                                               .service_identity = services[0].identity,
+                                               .unit_name = "GrpcServerImpl",
+                                       }),
+                                       _))
+            .WillOnce([&](const UnitIdentifier&,
+                          CommPublicationDescriptor* outPublicationDescriptor) {
+                outPublicationDescriptor->publication_id = kPublicationId;
+                outPublicationDescriptor->message_size = kMessageSizeBytes;
+                outPublicationDescriptor->message_count = kMessageCount;
+                outPublicationDescriptor->mq_desc = mq->dupeDesc();
                 return ScopedAStatus::ok();
             });
 
@@ -1677,40 +1885,60 @@ TEST_F(SdvGatewayClientTest,
 
 TEST_F(SdvGatewayClientTest,
        SubscribeToPublicationByNameShouldReceiveNotificationWithDelayIntervalOfMinIntervalOfEachSubscription) {
-    auto publication1 = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    auto publication2 = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    bool firstCall = true;
-    EXPECT_CALL(*mSessionService, subscribeToPublicationByName(_, _))
+    std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
+            .identity =
+                    ServiceIdentity{
+                            .name =
+                                    ServiceFqin{
+                                            .sdvVmName = "vm1",
+                                            .sdvPackageName = "test.package.impl.name",
+                                            .serviceBundleName = "TestBundleImpl",
+                                            .serviceInstanceName = "default",
+                                    },
+                    },
+            .serviceUnitName = "GrpcServerImpl",
+    }};
+
+    EXPECT_CALL(*mServiceDiscoveryAgent,
+                fetchServiceUnitsByName(Eq(UnitNameParameters{
+                                                .sdvVmName = "vm1",
+                                                .sdvPackageName = "test.package."
+                                                                  "impl.name",
+                                                .serviceBundleName = "TestBundleImp"
+                                                                     "l",
+                                                .unitName = "GrpcServerImp"
+                                                            "l",
+                                        }),
+                                        _))
             .Times(2)
-            .WillRepeatedly([p1 = publication1, p2 = publication2,
-                             &firstCall](const SubscribeToPublicationByNameParams&,
-                                         std::shared_ptr<IDataTunnelPublication>* outPublication) {
+            .WillRepeatedly([services](const UnitNameParameters&,
+                                       const std::shared_ptr<IServiceUnitFetchListener>& listener) {
+                listener->onServiceUnitFound(services);
+                return ScopedAStatus::ok();
+            });
+
+    auto mq1 = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
+    auto mq2 = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
+    bool firstCall = true;
+    EXPECT_CALL(*mDataTunnelAgent,
+                SubscribeToPublication(Eq(UnitIdentifier{
+                                               .service_identity = services[0].identity,
+                                               .unit_name = "GrpcServerImpl",
+                                       }),
+                                       _))
+            .Times(2)
+            .WillRepeatedly([&](const UnitIdentifier&,
+                                CommPublicationDescriptor* outPublicationDescriptor) {
                 if (firstCall) {
-                    *outPublication = p1;
+                    outPublicationDescriptor->publication_id = kPublicationId;
+                    outPublicationDescriptor->mq_desc = mq1->dupeDesc();
                     firstCall = false;
                 } else {
-                    *outPublication = p2;
+                    outPublicationDescriptor->publication_id = kPublicationTwoId;
+                    outPublicationDescriptor->mq_desc = mq2->dupeDesc();
                 }
-                return ScopedAStatus::ok();
-            });
-    auto mq1 = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication1, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq1 = mq1.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq1->dupeDesc();
-                return ScopedAStatus::ok();
-            });
-    auto mq2 = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication2, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq2 = mq2.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationTwoId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq2->dupeDesc();
+                outPublicationDescriptor->message_size = kMessageSizeBytes;
+                outPublicationDescriptor->message_count = kMessageCount;
                 return ScopedAStatus::ok();
             });
 
@@ -1786,40 +2014,60 @@ TEST_F(SdvGatewayClientTest,
 
 TEST_F(SdvGatewayClientTest,
        SubscribeToPublicationByNameShouldReceiveBothInstantAndNotificationWithDelayIntervalOfMinInterval) {
-    auto publication1 = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    auto publication2 = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    bool firstCall = true;
-    EXPECT_CALL(*mSessionService, subscribeToPublicationByName(_, _))
+    std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
+            .identity =
+                    ServiceIdentity{
+                            .name =
+                                    ServiceFqin{
+                                            .sdvVmName = "vm1",
+                                            .sdvPackageName = "test.package.impl.name",
+                                            .serviceBundleName = "TestBundleImpl",
+                                            .serviceInstanceName = "default",
+                                    },
+                    },
+            .serviceUnitName = "GrpcServerImpl",
+    }};
+
+    EXPECT_CALL(*mServiceDiscoveryAgent,
+                fetchServiceUnitsByName(Eq(UnitNameParameters{
+                                                .sdvVmName = "vm1",
+                                                .sdvPackageName = "test.package."
+                                                                  "impl.name",
+                                                .serviceBundleName = "TestBundleImp"
+                                                                     "l",
+                                                .unitName = "GrpcServerImp"
+                                                            "l",
+                                        }),
+                                        _))
             .Times(2)
-            .WillRepeatedly([p1 = publication1, p2 = publication2,
-                             &firstCall](const SubscribeToPublicationByNameParams&,
-                                         std::shared_ptr<IDataTunnelPublication>* outPublication) {
+            .WillRepeatedly([services](const UnitNameParameters&,
+                                       const std::shared_ptr<IServiceUnitFetchListener>& listener) {
+                listener->onServiceUnitFound(services);
+                return ScopedAStatus::ok();
+            });
+
+    auto mq1 = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
+    auto mq2 = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
+    bool firstCall = true;
+    EXPECT_CALL(*mDataTunnelAgent,
+                SubscribeToPublication(Eq(UnitIdentifier{
+                                               .service_identity = services[0].identity,
+                                               .unit_name = "GrpcServerImpl",
+                                       }),
+                                       _))
+            .Times(2)
+            .WillRepeatedly([&](const UnitIdentifier&,
+                                CommPublicationDescriptor* outPublicationDescriptor) {
                 if (firstCall) {
-                    *outPublication = p1;
+                    outPublicationDescriptor->publication_id = kPublicationId;
+                    outPublicationDescriptor->mq_desc = mq1->dupeDesc();
                     firstCall = false;
                 } else {
-                    *outPublication = p2;
+                    outPublicationDescriptor->publication_id = kPublicationTwoId;
+                    outPublicationDescriptor->mq_desc = mq2->dupeDesc();
                 }
-                return ScopedAStatus::ok();
-            });
-    auto mq1 = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication1, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq1 = mq1.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq1->dupeDesc();
-                return ScopedAStatus::ok();
-            });
-    auto mq2 = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication2, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq2 = mq2.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationTwoId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq2->dupeDesc();
+                outPublicationDescriptor->message_size = kMessageSizeBytes;
+                outPublicationDescriptor->message_count = kMessageCount;
                 return ScopedAStatus::ok();
             });
 
@@ -1928,7 +2176,7 @@ TEST_F(SdvGatewayClientTest, SubscribeToPublicationByNameShouldReturnErrorWhenMe
     ASSERT_STREQ(mStatus.errorMessage, "outPublicationMetadata is null");
 }
 TEST_F(SdvGatewayClientTest, SubscribeToPublicationByNameShouldReturnErrorWhenUnderlyingCallFails) {
-    EXPECT_CALL(*mSessionService, subscribeToPublicationByName(_, _))
+    EXPECT_CALL(*mServiceDiscoveryAgent, fetchServiceUnitsByName(_, _))
             .WillOnce(Return(ByMove(ScopedAStatus::fromServiceSpecificErrorWithMessage(
                     ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock error"))));
 
@@ -1962,17 +2210,50 @@ TEST_F(SdvGatewayClientTest, UnsubscribeFromPublicationShouldFailWhenNotSubscrib
 
 TEST_F(SdvGatewayClientTest,
        UnsubscribeFromPublicationShouldPreventNotificationsAndCloseOrDestroyPublication) {
-    auto publication = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    EXPECT_CALL(*mSessionService, subscribeToPublicationByName(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(publication), Return(ScopedAStatus::ok())));
+    std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
+            .identity =
+                    ServiceIdentity{
+                            .name =
+                                    ServiceFqin{
+                                            .sdvVmName = "vm1",
+                                            .sdvPackageName = "test.package.impl.name",
+                                            .serviceBundleName = "TestBundleImpl",
+                                            .serviceInstanceName = "default",
+                                    },
+                    },
+            .serviceUnitName = "GrpcServerImpl",
+    }};
+
+    EXPECT_CALL(*mServiceDiscoveryAgent,
+                fetchServiceUnitsByName(Eq(UnitNameParameters{
+                                                .sdvVmName = "vm1",
+                                                .sdvPackageName = "test.package."
+                                                                  "impl.name",
+                                                .serviceBundleName = "TestBundleImp"
+                                                                     "l",
+                                                .unitName = "GrpcServerImp"
+                                                            "l",
+                                        }),
+                                        _))
+            .WillOnce([services](const UnitNameParameters&,
+                                 const std::shared_ptr<IServiceUnitFetchListener>& listener) {
+                listener->onServiceUnitFound(services);
+                return ScopedAStatus::ok();
+            });
+
     auto mq = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq = mq.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq->dupeDesc();
+    EXPECT_CALL(*mDataTunnelAgent,
+                SubscribeToPublication(Eq(UnitIdentifier{
+                                               .service_identity = services[0].identity,
+                                               .unit_name = "GrpcServerImpl",
+                                       }),
+                                       _))
+            .WillOnce([&](const UnitIdentifier&,
+                          CommPublicationDescriptor* outPublicationDescriptor) {
+                outPublicationDescriptor->publication_id = kPublicationId;
+                outPublicationDescriptor->message_size = kMessageSizeBytes;
+                outPublicationDescriptor->message_count = kMessageCount;
+                outPublicationDescriptor->mq_desc = mq->dupeDesc();
                 return ScopedAStatus::ok();
             });
 
@@ -1992,7 +2273,8 @@ TEST_F(SdvGatewayClientTest,
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
     ASSERT_EQ(publicationMetadata.publicationId, kPublicationId);
 
-    EXPECT_CALL(*publication, closeOrDestroy()).WillOnce(Return(ScopedAStatus::ok()));
+    EXPECT_CALL(*mDataTunnelAgent, UnsubscribeFromPublication(kPublicationId))
+            .WillOnce(Return(ScopedAStatus::ok()));
     returnStatusCode =
             ASDVGateway_Client_unsubscribeFromPublication(mClient, kPublicationId, &mStatus);
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
@@ -2009,17 +2291,50 @@ TEST_F(SdvGatewayClientTest,
 }
 
 TEST_F(SdvGatewayClientTest, UnsubscribeFromPublicationShouldFailWhenCalledASecondTime) {
-    auto publication = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-    EXPECT_CALL(*mSessionService, subscribeToPublicationByName(_, _))
-            .WillOnce(DoAll(SetArgPointee<1>(publication), Return(ScopedAStatus::ok())));
+    std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
+            .identity =
+                    ServiceIdentity{
+                            .name =
+                                    ServiceFqin{
+                                            .sdvVmName = "vm1",
+                                            .sdvPackageName = "test.package.impl.name",
+                                            .serviceBundleName = "TestBundleImpl",
+                                            .serviceInstanceName = "default",
+                                    },
+                    },
+            .serviceUnitName = "GrpcServerImpl",
+    }};
+
+    EXPECT_CALL(*mServiceDiscoveryAgent,
+                fetchServiceUnitsByName(Eq(UnitNameParameters{
+                                                .sdvVmName = "vm1",
+                                                .sdvPackageName = "test.package."
+                                                                  "impl.name",
+                                                .serviceBundleName = "TestBundleImp"
+                                                                     "l",
+                                                .unitName = "GrpcServerImp"
+                                                            "l",
+                                        }),
+                                        _))
+            .WillOnce([services](const UnitNameParameters&,
+                                 const std::shared_ptr<IServiceUnitFetchListener>& listener) {
+                listener->onServiceUnitFound(services);
+                return ScopedAStatus::ok();
+            });
+
     auto mq = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-    EXPECT_CALL(*publication, takeOwnershipOfPublicationDescriptor(_))
-            // Using lambda instead of SetArgPointee due to the need for move semantics
-            .WillOnce([mq = mq.get()](PublicationDescriptor* outPublicationDescriptor) {
-                outPublicationDescriptor->publicationId = kPublicationId;
-                outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                outPublicationDescriptor->messageCount = kMessageCount;
-                outPublicationDescriptor->mqDesc = mq->dupeDesc();
+    EXPECT_CALL(*mDataTunnelAgent,
+                SubscribeToPublication(Eq(UnitIdentifier{
+                                               .service_identity = services[0].identity,
+                                               .unit_name = "GrpcServerImpl",
+                                       }),
+                                       _))
+            .WillOnce([&](const UnitIdentifier&,
+                          CommPublicationDescriptor* outPublicationDescriptor) {
+                outPublicationDescriptor->publication_id = kPublicationId;
+                outPublicationDescriptor->message_size = kMessageSizeBytes;
+                outPublicationDescriptor->message_count = kMessageCount;
+                outPublicationDescriptor->mq_desc = mq->dupeDesc();
                 return ScopedAStatus::ok();
             });
 
@@ -2039,7 +2354,8 @@ TEST_F(SdvGatewayClientTest, UnsubscribeFromPublicationShouldFailWhenCalledASeco
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
     ASSERT_EQ(publicationMetadata.publicationId, kPublicationId);
 
-    EXPECT_CALL(*publication, closeOrDestroy()).WillOnce(Return(ScopedAStatus::ok()));
+    EXPECT_CALL(*mDataTunnelAgent, UnsubscribeFromPublication(kPublicationId))
+            .WillOnce(Return(ScopedAStatus::ok()));
     returnStatusCode =
             ASDVGateway_Client_unsubscribeFromPublication(mClient, kPublicationId, &mStatus);
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
@@ -2333,13 +2649,13 @@ protected:
         EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
                 .WillOnce(
                         DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-        EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-                .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                    outClientDescriptor->clientId = kClientId;
-                    outClientDescriptor->readPipeHandle =
-                            ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                    outClientDescriptor->writePipeHandle =
-                            ScopedFileDescriptor(mClient2SrvPipeFds[1]);
+        EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+                .WillOnce([this](int64_t,
+                                 aidl::google::sdv::data_tunnel::ClientDescriptor*
+                                         outClientDescriptor) {
+                    outClientDescriptor->client_id = kClientId;
+                    outClientDescriptor->comm_pipe_handle.fds.emplace_back(mSrv2ClientPipeFds[0]);
+                    outClientDescriptor->comm_pipe_handle.fds.emplace_back(mClient2SrvPipeFds[1]);
                     return ScopedAStatus::ok();
                 });
         EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
@@ -2622,24 +2938,50 @@ protected:
     void SetUp() override {
         SdvGatewayClientTest::SetUp();
 
-        auto publication = ndk::SharedRefBase::make<MockDataTunnelPublication>();
-        EXPECT_CALL(*mSessionService,
-                    subscribeToPublicationByName(Eq(SubscribeToPublicationByNameParams{
-                                                         .sdvVmName = "vm1",
-                                                         .sdvPackageName = "test.package.impl.name",
-                                                         .serviceBundleName = "TestBundleImpl",
-                                                         .serviceUnitName = "GrpcServerImpl",
-                                                 }),
-                                                 _))
-                .WillOnce(DoAll(SetArgPointee<1>(publication), Return(ScopedAStatus::ok())));
+        std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
+                .identity =
+                        ServiceIdentity{
+                                .name =
+                                        ServiceFqin{
+                                                .sdvVmName = "vm1",
+                                                .sdvPackageName = "test.package.impl.name",
+                                                .serviceBundleName = "TestBundleImpl",
+                                                .serviceInstanceName = "default",
+                                        },
+                        },
+                .serviceUnitName = "GrpcServerImpl",
+        }};
+
+        EXPECT_CALL(*mServiceDiscoveryAgent,
+                    fetchServiceUnitsByName(Eq(UnitNameParameters{
+                                                    .sdvVmName = "vm1",
+                                                    .sdvPackageName = "test.package."
+                                                                      "impl.name",
+                                                    .serviceBundleName = "TestBundleImp"
+                                                                         "l",
+                                                    .unitName = "GrpcServerImp"
+                                                                "l",
+                                            }),
+                                            _))
+                .WillOnce([services](const UnitNameParameters&,
+                                     const std::shared_ptr<IServiceUnitFetchListener>& listener) {
+                    listener->onServiceUnitFound(services);
+                    return ScopedAStatus::ok();
+                });
+
         mMq = std::make_unique<AidlMQ>(kMessageSizeBytes * kMessageCount);
-        EXPECT_CALL(*publication, takeOwnershipOfPublicationDescriptor(_))
-                // Using lambda instead of SetArgPointee due to the need for move semantics
-                .WillOnce([mq = mMq.get()](PublicationDescriptor* outPublicationDescriptor) {
-                    outPublicationDescriptor->publicationId = kPublicationId;
-                    outPublicationDescriptor->messageSizeBytes = kMessageSizeBytes;
-                    outPublicationDescriptor->messageCount = kMessageCount;
-                    outPublicationDescriptor->mqDesc = mq->dupeDesc();
+        EXPECT_CALL(*mDataTunnelAgent,
+                    SubscribeToPublication(Eq(UnitIdentifier{
+                                                   .service_identity = services[0].identity,
+                                                   .unit_name = "GrpcServerImpl",
+                                           }),
+                                           _))
+                .WillOnce([this](const UnitIdentifier&,
+                                 CommPublicationDescriptor* outPublicationDescriptor) {
+                    outPublicationDescriptor->publication_id = kPublicationId;
+                    outPublicationDescriptor->message_size = kMessageSizeBytes;
+                    outPublicationDescriptor->message_count = kMessageCount;
+                    outPublicationDescriptor->mq_desc = mMq->dupeDesc();
                     return ScopedAStatus::ok();
                 });
 

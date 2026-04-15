@@ -19,7 +19,6 @@
 #include "FakeSdvGateway.h"
 #include "MockAuthzService.h"
 #include "MockDataTunnelAgentService.h"
-#include "MockDataTunnelPublication.h"
 #include "MockSdvGatewaySession.h"
 #include "MockServiceDiscoveryAgent.h"
 #include "MockServiceRegistrationAgent.h"

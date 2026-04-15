@@ -17,7 +17,6 @@
 #include "MockAuthzService.h"
 #include "MockCertificateAuthority.h"
 #include "MockDataTunnelAgentService.h"
-#include "MockDataTunnelPublication.h"
 #include "MockSdvGatewaySession.h"
 #include "MockServiceDiscoveryAgent.h"
 #include "MockServiceRegistrationAgent.h"
@@ -149,6 +148,24 @@ TEST_F(SdvGatewayClientNotInitCommTest, SettingNotificationCallbackReturnsError)
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
     ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
     ASSERT_STREQ(mStatus.errorMessage, "Client comms not initialized");
+}
+
+TEST_F(SdvGatewayClientNotInitCommTest, SubscribeToPublicationByNameReturnsError) {
+    ASDVGateway_SubscribeToPublicationByNameParams_t params{
+            .sdvVmName = "vm1",
+            .packageName = "test.package.impl.name",
+            .serviceBundleName = "TestBundleImpl",
+            .serviceUnitName = "GrpcServerImpl",
+    };
+    ASDVGateway_PublicationMetadata_t publicationMetadata;
+    const auto returnStatusCode = ASDVGateway_Client_subscribeToPublicationByName(
+            mClient, &params, nullptr,
+            SdvGatewayClientNotInitCommTest::noOpSubscriptionNotificationCallback, nullptr,
+            &publicationMetadata, &mStatus);
+
+    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INVALID_ARGUMENT);
+    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INVALID_ARGUMENT);
+    ASSERT_STREQ(mStatus.errorMessage, "serviceDiscoveryAgent is null");
 }
 
 TEST_F(SdvGatewayClientNotInitCommTest, UnsubscribeFromPublicationReturnsError) {

@@ -139,6 +139,10 @@ void SdvGatewayInitClientAndCommsTestBase::SetUp() {
     ON_CALL(*mDataTunnelAgent, DestroyPublication(_)).WillByDefault([](int32_t) {
         return ScopedAStatus::ok();
     });
+    // Called on clean up
+    ON_CALL(*mDataTunnelAgent, UnsubscribeFromPublication(_)).WillByDefault([](const int) {
+        return ScopedAStatus::ok();
+    });
     ON_CALL(*mSessionService, serviceRegistrationAgent(_))
             .WillByDefault([this](std::shared_ptr<aidl::google::sdv::service_discovery::discovery::
                                                           IServiceRegistrationAgent>* outResult) {
@@ -217,13 +221,17 @@ void SdvGatewayInsecureRpcClientTestBase::SetUp() {
             .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
             .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, takeOwnershipOfClientDescriptor(_))
-            .WillOnce([this](ClientDescriptor* outClientDescriptor) {
-                outClientDescriptor->clientId = kClientId;
-                outClientDescriptor->readPipeHandle = ScopedFileDescriptor(mSrv2ClientPipeFds[0]);
-                outClientDescriptor->writePipeHandle = ScopedFileDescriptor(mClient2SrvPipeFds[1]);
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
     EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
             .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
                 outRpcCredentialsConfigResult->useInsecureRpc = true;

@@ -42,7 +42,8 @@ namespace android::sdv::gateway {
 
 namespace {
 using aidl::google::sdv::authz::IAuthzService;
-using IDataTunnelAgent = ::aidl::google::sdv::data_tunnel::IAgentService;
+using aidl::google::sdv::data_tunnel::ClientDescriptor;
+using aidl::google::sdv::data_tunnel::PublicationDescriptor;
 using aidl::google::sdv::gateway::FindRpcServerByNameParams;
 using aidl::google::sdv::gateway::FindRpcServerResult;
 using aidl::google::sdv::gateway::InitCommsParams;
@@ -53,9 +54,6 @@ using aidl::google::sdv::gateway::RequestCertificateChainResult;
 using aidl::google::sdv::gateway::RpcCredentialsConfigResult;
 using aidl::google::sdv::gateway::SdvGatewayStatusCode;
 using aidl::google::sdv::gateway::SocketAddress;
-using aidl::google::sdv::gateway::data_tunnel::ClientDescriptor;
-using aidl::google::sdv::gateway::data_tunnel::PublicationDescriptor;
-using aidl::google::sdv::gateway::service_discovery::PublisherUnitMetadata;
 using aidl::google::sdv::gateway::service_discovery::UnitType;
 using aidl::google::sdv::identity::IIdentityAgent;
 using aidl::google::sdv::identity::LocalServiceFqin;
@@ -76,25 +74,13 @@ using aidl::google::sdv::service_discovery::discovery::UnitNameParameters;
 using ndk::ScopedAStatus;
 using ndk::SpAIBinder;
 
-using CommsPublisherUnitMetadata =
-        aidl::google::sdv::service_discovery::common::metadata::PublisherUnitMetadata;
+using IDataTunnelAgent = ::aidl::google::sdv::data_tunnel::IAgentService;
 using CommsUnitType = aidl::google::sdv::service_discovery::common::UnitType;
-using CommsClientDescriptor = aidl::google::sdv::data_tunnel::ClientDescriptor;
-using CommsPublicationDescriptor = aidl::google::sdv::data_tunnel::PublicationDescriptor;
 using SdApplicationMetadata =
         ::aidl::google::sdv::service_discovery::common::metadata::ApplicationMetadata;
 
 ProcessIdentifier currentCallerProcessId() {
     return ProcessIdentifier{.pid = AIBinder_getCallingPid(), .uid = AIBinder_getCallingUid()};
-}
-
-PublicationDescriptor fromCommsPublicationDescriptor(CommsPublicationDescriptor&& source) {
-    return PublicationDescriptor{
-            .publicationId = source.publication_id,
-            .messageSizeBytes = source.message_size,
-            .messageCount = source.message_count,
-            .mqDesc = std::move(source.mq_desc),
-    };
 }
 
 std::array<uint8_t, 32> sha256(const uint8_t* inputBytes, size_t inputBytesCount) {
@@ -207,19 +193,6 @@ SdvGatewayResult SdvGatewaySessionImpl::close() {
         }
         mAuthoritiesListener.reset();
     }
-    // Close subscriptions and publications
-    {
-        std::lock_guard guard(mPublicationsMutex);
-        for (auto publicationWeakPtr : mPublications) {
-            auto publication = publicationWeakPtr.lock();
-            if (publication == nullptr) {
-                continue;
-            }
-
-            publication->closeOrDestroy();
-        }
-        mPublications.clear();
-    }
     return SdvGatewayResult::ok();
 }
 
@@ -289,13 +262,6 @@ SdvGatewayResult SdvGatewaySessionImpl::initComms(InitCommsParams initCommsParam
     {
         std::lock_guard guard(mServiceIdentityMutex);
         mServiceIdentity = serviceIdentity;
-    }
-
-    // Connect to Data Tunnel
-    {
-        std::lock_guard guard(mRegistrationMutex);
-        status = mCommStack.dataTunnelAgent->Connect(serviceIdentity.sid,
-                                                     &mDataTunnelClientDescriptor);
         mIsRegistered.store(status.isOk());
     }
 
@@ -594,95 +560,6 @@ SdvGatewayResult SdvGatewaySessionImpl::findRpcServerByName(
     ALOGI("Connected to service %s at address %s",
           findRpcServerByNameParams.serviceUnitName.c_str(), hostAndPort.c_str());
 
-    return SdvGatewayResult::ok();
-}
-
-SdvGatewayResult SdvGatewaySessionImpl::subscribeToPublicationByName(
-        const std::string& sdvVmName, const std::string& sdvPackageName,
-        const std::string& serviceBundleName, const std::string& serviceUnitName,
-        std::shared_ptr<DataTunnelSubscriptionImpl>* outPublication) {
-    auto listener = ndk::SharedRefBase::make<ServiceUnitFetchListenerImpl>();
-    auto currentCallerPid = currentCallerProcessId();
-    ScopedAStatus status =
-            mCommStack.privilegedServiceDiscoveryAgent->fetchServiceUnitsByNameForProcess(
-                    UnitNameParameters{
-                            .sdvVmName = sdvVmName.empty() ? std::nullopt
-                                                           : std::make_optional(sdvVmName),
-                            .sdvPackageName = sdvPackageName,
-                            .serviceBundleName = serviceBundleName,
-                            .unitName = serviceUnitName,
-                    },
-                    listener, currentCallerPid);
-    const auto serviceUnitDefinitions = listener->getServiceUnitDefinitions();
-
-    if (!status.isOk()) {
-        return SdvGatewayResult::failure(SdvGatewayStatusCode::INTERNAL,
-                                         status.getDescription().c_str());
-    }
-    if (serviceUnitDefinitions.empty()) {
-        return SdvGatewayResult::failure(SdvGatewayStatusCode::INTERNAL,
-                                         "No publication service unit found");
-    }
-    if (serviceUnitDefinitions.size() > 1) {
-        return SdvGatewayResult::failure(SdvGatewayStatusCode::INTERNAL,
-                                         "Multiple publication service units found");
-    }
-    const auto& serviceUnitDefinition = serviceUnitDefinitions[0];
-    if (serviceUnitDefinition.appMetadata.typedMetadata.getTag() !=
-        ApplicationMetadata::TypedMetadata::Tag::publisherUnit) {
-        return SdvGatewayResult::failure(SdvGatewayStatusCode::INTERNAL,
-                                         "Service does not container publisher metadata");
-    }
-    const auto& commsPublisherUnitMetadata =
-            serviceUnitDefinition.appMetadata.typedMetadata
-                    .get<ApplicationMetadata::TypedMetadata::Tag::publisherUnit>();
-    CommsPublicationDescriptor commsPublicationDescriptor;
-    status = mCommStack.dataTunnelAgent->SubscribeToPublication(
-            UnitIdentifier{
-                    .service_identity = serviceUnitDefinition.identity,
-                    .unit_name = serviceUnitName,
-            },
-            &commsPublicationDescriptor);
-
-    if (!status.isOk()) {
-        return SdvGatewayResult::failure(SdvGatewayStatusCode::INTERNAL,
-                                         "Cannot subscribe to DT publication: " +
-                                                 status.getDescription());
-    }
-    *outPublication = std::make_shared<
-            DataTunnelSubscriptionImpl>(mCommStack.dataTunnelAgent,
-                                        /*privilegedServiceRegistrationAgent*/ nullptr,
-                                        /*serviceUnitName*/ "",
-                                        /*callerProcessIdentifier*/ ProcessIdentifier{},
-                                        fromCommsPublicationDescriptor(
-                                                std::move(commsPublicationDescriptor)),
-                                        PublisherUnitMetadata{
-                                                .version = commsPublisherUnitMetadata.version,
-                                                .messageSizeBytes =
-                                                        commsPublisherUnitMetadata.message_size,
-                                                .messageCount =
-                                                        commsPublisherUnitMetadata.message_count,
-                                        });
-    std::lock_guard guard(mPublicationsMutex);
-    mPublications.push_back(*outPublication);
-
-    return SdvGatewayResult::ok();
-}
-
-SdvGatewayResult SdvGatewaySessionImpl::takeOwnershipOfClientDescriptor(
-        ClientDescriptor* out_client_desc) {
-    std::lock_guard guard(mRegistrationMutex);
-    if (mDataTunnelClientDescriptor == CommsClientDescriptor{}) {
-        return SdvGatewayResult::failure(SdvGatewayStatusCode::INTERNAL,
-                                         "Failed to return filled ClientDescriptor. "
-                                         "Likely means it was already returned");
-    }
-    *out_client_desc = ClientDescriptor{
-            .clientId = mDataTunnelClientDescriptor.client_id,
-            .readPipeHandle = std::move(mDataTunnelClientDescriptor.comm_pipe_handle.fds[0]),
-            .writePipeHandle = std::move(mDataTunnelClientDescriptor.comm_pipe_handle.fds[1]),
-    };
-    mDataTunnelClientDescriptor = CommsClientDescriptor{};
     return SdvGatewayResult::ok();
 }
 

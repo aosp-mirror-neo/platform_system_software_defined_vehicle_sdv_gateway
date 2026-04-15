@@ -22,7 +22,6 @@
 
 #include <aidl/google/sdv/authz/IAuthzService.h>
 #include <aidl/google/sdv/data_tunnel/IAgentService.h>
-#include <aidl/google/sdv/gateway/IDataTunnelPublication.h>
 #include <aidl/google/sdv/gateway/ISdvGatewaySession.h>
 #include <aidl/google/sdv/gateway/SdvGatewayStatusCode.h>
 #include <aidl/google/sdv/service_discovery/discovery/IServiceDiscoveryAgent.h>
@@ -127,6 +126,8 @@ public:
     std::shared_ptr<aidl::google::sdv::service_discovery::discovery::IServiceDiscoveryAgent>
     getServiceDiscoveryAgent();
 
+    std::shared_ptr<aidl::google::sdv::data_tunnel::IAgentService> getDataTunnelAgent();
+
     bool isRpcNetworkHandleSetToProc();
     bool isProcessBoundToSdvRpcNetworkInterface();
     ASDVGateway_StatusCode_t bindProcessToSdvRpcNetworkInterface(ASDVGateway_Status_t* outStatus);
@@ -161,7 +162,8 @@ private:
     };
 
     ASDVGateway_StatusCode_t createPubSubManagerAndNotificationClient(
-            std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySession> sessionService,
+            const aidl::google::sdv::identity::ServiceIdentity& ownServiceIdentity,
+            std::shared_ptr<aidl::google::sdv::data_tunnel::IAgentService> dataTunnelAgent,
             android::sdv::gateway::client::SdvGatewayClientImpl::NativeGatewayConn*
                     outNativeGatewayConn,
             ASDVGateway_Status_t* outStatus);

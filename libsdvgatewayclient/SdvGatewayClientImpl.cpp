@@ -24,17 +24,17 @@
 #include "libsdvgatewayclient.h"
 
 #include <aidl/google/sdv/ca/ICertificateAuthority.h>
+#include <aidl/google/sdv/data_tunnel/ClientDescriptor.h>
+#include <aidl/google/sdv/data_tunnel/PublicationDescriptor.h>
 #include <aidl/google/sdv/gateway/BnSdvGatewaySessionListener.h>
-#include <aidl/google/sdv/gateway/IDataTunnelPublication.h>
 #include <aidl/google/sdv/gateway/ISdvGateway.h>
 #include <aidl/google/sdv/gateway/ISdvGatewaySession.h>
 #include <aidl/google/sdv/gateway/InitCommsParams.h>
 #include <aidl/google/sdv/gateway/SdvGatewayStatusCode.h>
-#include <aidl/google/sdv/gateway/data_tunnel/ClientDescriptor.h>
-#include <aidl/google/sdv/gateway/data_tunnel/PublicationDescriptor.h>
 #include <aidl/google/sdv/service_discovery/common/AccessControl.h>
 #include <aidl/google/sdv/service_discovery/common/RegistrationToken.h>
 #include <aidl/google/sdv/service_discovery/common/metadata/ApplicationMetadata.h>
+#include <aidl/google/sdv/service_discovery/discovery/BnServiceUnitFetchListener.h>
 #include <android-base/logging.h>
 #include <android-base/macros.h>
 #include <android/binder_auto_utils.h>
@@ -63,8 +63,9 @@ namespace {
 using aidl::android::hardware::common::fmq::MQDescriptor;
 using aidl::google::sdv::authz::IAuthzService;
 using aidl::google::sdv::ca::ICertificateAuthority;
+using aidl::google::sdv::data_tunnel::ClientDescriptor;
+using aidl::google::sdv::data_tunnel::PublicationDescriptor;
 using aidl::google::sdv::gateway::BnSdvGatewaySessionListener;
-using aidl::google::sdv::gateway::IDataTunnelPublication;
 using aidl::google::sdv::gateway::ISdvGateway;
 using aidl::google::sdv::gateway::ISdvGatewaySession;
 using aidl::google::sdv::gateway::ISdvGatewaySessionListener;
@@ -72,10 +73,9 @@ using aidl::google::sdv::gateway::RequestCertificateChainParams;
 using aidl::google::sdv::gateway::RequestCertificateChainResult;
 using aidl::google::sdv::gateway::RpcCredentialsConfigResult;
 using aidl::google::sdv::gateway::SdvGatewayStatusCode;
-using aidl::google::sdv::gateway::data_tunnel::ClientDescriptor;
-using aidl::google::sdv::gateway::data_tunnel::PublicationDescriptor;
 using aidl::google::sdv::identity::ServiceFqin;
 using aidl::google::sdv::identity::ServiceIdentity;
+using aidl::google::sdv::identity::UnitIdentifier;
 using aidl::google::sdv::service_discovery::common::AccessControl;
 using aidl::google::sdv::service_discovery::common::RegistrationToken;
 using aidl::google::sdv::service_discovery::common::UnitType;
@@ -83,6 +83,9 @@ using aidl::google::sdv::service_discovery::common::metadata::ApplicationMetadat
 using aidl::google::sdv::service_discovery::common::metadata::PublisherUnitMetadata;
 using aidl::google::sdv::service_discovery::discovery::IServiceDiscoveryAgent;
 using aidl::google::sdv::service_discovery::discovery::IServiceRegistrationAgent;
+using aidl::google::sdv::service_discovery::discovery::IServiceUnitFetchListener;
+using aidl::google::sdv::service_discovery::discovery::ServiceUnitDefinition;
+using aidl::google::sdv::service_discovery::discovery::UnitNameParameters;
 using android::sdv::dt::core::CommChannel;
 using ndk::ScopedAStatus;
 using ndk::SpAIBinder;
@@ -96,8 +99,6 @@ using AidlSubscribeToPublicationByNameParams =
         aidl::google::sdv::gateway::SubscribeToPublicationByNameParams;
 using AidlCreatePublicationParams = aidl::google::sdv::gateway::CreatePublicationParams;
 using AidlMQ = AidlMessageQueue<int8_t, UnsynchronizedWrite>;
-
-using CommPublicationDescriptor = aidl::google::sdv::data_tunnel::PublicationDescriptor;
 using IDataTunnelAgent = aidl::google::sdv::data_tunnel::IAgentService;
 
 using TimePoint = std::chrono::time_point<std::chrono::steady_clock>;
@@ -181,6 +182,28 @@ std::string fqinAsDns(const ServiceFqin& fqin) {
             sha256(reinterpret_cast<const uint8_t*>(serviceFqinStr.data()), serviceFqinStr.size());
     return base32DnsSec(digest);
 }
+
+class ServiceUnitFetchListenerImpl :
+      public aidl::google::sdv::service_discovery::discovery::BnServiceUnitFetchListener {
+public:
+    ServiceUnitFetchListenerImpl() {}
+
+    ndk::ScopedAStatus onServiceUnitFound(
+            const std::vector<ServiceUnitDefinition>& definitions) override {
+        std::lock_guard<std::mutex> lock(mDefinitionsMutex);
+        mDefinitions.insert(mDefinitions.end(), definitions.begin(), definitions.end());
+        return ScopedAStatus::ok();
+    }
+
+    std::vector<ServiceUnitDefinition> getServiceUnitDefinitions() {
+        std::lock_guard<std::mutex> lock(mDefinitionsMutex);
+        return mDefinitions;
+    }
+
+private:
+    std::vector<ServiceUnitDefinition> mDefinitions;
+    std::mutex mDefinitionsMutex;
+};
 
 class SdvGatewaySessionListener : public BnSdvGatewaySessionListener {
 public:
@@ -266,7 +289,7 @@ public:
             uint32_t messageCount, std::unique_ptr<RegisteredPublication>* outPublication,
             ASDVGateway_Status_t* outStatus) {
         std::unique_ptr<AidlMQ> mq = std::make_unique<AidlMQ>(messageSizeBytes * messageCount);
-        CommPublicationDescriptor descriptor;
+        PublicationDescriptor descriptor;
         ScopedAStatus status = agent->RegisterPublication(serviceUnit->registrationToken(),
                                                           mq->dupeDesc(), &descriptor);
         if (!status.isOk()) {
@@ -275,46 +298,26 @@ public:
 
         ALOGI("Registered publication, id = %d", descriptor.publication_id);
         *outPublication = std::unique_ptr<RegisteredPublication>(
-                new RegisteredPublication(agent, std::move(serviceUnit), std::move(mq),
+                new RegisteredPublication(std::move(serviceUnit), std::move(mq),
                                           std::move(descriptor)));
         return ASDVGateway_StatusCode_OK;
     }
 
-    ~RegisteredPublication() {
-        // This object will be owned by a unique_ptr, thus the caller should be care about the
-        // thread safety.
-        //
-        // In this code, the destructor will be called when:
-        // - The object goes out of scope on failure, in SdvGatewayClientImpl::createPublication
-        //   - No race condition here.
-        // - The object is released in PubSubManager::removeAndCloseOrDestroy
-        //   - The code is guarded by mutex here
-        ScopedAStatus status = mAgent->DestroyPublication(mDescriptor.publication_id);
-        if (!status.isOk()) {
-            ALOGE("Failed to destroy publication.");
-        } else {
-            ALOGI("Destroyed publication %d.", mDescriptor.publication_id);
-        }
-    }
-
-    const CommPublicationDescriptor& descriptor() const { return mDescriptor; }
+    const PublicationDescriptor& descriptor() const { return mDescriptor; }
 
     std::unique_ptr<AidlMQ> takeMq() { return std::move(mPublicationMq); }
 
 private:
-    RegisteredPublication(std::shared_ptr<IDataTunnelAgent> agent,
-                          std::unique_ptr<RegisteredServiceUnit> serviceUnit,
-                          std::unique_ptr<AidlMQ> mq, CommPublicationDescriptor descriptor) :
-          mAgent(agent),
+    RegisteredPublication(std::unique_ptr<RegisteredServiceUnit> serviceUnit,
+                          std::unique_ptr<AidlMQ> mq, PublicationDescriptor descriptor) :
           mRegisteredServiceUnit(std::move(serviceUnit)),
           mPublicationMq(std::move(mq)),
           mDescriptor(std::move(descriptor)) {}
 
-    std::shared_ptr<IDataTunnelAgent> mAgent;
     std::unique_ptr<RegisteredServiceUnit> mRegisteredServiceUnit;
     std::unique_ptr<AidlMQ> mPublicationMq;
 
-    CommPublicationDescriptor mDescriptor;
+    PublicationDescriptor mDescriptor;
 };
 
 struct Publication {
@@ -323,8 +326,8 @@ struct Publication {
     const size_t messageCount;
     const std::unique_ptr<AidlMQ> aidlMQ;
     /** Used internally to close (unsubscribe) or destroy the publication. */
-    std::shared_ptr<IDataTunnelPublication> publicationAidl;
     std::unique_ptr<RegisteredPublication> registeredPublication;
+    std::shared_ptr<IDataTunnelAgent> dataTunnelAgent;
     /** Used internally to determine if reads or writes are allowed */
     const PublicationPurpose publicationPurpose;
     ASDVGateway_SubscriptionNotificationCallback subscriptionCallback;
@@ -335,36 +338,52 @@ struct Publication {
      * notification thread: Not thread safe. */
     std::optional<TimePoint> nextScheduleTimePoint;
 
-    Publication(int publicationId, int messageSize, int messageCount,
-                std::unique_ptr<AidlMQ> aidlMQ,
-                std::shared_ptr<IDataTunnelPublication> publicationAidl,
+    Publication(std::unique_ptr<AidlMQ> aidlMQ, const PublicationDescriptor& publicationDescriptor,
+                std::shared_ptr<IDataTunnelAgent> dataTunnelAgent,
                 const PublicationPurpose publicationPurpose,
                 ASDVGateway_SubscriptionNotificationCallback subscriptionCallback,
                 void* subscriptionCallbackUserData, std::chrono::milliseconds minIntervalMs) :
-          publicationId(publicationId),
-          messageSize(static_cast<size_t>(messageSize)),
-          messageCount(static_cast<size_t>(messageCount)),
+          publicationId(publicationDescriptor.publication_id),
+          messageSize(publicationDescriptor.message_size),
+          messageCount(publicationDescriptor.message_count),
           aidlMQ(std::move(aidlMQ)),
-          publicationAidl(publicationAidl),
+          dataTunnelAgent(dataTunnelAgent),
           publicationPurpose(publicationPurpose),
           subscriptionCallback(subscriptionCallback),
           subscriptionCallbackUserData(subscriptionCallbackUserData),
           subscriptionCallbackMinIntervalMs(minIntervalMs) {}
 
-    Publication(std::unique_ptr<RegisteredPublication> publication) :
+    Publication(std::unique_ptr<RegisteredPublication> publication,
+                std::shared_ptr<IDataTunnelAgent> dataTunnelAgent) :
           publicationId(publication->descriptor().publication_id),
           messageSize(publication->descriptor().message_size),
           messageCount(publication->descriptor().message_count),
           aidlMQ(publication->takeMq()),
+          dataTunnelAgent(dataTunnelAgent),
           publicationPurpose(PublicationPurpose::Writer),
           subscriptionCallbackMinIntervalMs(std::chrono::milliseconds(0)) {
         registeredPublication = std::move(publication);
     }
 
     ~Publication() {
-        // If this is a publication, shutdown publication before releasing any other resources (e.g.
-        // MQ). The following code will be no-op for subscriptions.
-        registeredPublication.reset();
+        // Unsubscribe or destroy publication before releasing any other resources (e.g. MQ).
+        if (dataTunnelAgent == nullptr) {
+            ALOGE("Failed to unsubscribe or destroy publication because dataTunnelAgent is null.");
+            return;
+        }
+        if (registeredPublication != nullptr) {
+            ScopedAStatus status = dataTunnelAgent->DestroyPublication(publicationId);
+            if (!status.isOk()) {
+                ALOGE("Failed to destroy publication.");
+            } else {
+                ALOGI("Destroyed publication %d.", publicationId);
+            }
+        } else {
+            ScopedAStatus status = dataTunnelAgent->UnsubscribeFromPublication(publicationId);
+            if (!status.isOk()) {
+                ALOGE("Failed to destroy subscription %d.", publicationId);
+            }
+        }
     }
 
     bool skipFmqMessages(size_t skipCount) {
@@ -544,6 +563,9 @@ struct Publication {
 
 class SdvGatewayClientImpl::PubSubManager {
 public:
+    PubSubManager(std::shared_ptr<IDataTunnelAgent> dataTunnelAgent) :
+          mDataTunnelAgent(dataTunnelAgent) {}
+
     std::shared_ptr<Publication> find(int publicationId, PublicationPurpose publicationPurpose,
                                       ASDVGateway_Status_t* outStatus) {
         std::lock_guard guard(mPublicationsMutex);
@@ -582,83 +604,22 @@ public:
             mPublications.erase(it);
         }
 
-        if (publication != nullptr && publication->publicationAidl != nullptr) {
-            ScopedAStatus status = publication->publicationAidl->closeOrDestroy();
-            if (!status.isOk()) {
-                return fillStatusIfFirstError(status, outStatus);
-            }
-        }
-
         return ASDVGateway_StatusCode_OK;
     }
 
     std::shared_ptr<Publication> createSubscriber(
-            std::shared_ptr<IDataTunnelPublication> publicationAidl,
+            PublicationDescriptor publicationDescriptor,
             const ASDVGateway_Subscriber_Options_t* options,
             ASDVGateway_SubscriptionNotificationCallback subscriptionCallback,
             void* subscriptionCallbackUserData,
             ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
             ASDVGateway_Status_t* outStatus) {
-        return createSubscriberOrPublisher(publicationAidl, PublicationPurpose::Reader, options,
-                                           subscriptionCallback, subscriptionCallbackUserData,
-                                           outPublicationMetadata, outStatus);
-    }
-
-    std::shared_ptr<Publication> createCommPublisher(
-            std::unique_ptr<RegisteredPublication> registedPublication,
-            ASDVGateway_PublicationMetadata_t* outPublicationMetadata, ASDVGateway_Status_t*) {
         if (outPublicationMetadata != nullptr) {
-            const auto& descriptor = registedPublication->descriptor();
-            outPublicationMetadata->publicationId = descriptor.publication_id;
+            outPublicationMetadata->publicationId = publicationDescriptor.publication_id;
             outPublicationMetadata->messageSizeBytes =
-                    static_cast<uint32_t>(descriptor.message_size);
-            outPublicationMetadata->messageCount = static_cast<uint32_t>(descriptor.message_count);
-        }
-
-        std::shared_ptr<Publication> publication =
-                std::make_shared<Publication>(std::move(registedPublication));
-        {
-            std::lock_guard guard(mPublicationsMutex);
-            mPublications[publication->publicationId] = publication;
-        }
-
-        return publication;
-    }
-
-    void shutdown() {
-        std::lock_guard guard(mPublicationsMutex);
-        mPublications.clear();
-    }
-
-private:
-    std::shared_ptr<Publication> createSubscriberOrPublisher(
-            std::shared_ptr<IDataTunnelPublication> publicationAidl,
-            const PublicationPurpose publicationPurpose,
-            const ASDVGateway_Subscriber_Options_t* options,
-            ASDVGateway_SubscriptionNotificationCallback subscriptionCallback,
-            void* subscriptionCallbackUserData,
-            ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
-            ASDVGateway_Status_t* outStatus) {
-        if (publicationAidl == nullptr) {
-            fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "publicationAidl is null",
-                                   outStatus);
-            return nullptr;
-        }
-        PublicationDescriptor publicationDescriptor;
-        const auto status =
-                publicationAidl->takeOwnershipOfPublicationDescriptor(&publicationDescriptor);
-        if (!status.isOk()) {
-            fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, status.getDescription(),
-                                   outStatus);
-            return nullptr;
-        }
-
-        if (outPublicationMetadata != nullptr) {
-            outPublicationMetadata->publicationId = publicationDescriptor.publicationId;
-            outPublicationMetadata->messageSizeBytes =
-                    static_cast<uint32_t>(publicationDescriptor.messageSizeBytes);
+                    static_cast<uint32_t>(publicationDescriptor.message_size);
             outPublicationMetadata->messageCount =
-                    static_cast<uint32_t>(publicationDescriptor.messageCount);
+                    static_cast<uint32_t>(publicationDescriptor.message_count);
         }
 
         const std::chrono::milliseconds minIntervalMs = (options == nullptr)
@@ -666,24 +627,19 @@ private:
                 : std::chrono::milliseconds(options->minIntervalMs);
 
         const auto publication =
-                std::make_shared<Publication>(publicationDescriptor.publicationId,
-                                              publicationDescriptor.messageSizeBytes,
-                                              publicationDescriptor.messageCount,
-                                              std::unique_ptr<AidlMQ>(
-                                                      new AidlMQ(publicationDescriptor.mqDesc,
+                std::make_shared<Publication>(std::unique_ptr<AidlMQ>(
+                                                      new AidlMQ(publicationDescriptor.mq_desc,
                                                                  false)),
-                                              publicationAidl, publicationPurpose,
-                                              subscriptionCallback, subscriptionCallbackUserData,
-                                              minIntervalMs);
+                                              publicationDescriptor, mDataTunnelAgent,
+                                              PublicationPurpose::Reader, subscriptionCallback,
+                                              subscriptionCallbackUserData, minIntervalMs);
         if (publication->aidlMQ == nullptr) {
             fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "AidlMQ is null", outStatus);
             return nullptr;
         }
-        if (publicationPurpose == PublicationPurpose::Reader) {
-            const bool keepLastMessage = (options != nullptr) &&
-                    (options->flags & ASDVGATEWAY_SUBSCRIBER_OPTIONS_FLAG_FETCHLASTMESSAGE) != 0;
-            publication->adjustFmqReadPointers(keepLastMessage);
-        }
+        const bool keepLastMessage = (options != nullptr) &&
+                (options->flags & ASDVGATEWAY_SUBSCRIBER_OPTIONS_FLAG_FETCHLASTMESSAGE) != 0;
+        publication->adjustFmqReadPointers(keepLastMessage);
         if (!publication->aidlMQ->isValid()) {
             fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "AidlMQ is invalid", outStatus);
             return nullptr;
@@ -698,6 +654,34 @@ private:
         return publication;
     }
 
+    std::shared_ptr<Publication> createCommPublisher(
+            std::unique_ptr<RegisteredPublication> registedPublication,
+            ASDVGateway_PublicationMetadata_t* outPublicationMetadata, ASDVGateway_Status_t*) {
+        if (outPublicationMetadata != nullptr) {
+            const auto& descriptor = registedPublication->descriptor();
+            outPublicationMetadata->publicationId = descriptor.publication_id;
+            outPublicationMetadata->messageSizeBytes =
+                    static_cast<uint32_t>(descriptor.message_size);
+            outPublicationMetadata->messageCount = static_cast<uint32_t>(descriptor.message_count);
+        }
+
+        std::shared_ptr<Publication> publication =
+                std::make_shared<Publication>(std::move(registedPublication), mDataTunnelAgent);
+        {
+            std::lock_guard guard(mPublicationsMutex);
+            mPublications[publication->publicationId] = publication;
+        }
+
+        return publication;
+    }
+
+    void shutdown() {
+        std::lock_guard guard(mPublicationsMutex);
+        mPublications.clear();
+    }
+
+private:
+    std::shared_ptr<IDataTunnelAgent> mDataTunnelAgent;
     std::map<int, std::shared_ptr<Publication>> mPublications;
     std::mutex mPublicationsMutex;
 };
@@ -731,17 +715,23 @@ public:
     CommChannel* commChannel() { return mCommChannel.get(); }
 
     static std::unique_ptr<NotificationClient> createFromGatewaySession(
-            std::shared_ptr<ISdvGatewaySession> session, PubSubManager* pubSubManager,
+            const ServiceIdentity& ownServiceIdentity,
+            std::shared_ptr<IDataTunnelAgent> dataTunnelAgent, PubSubManager* pubSubManager,
             DtSubscriptionCallback dtNotificationCallback, ASDVGateway_Status_t* outStatus) {
-        ClientDescriptor clientDescriptor;
-        auto status = session->takeOwnershipOfClientDescriptor(&clientDescriptor);
+        ClientDescriptor clientDescriptor{};
+        auto status = dataTunnelAgent->Connect(ownServiceIdentity.sid, &clientDescriptor);
         if (!status.isOk()) {
             fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, status.getDescription(),
                                    outStatus);
             return nullptr;
         }
-        int readFd = clientDescriptor.readPipeHandle.release();
-        int writeFd = clientDescriptor.writePipeHandle.release();
+        if (clientDescriptor.comm_pipe_handle.fds.size() != 2) {
+            fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "comm_pipe_handle.size() != 2",
+                                   outStatus);
+            return nullptr;
+        }
+        int readFd = clientDescriptor.comm_pipe_handle.fds[0].release();
+        int writeFd = clientDescriptor.comm_pipe_handle.fds[1].release();
         auto instance = std::make_unique<NotificationClient>();
         auto commChannel = CommChannel::FromPipeFds(readFd, writeFd,
                                                     NotificationClient::onStaticDataTunnelMessage,
@@ -1009,7 +999,8 @@ void SdvGatewayClientImpl::setClientNotificationCallback(
 }
 
 ASDVGateway_StatusCode_t SdvGatewayClientImpl::createPubSubManagerAndNotificationClient(
-        std::shared_ptr<ISdvGatewaySession> sessionService,
+        const ServiceIdentity& ownServiceIdentity,
+        std::shared_ptr<IDataTunnelAgent> dataTunnelAgent,
         SdvGatewayClientImpl::NativeGatewayConn* outNativeGatewayConn,
         ASDVGateway_Status_t* outStatus) {
     NotificationClient::DtSubscriptionCallback callbackWrapper = [this](auto* pubSubManager,
@@ -1082,9 +1073,10 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::createPubSubManagerAndNotificatio
         }
     };
 
-    auto pubSubManager = std::make_unique<PubSubManager>();
+    auto pubSubManager = std::make_unique<PubSubManager>(dataTunnelAgent);
     std::unique_ptr<NotificationClient> notificationClient =
-            NotificationClient::createFromGatewaySession(sessionService, pubSubManager.get(),
+            NotificationClient::createFromGatewaySession(ownServiceIdentity, dataTunnelAgent,
+                                                         pubSubManager.get(),
                                                          std::move(callbackWrapper), outStatus);
     if (notificationClient == nullptr) {
         // TODO: b/375974507 - Ideally we should get the status code from createFromGatewaySession
@@ -1275,6 +1267,11 @@ std::shared_ptr<IServiceDiscoveryAgent> SdvGatewayClientImpl::getServiceDiscover
     return mServiceDiscoveryAgent;
 }
 
+std::shared_ptr<IDataTunnelAgent> SdvGatewayClientImpl::getDataTunnelAgent() {
+    std::lock_guard guard(mDataTunnelAgentMutex);
+    return mDataTunnelAgent;
+}
+
 std::shared_ptr<IAuthzService> SdvGatewayClientImpl::getAuthzService() {
     std::lock_guard guard(mAuthzServiceMutex);
     return mAuthzService;
@@ -1414,9 +1411,9 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::initComms(
             }
         }
 
+        ServiceIdentity serviceIdentity;
         {
             std::lock_guard guard(mOwnServiceIdentityMutex);
-            ServiceIdentity serviceIdentity;
             status = mSessionService->ownServiceIdentity(&serviceIdentity);
             if (!status.isOk()) {
                 return fillStatusIfFirstError(status, outStatus);
@@ -1425,25 +1422,27 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::initComms(
             mOwnServiceIdentity = std::make_optional(serviceIdentity);
         }
 
-        {
-            std::lock_guard guard(mNativeGatewayConnMutex);
-            ASDVGateway_StatusCode_t dtStatus =
-                    createPubSubManagerAndNotificationClient(mSessionService, &mNativeGatewayConn,
-                                                             outStatus);
-            if (dtStatus != ASDVGateway_StatusCode_OK) {
-                return dtStatus;
-            }
-        }
-
+        std::shared_ptr<IDataTunnelAgent> dataTunnelAgent;
         {
             std::lock_guard guard(mDataTunnelAgentMutex);
-            status = mSessionService->dataTunnelAgent(&mDataTunnelAgent);
+            status = mSessionService->dataTunnelAgent(&dataTunnelAgent);
             if (!status.isOk()) {
                 return fillStatusIfFirstError(status, outStatus);
             }
-            if (mDataTunnelAgent == nullptr) {
+            if (dataTunnelAgent == nullptr) {
                 return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
                                               "data_tunnel::IAgentService is null", outStatus);
+            }
+            mDataTunnelAgent = dataTunnelAgent;
+        }
+
+        {
+            std::lock_guard guard(mNativeGatewayConnMutex);
+            ASDVGateway_StatusCode_t dtStatus =
+                    createPubSubManagerAndNotificationClient(serviceIdentity, dataTunnelAgent,
+                                                             &mNativeGatewayConn, outStatus);
+            if (dtStatus != ASDVGateway_StatusCode_OK) {
+                return dtStatus;
             }
         }
 
@@ -1776,8 +1775,54 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::subscribeToPublicationByName(
         return statusCode;
     }
 
-    std::shared_ptr<IDataTunnelPublication> publication = nullptr;
-    ScopedAStatus status = mSessionService->subscribeToPublicationByName(params, &publication);
+    auto listener = ndk::SharedRefBase::make<ServiceUnitFetchListenerImpl>();
+    {
+        std::lock_guard guard(mServiceDiscoveryAgentMutex);
+        if (mServiceDiscoveryAgent == nullptr) {
+            return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                          "serviceDiscoveryAgent is null", outStatus);
+        }
+        auto fetchStatus = mServiceDiscoveryAgent->fetchServiceUnitsByName(
+                UnitNameParameters{
+                        .sdvVmName = params.sdvVmName.empty()
+                                ? std::nullopt
+                                : std::make_optional(params.sdvVmName),
+                        .sdvPackageName = params.sdvPackageName,
+                        .serviceBundleName = params.serviceBundleName,
+                        .unitName = params.serviceUnitName,
+                },
+                listener);
+        if (!fetchStatus.isOk()) {
+            return fillStatusIfFirstError(fetchStatus, outStatus);
+        }
+    }
+
+    const auto serviceUnitDefinitions = listener->getServiceUnitDefinitions();
+
+    if (serviceUnitDefinitions.empty()) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_NOT_FOUND,
+                                      "No services found for " + params.serviceUnitName, outStatus);
+    }
+    if (serviceUnitDefinitions.size() > 1) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_NOT_FOUND,
+                                      "Multiple services found for " + params.serviceUnitName,
+                                      outStatus);
+    }
+    auto& serviceUnitDefinition = serviceUnitDefinitions[0];
+
+    std::shared_ptr<IDataTunnelAgent> dataTunnelAgent = getDataTunnelAgent();
+    if (dataTunnelAgent == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "dataTunnelAgent is null", outStatus);
+    }
+
+    PublicationDescriptor publication;
+    ScopedAStatus status = dataTunnelAgent->SubscribeToPublication(
+            UnitIdentifier{
+                    .service_identity = serviceUnitDefinition.identity,
+                    .unit_name = params.serviceUnitName,
+            },
+            &publication);
     if (!status.isOk()) {
         return fillStatusIfFirstError(status, outStatus);
     }
@@ -1788,9 +1833,10 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::subscribeToPublicationByName(
         return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
                                       "Client comms not initialized", outStatus);
     }
-    auto subscription = pubSubManager->createSubscriber(publication, options, notificationCallback,
-                                                        notificationCallbackUserData,
-                                                        outPublicationMetadata, outStatus);
+    auto subscription =
+            pubSubManager->createSubscriber(std::move(publication), options, notificationCallback,
+                                            notificationCallbackUserData, outPublicationMetadata,
+                                            outStatus);
     if (subscription != nullptr) {
         publicationId = subscription->publicationId;
 
@@ -1899,14 +1945,10 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::createPublicationV2(
     if (status != ASDVGateway_StatusCode_OK) {
         return status;
     }
-    std::shared_ptr<IDataTunnelAgent> dataTunnelAgent;
-    {
-        std::lock_guard guard(mDataTunnelAgentMutex);
-        dataTunnelAgent = mDataTunnelAgent;
-        if (dataTunnelAgent == nullptr) {
-            return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
-                                          "dataTunnelAgent is null", outStatus);
-        }
+    std::shared_ptr<IDataTunnelAgent> dataTunnelAgent = getDataTunnelAgent();
+    if (dataTunnelAgent == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "dataTunnelAgent is null", outStatus);
     }
 
     std::unique_ptr<RegisteredPublication> registeredPublication;

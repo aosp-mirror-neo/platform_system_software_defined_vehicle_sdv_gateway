@@ -254,8 +254,6 @@ TEST_F(SdvGatewaySessionCreated,
                                          Eq(std::ref(mFqin)), _, _, _))
             .WillOnce(DoAll(SetArgPointee<4>(mServiceIdentity),
                             Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
-            .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
             .WillOnce(DoAll(SetArgPointee<0>(false), Return(ByMove(ndk::ScopedAStatus::ok()))));
     InitCommsParams initCommsParams;
@@ -279,8 +277,6 @@ TEST_F(SdvGatewaySessionCreated,
                                          Eq(std::ref(mFqin)), _, _, _))
             .WillOnce(DoAll(SetArgPointee<4>(mServiceIdentity),
                             Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
-            .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
             .WillOnce(DoAll(SetArgPointee<0>(false), Return(ByMove(ndk::ScopedAStatus::ok()))));
 
@@ -306,8 +302,6 @@ TEST_F(SdvGatewaySessionCreated, RequestCertificateChainFailsAfterInitCommsInIns
                                          Eq(std::ref(mFqin)), _, _, _))
             .WillOnce(DoAll(SetArgPointee<4>(mServiceIdentity),
                             Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
-            .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
             .WillOnce(DoAll(SetArgPointee<0>(false), Return(ByMove(ndk::ScopedAStatus::ok()))));
 
@@ -340,8 +334,6 @@ TEST_F(SdvGatewaySessionCreated, SetAuthoritiesListenerFailsAfterInitCommsInInse
                                          Eq(std::ref(mFqin)), _, _, _))
             .WillOnce(DoAll(SetArgPointee<4>(mServiceIdentity),
                             Return(ByMove(ndk::ScopedAStatus::ok()))));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
-            .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
             .WillOnce(DoAll(SetArgPointee<0>(false), Return(ByMove(ndk::ScopedAStatus::ok()))));
 
@@ -368,8 +360,6 @@ TEST_F(SdvGatewaySessionCreated, SetAuthoritiesListenerFailsAfterInitCommsInInse
 
 TEST_F(SdvGatewaySessionCreated, RequestCertificateChainSucceedsAfterInitComms) {
     ndk::SpAIBinder linkToDeath;
-    EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
-            .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
             .WillOnce(DoAll(SetArgPointee<0>(true), Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mIdentityAgent, findIdentityByProcess(_, _))
@@ -405,8 +395,6 @@ TEST_F(SdvGatewaySessionCreated, RequestCertificateChainSucceedsAfterInitComms) 
 
 TEST_F(SdvGatewaySessionCreated, RpcCredentialsConfigSucceedsAfterInitComms) {
     ndk::SpAIBinder linkToDeath;
-    EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
-            .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
             .WillOnce(DoAll(SetArgPointee<0>(true), Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mIdentityAgent, findIdentityByProcess(_, _))
@@ -436,8 +424,6 @@ TEST_F(SdvGatewaySessionCreated, RpcCredentialsConfigSucceedsAfterInitComms) {
 
 TEST_F(SdvGatewaySessionCreated, InitCommsSucceedsWhenReinitUsingSameServiceIdentity) {
     ndk::SpAIBinder linkToDeath;
-    EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
-            .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
             .WillOnce(DoAll(SetArgPointee<0>(false), Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mIdentityAgent, findIdentityByProcess(_, _))
@@ -478,7 +464,6 @@ TEST_F(SdvGatewaySessionCreated, InitCommsFailedWhenReinitUsingDifferentServiceI
                 createIdentityForProcess(Eq(ServiceIdentity::EcPublicKey{mKey.keyValue}),
                                          Eq(std::ref(mFqin)), _, _, _))
             .Times(0);
-    EXPECT_CALL(*mDataTunnelAgent, Connect(_, _)).Times(0);
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_)).Times(0);
 
     InitCommsParams initCommsParams;
@@ -560,8 +545,6 @@ TEST_F(SdvGatewaySessionCreated, InitCommsFailsWhenCertificateAuthorityFailsToGe
                             Return(ByMove(ndk::ScopedAStatus::ok()))));
     EXPECT_CALL(*mPrivilegedIdentityAgent, createIdentityForProcess(_, _, _, _, _))
             .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
-            .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
     EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
             .WillOnce(DoAll(Return(ByMove(ndk::ScopedAStatus::fromExceptionCode(-1)))));
 
@@ -590,8 +573,6 @@ protected:
                                              Eq(std::ref(mFqin)), _, _, _))
                 .WillOnce(DoAll(SetArgPointee<4>(mServiceIdentity),
                                 Return(ByMove(ndk::ScopedAStatus::ok()))));
-        EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
-                .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
         EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
                 .WillOnce(DoAll(SetArgPointee<0>(false), Return(ByMove(ndk::ScopedAStatus::ok()))));
 
@@ -675,14 +656,12 @@ TEST_F(SdvGatewaySessionImplTest, SetListenerForSessionFailsIfArgumentIsNull) {
     ASSERT_THAT(status.getMessage(), HasSubstr("listener is null"));
 }
 
-TEST_F(SdvGatewaySessionImplTest, takeOwnershipOfClientDescriptorFailsWhenCalledASecondTime) {
+TEST_F(SdvGatewaySessionImplTest, takeOwnershipOfClientDescriptorIsNotSupported) {
     ::aidl::google::sdv::gateway::data_tunnel::ClientDescriptor clientDescriptor;
     auto status = mGatewaySession->takeOwnershipOfClientDescriptor(&clientDescriptor);
 
     EXPECT_FALSE(status.isOk());
-    ASSERT_THAT(status.getMessage(),
-                HasSubstr("Failed to return filled ClientDescriptor. Likely means it was already "
-                          "returned"));
+    ASSERT_THAT(status.getMessage(), HasSubstr("Not supported. Use dataTunnelAgent in client"));
 }
 
 TEST_F(SdvGatewaySessionImplTest, GetRpcNetworkHandleFailsBeforeHandleIsSet) {
@@ -1060,93 +1039,7 @@ TEST_F(SdvGatewaySessionImplTest, FindRpcServerByNameFailsWhenPortNumberCannotBe
     EXPECT_THAT(std::string(status.getMessage()), HasSubstr("Failed to parse port number"));
 }
 
-TEST_F(SdvGatewaySessionImplTest, SubscribeToPublicationByNameFailsWhenServiceUnitNotFound) {
-    EXPECT_CALL(*mPrivilegedServiceDiscoveryAgent, fetchServiceUnitsByNameForProcess(_, _, _))
-            .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, SubscribeToPublication(_, _)).Times(0);
-
-    SubscribeToPublicationByNameParams params{.sdvVmName = kSdvVmName,
-                                              .sdvPackageName = kSdvPackageName,
-                                              .serviceBundleName = kServiceBundleName,
-                                              .serviceUnitName = kServiceUnitName};
-    std::shared_ptr<IDataTunnelPublication> dataTunnelPublication;
-    const auto status =
-            mGatewaySession->subscribeToPublicationByName(params, &dataTunnelPublication);
-
-    EXPECT_FALSE(status.isOk());
-    const std::string expectedErrorString = "No publication service unit found";
-    EXPECT_THAT(std::string(status.getMessage()), expectedErrorString);
-}
-
-TEST_F(SdvGatewaySessionImplTest, SubscribeToPublicationByNameFailsWhenMultipleServiceUnitsFound) {
-    std::shared_ptr<IServiceUnitFetchListener> capturedListener = nullptr;
-
-    EXPECT_CALL(*mPrivilegedServiceDiscoveryAgent,
-                fetchServiceUnitsByNameForProcess(Eq(mQueryParameters), _, _))
-            .WillOnce(DoAll(SaveArg<1>(&capturedListener),  // Capture the listener
-                            [&capturedListener](const auto&, const auto&, const auto&) {
-                                capturedListener->onServiceUnitFound(
-                                        std::vector<ServiceUnitDefinition>(2));
-                                return ndk::ScopedAStatus::ok();
-                            }));
-
-    EXPECT_CALL(*mDataTunnelAgent, SubscribeToPublication(_, _)).Times(0);
-
-    SubscribeToPublicationByNameParams params{.sdvVmName = kSdvVmName,
-                                              .sdvPackageName = kSdvPackageName,
-                                              .serviceBundleName = kServiceBundleName,
-                                              .serviceUnitName = kServiceUnitName};
-    std::shared_ptr<IDataTunnelPublication> dataTunnelPublication;
-    const auto status =
-            mGatewaySession->subscribeToPublicationByName(params, &dataTunnelPublication);
-
-    EXPECT_FALSE(status.isOk());
-    const std::string expectedErrorString = "Multiple publication service units found";
-    EXPECT_THAT(std::string(status.getMessage()), expectedErrorString);
-}
-
-TEST_F(SdvGatewaySessionImplTest, SubscribeToPublicationByNameFailsWhenServiceIsNotPublisher) {
-    std::shared_ptr<IServiceUnitFetchListener> capturedListener = nullptr;
-
-    EXPECT_CALL(*mPrivilegedServiceDiscoveryAgent,
-                fetchServiceUnitsByNameForProcess(Eq(mQueryParameters), _, _))
-            .WillOnce(DoAll(SaveArg<1>(&capturedListener),  // Capture the listener
-                            [&capturedListener](const auto&, const auto&, const auto&) {
-                                capturedListener->onServiceUnitFound(
-                                        std::vector<ServiceUnitDefinition>(1));
-                                return ndk::ScopedAStatus::ok();
-                            }));
-
-    EXPECT_CALL(*mDataTunnelAgent, SubscribeToPublication(_, _)).Times(0);
-
-    SubscribeToPublicationByNameParams params{.sdvVmName = kSdvVmName,
-                                              .sdvPackageName = kSdvPackageName,
-                                              .serviceBundleName = kServiceBundleName,
-                                              .serviceUnitName = kServiceUnitName};
-    std::shared_ptr<IDataTunnelPublication> dataTunnelPublication;
-    const auto status =
-            mGatewaySession->subscribeToPublicationByName(params, &dataTunnelPublication);
-
-    EXPECT_FALSE(status.isOk());
-    const std::string expectedErrorString = "Service does not container publisher metadata";
-    EXPECT_THAT(std::string(status.getMessage()), expectedErrorString);
-}
-
-TEST_F(SdvGatewaySessionImplTest, SubscribeToPublicationByNameFailsWhenDtSubscribeFails) {
-    std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
-            .appMetadata = ApplicationMetadata{.typedMetadata = PublisherUnitMetadata{}}}};
-    std::shared_ptr<IServiceUnitFetchListener> capturedListener = nullptr;
-
-    EXPECT_CALL(*mPrivilegedServiceDiscoveryAgent,
-                fetchServiceUnitsByNameForProcess(Eq(mQueryParameters), _, _))
-            .WillOnce(DoAll(SaveArg<1>(&capturedListener),  // Capture the listener
-                            [&capturedListener, services](const auto&, const auto&, const auto&) {
-                                capturedListener->onServiceUnitFound(services);
-                                return ndk::ScopedAStatus::ok();
-                            }));
-    EXPECT_CALL(*mDataTunnelAgent, SubscribeToPublication(_, _))
-            .WillOnce(Return(ByMove(ndk::ScopedAStatus::fromExceptionCode(-1))));
-
+TEST_F(SdvGatewaySessionImplTest, SubscribeToPublicationByNameIsNotSupported) {
     SubscribeToPublicationByNameParams params{.sdvVmName = kSdvVmName,
                                               .sdvPackageName = kSdvPackageName,
                                               .serviceBundleName = kServiceBundleName,
@@ -1157,78 +1050,8 @@ TEST_F(SdvGatewaySessionImplTest, SubscribeToPublicationByNameFailsWhenDtSubscri
 
     EXPECT_FALSE(status.isOk());
     const std::string expectedErrorString =
-            "Cannot subscribe to DT publication: Status(-1, EX_SECURITY): ''";
+            "Use dataTunnelAgent and call dataTunnelAgent API directly for subscription";
     EXPECT_THAT(std::string(status.getMessage()), expectedErrorString);
-}
-
-TEST_F(SdvGatewaySessionImplTest,
-       SubscribeToPublicationByNameFailsWhenPrivilegedServiceDiscoveryFails) {
-    std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
-            .appMetadata = ApplicationMetadata{.typedMetadata = PublisherUnitMetadata{}}}};
-    std::shared_ptr<IServiceUnitFetchListener> capturedListener = nullptr;
-
-    EXPECT_CALL(*mPrivilegedServiceDiscoveryAgent,
-                fetchServiceUnitsByNameForProcess(Eq(mQueryParameters), _, _))
-            .WillOnce(DoAll(SaveArg<1>(&capturedListener),  // Capture the listener
-                            [&capturedListener, services](const auto&, const auto&, const auto&) {
-                                capturedListener->onServiceUnitFound(services);
-                                return ndk::ScopedAStatus::fromExceptionCode(-1);
-                            }));
-
-    SubscribeToPublicationByNameParams params{.sdvVmName = kSdvVmName,
-                                              .sdvPackageName = kSdvPackageName,
-                                              .serviceBundleName = kServiceBundleName,
-                                              .serviceUnitName = kServiceUnitName};
-    std::shared_ptr<IDataTunnelPublication> dataTunnelPublication;
-    const auto status =
-            mGatewaySession->subscribeToPublicationByName(params, &dataTunnelPublication);
-
-    EXPECT_FALSE(status.isOk());
-    const std::string expectedErrorString = "Status(-1, EX_SECURITY): ''";
-    EXPECT_THAT(std::string(status.getMessage()), expectedErrorString);
-}
-
-TEST_F(SdvGatewaySessionImplTest, SubscribeToPublicationSucceeds) {
-    std::vector<ServiceUnitDefinition> services{ServiceUnitDefinition{
-            .appMetadata = ApplicationMetadata{.typedMetadata = PublisherUnitMetadata{}}}};
-    std::shared_ptr<IServiceUnitFetchListener> capturedListener = nullptr;
-
-    EXPECT_CALL(*mPrivilegedServiceDiscoveryAgent, fetchServiceUnitsByNameForProcess(_, _, _))
-            .WillOnce(DoAll(SaveArg<1>(&capturedListener),  // Capture the listener
-                            [&capturedListener, services](const auto&, const auto&, const auto&) {
-                                capturedListener->onServiceUnitFound(services);
-                                return ndk::ScopedAStatus::ok();
-                            }));
-
-    aidl::google::sdv::data_tunnel::PublicationDescriptor
-            expectedPublicationDescriptor{.publication_id = 1,
-                                          .message_size = 4096,
-                                          .message_count = 100};
-
-    EXPECT_CALL(*mDataTunnelAgent, SubscribeToPublication(_, _))
-            .WillOnce(DoAll(
-                    // The lambda with the Invoke captures the expectedPublicationDescriptor by
-                    // reference so it can be moved. The reason why this is needed is because the
-                    // descriptor has a an MQDescriptor member that does not support to be copied so
-                    // it should be moved instead.
-                    Invoke([&](const ::aidl::google::sdv::identity::
-                                       UnitIdentifier& /*in_unit_identifier*/,
-                               ::aidl::google::sdv::data_tunnel::PublicationDescriptor*
-                                       out_publication_descriptor_ptr) {
-                        *out_publication_descriptor_ptr = std::move(expectedPublicationDescriptor);
-                    }),
-                    Return(::ndk::ScopedAStatus::ok())));
-
-    SubscribeToPublicationByNameParams params{.sdvVmName = kSdvVmName,
-                                              .sdvPackageName = kSdvPackageName,
-                                              .serviceBundleName = kServiceBundleName,
-                                              .serviceUnitName = kServiceUnitName};
-
-    std::shared_ptr<IDataTunnelPublication> dataTunnelPublication;
-    const auto status =
-            mGatewaySession->subscribeToPublicationByName(params, &dataTunnelPublication);
-
-    EXPECT_TRUE(status.isOk());
 }
 
 class SdvGatewaySessionImplAuthoritiesTest : public SdvGatewaySessionCreated {
@@ -1242,8 +1065,6 @@ protected:
                                              Eq(std::ref(mFqin)), _, _, _))
                 .WillOnce(DoAll(SetArgPointee<4>(mServiceIdentity),
                                 Return(ByMove(ndk::ScopedAStatus::ok()))));
-        EXPECT_CALL(*mDataTunnelAgent, Connect(_, _))
-                .WillOnce(Return(ByMove(ndk::ScopedAStatus::ok())));
         EXPECT_CALL(*mCertificateAuthority, isEnabled(_))
                 .WillOnce(DoAll(SetArgPointee<0>(true), Return(ByMove(ndk::ScopedAStatus::ok()))));
         ON_CALL(*mCertificateAuthority, removeAuthoritiesListener(_))

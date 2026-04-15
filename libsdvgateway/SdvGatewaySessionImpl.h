@@ -17,7 +17,6 @@
 #pragma once
 
 #include "CommStackForGateway.h"
-#include "DataTunnelSubscriptionImpl.h"
 #include "SdvGatewayContextImpl.h"
 #include "SdvGatewayResult.h"
 
@@ -138,14 +137,6 @@ public:
             const aidl::google::sdv::gateway::FindRpcServerByNameParams& findRpcServerByNameParams,
             aidl::google::sdv::gateway::FindRpcServerResult* outResult);
 
-    SdvGatewayResult subscribeToPublicationByName(
-            const std::string& sdvVmName, const std::string& sdvPackageName,
-            const std::string& serviceBundleName, const std::string& serviceUnitName,
-            std::shared_ptr<DataTunnelSubscriptionImpl>* outPublication);
-
-    SdvGatewayResult takeOwnershipOfClientDescriptor(
-            aidl::google::sdv::gateway::data_tunnel::ClientDescriptor* out_client_desc);
-
     SdvGatewayResult getRpcNetworkHandle(int64_t* outValue);
 
     SdvGatewayResult setListener(
@@ -165,10 +156,6 @@ private:
 
     std::atomic<bool> mIsRegistered;
     std::mutex mRegistrationMutex;
-    aidl::google::sdv::data_tunnel::ClientDescriptor mDataTunnelClientDescriptor;
-
-    std::mutex mPublicationsMutex;
-    std::vector<std::weak_ptr<DataTunnelSubscriptionImpl>> mPublications;
 
     std::mutex mListenerMutex;
     std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySessionListener> mListener;

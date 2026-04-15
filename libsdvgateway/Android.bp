@@ -54,7 +54,6 @@ cc_library_static {
     srcs: [
         "CarPowerStateReportSupport.cpp",
         "CommStackForGateway.cpp",
-        "DataTunnelSubscriptionImpl.cpp",
         "SdvGatewayContextImpl.cpp",
         "SdvGatewaySessionImpl.cpp",
         "SdvGatewayResult.cpp",

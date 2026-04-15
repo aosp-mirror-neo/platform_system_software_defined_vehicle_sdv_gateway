@@ -18,7 +18,6 @@
 
 #include "SdvGatewaySession.h"
 
-#include "DataTunnelPublication.h"
 #include "PrivilegedGatewayNetworking.h"
 #include "SdvGatewayResult.h"
 
@@ -70,7 +69,6 @@ using aidl::google::sdv::service_discovery::discovery::IServiceRegistrationAgent
 using aidl::google::sdv::service_discovery::discovery::ServiceUnitDefinition;
 using aidl::google::sdv::service_discovery::discovery::UnitNameParameters;
 using ::android::sdv::gateway::CommStackForGateway;
-using ::android::sdv::gateway::DataTunnelSubscriptionImpl;
 using ::android::sdv::gateway::SdvGatewayResult;
 using ::android::sdv::gateway::SdvGatewaySessionImpl;
 using ndk::ScopedAStatus;
@@ -128,22 +126,19 @@ ScopedAStatus SdvGatewaySession::createPublication(const CreatePublicationParams
 }
 
 ScopedAStatus SdvGatewaySession::subscribeToPublicationByName(
-        const SubscribeToPublicationByNameParams& params,
-        std::shared_ptr<IDataTunnelPublication>* outPublication) {
-    std::shared_ptr<DataTunnelSubscriptionImpl> publicationImpl;
-    auto result =
-            mSessionImpl->subscribeToPublicationByName(params.sdvVmName, params.sdvPackageName,
-                                                       params.serviceBundleName,
-                                                       params.serviceUnitName, &publicationImpl);
-    if (result.isOk()) {
-        *outPublication = SharedRefBase::make<DataTunnelPublication>(publicationImpl);
-    }
-    return result.toScopedAStatus();
+        const SubscribeToPublicationByNameParams& /*params*/,
+        std::shared_ptr<IDataTunnelPublication>* /*outPublication*/) {
+    return SdvGatewayResult::
+            failure(SdvGatewayStatusCode::UNIMPLEMENTED,
+                    "Use dataTunnelAgent and call dataTunnelAgent API directly for subscription")
+                    .toScopedAStatus();
 }
 
 ScopedAStatus SdvGatewaySession::takeOwnershipOfClientDescriptor(
-        ClientDescriptor* outClientDescriptor) {
-    return mSessionImpl->takeOwnershipOfClientDescriptor(outClientDescriptor).toScopedAStatus();
+        ClientDescriptor* /*outClientDescriptor*/) {
+    return SdvGatewayResult::failure(SdvGatewayStatusCode::UNIMPLEMENTED,
+                                     "Not supported. Use dataTunnelAgent in client")
+            .toScopedAStatus();
 }
 
 ScopedAStatus SdvGatewaySession::ownServiceIdentity(ServiceIdentity* outResult) {

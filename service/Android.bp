@@ -49,7 +49,6 @@ cc_library {
         "cpp/SdvGatewaySession.cpp",
         "cpp/SdvGatewayService.cpp",
         "cpp/PrivilegedGatewayNetworking.cpp",
-        "cpp/DataTunnelPublication.cpp",
     ],
     export_include_dirs: ["cpp/include"],
     vendor_available: true,
