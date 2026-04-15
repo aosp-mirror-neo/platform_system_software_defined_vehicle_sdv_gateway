@@ -67,7 +67,8 @@ protected:
     static const int32_t kPropertyId3 = 98765;
     static const int32_t kAreaId = 1;
 
-    static constexpr char kFqinStr[] = "vm-name:com.google.sdv.vhal_tests.VHALUnitTest/instance";
+    static constexpr char kFqinStr[] =
+            "vm-name:com.android.sdv.sample.vhal_tests.VHALUnitTest/instance";
 
     static const std::string kDefaultConfigDir;
 
