@@ -575,7 +575,7 @@ TEST_F(VhalProxyUnitTest, ReadMessagesFailsWhenBytesForAFloatMessageAreNotReceiv
                                                 client);
 
     // Act: When a message with the wrong bytes is read.
-    std::vector<uint8_t> expected_message_bytes = {0x81, 0x82, 0x83, 0x84, 0x85, 0x01};
+    std::vector<uint8_t> expected_message_bytes = {0x80, 0x80, 0x80, 0x80, 0x80, 0x80};
 
     EXPECT_CALL(*MockLibSdvgatewayClient::instance,
                 ASDVGateway_Client_availableToRead(client,

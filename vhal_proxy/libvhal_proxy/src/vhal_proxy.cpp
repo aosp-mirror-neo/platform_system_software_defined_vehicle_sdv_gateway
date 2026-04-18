@@ -64,6 +64,8 @@ static T GetProtoValue(const Message& message, const Reflection*& reflection,
             return 0;  // Or throw an exception
         }
         return reflection->GetInt64(message, field);
+    } else if constexpr (std::is_same_v<T, bool>) {
+        return reflection->GetBool(message, field);
     }
     static_assert(true, "Unsupported type provided!");
 }
@@ -86,6 +88,8 @@ static T GetProtoValue(const Message& message, const Reflection*& reflection,
             assert(false && "GetProtoValue<int64_t> called for incompatible repeated field type!");
             return 0;  // Or throw an exception
         }
+    } else if constexpr (std::is_same_v<T, bool>) {
+        return reflection->GetRepeatedBool(message, field, index);
     }
     static_assert(true, "Unsupported type provided!");
 }
@@ -122,9 +126,15 @@ static void ParseValues(const Message& message, const Reflection*& reflection,
 
 static bool DoesProtoFieldExistAndIsSet(const Message& message, const Reflection*& reflection,
                                         const FieldDescriptor*& field) {
-    return field != nullptr &&
-            ((!field->is_repeated() && reflection->HasField(message, field)) ||
-             (field->is_repeated() && reflection->FieldSize(message, field) > 0));
+    if (field == nullptr) {
+        return false;
+    }
+    if (field->is_repeated()) {
+        return reflection->FieldSize(message, field) > 0;
+    }
+    // For non-repeated primitive types, HasField returns false if the value is default (e.g. 0 for
+    // int32).
+    return field->type() != FieldDescriptor::TYPE_MESSAGE || reflection->HasField(message, field);
 }
 
 // Read JSON file at dir_path and parse each property to a VhalProperty.
@@ -217,6 +227,17 @@ static bool SetMessage(const std::string& field_name, const RawPropValues& raw_p
         }
         case FieldDescriptor::TYPE_STRING: {
             reflection->SetString(message, field, raw_prop_values.stringValue);
+            break;
+        }
+        case FieldDescriptor::TYPE_BOOL: {
+            // VHAL uses int32 for boolean values.
+            for (const auto& int32_val : raw_prop_values.int32Values) {
+                if (field->is_repeated()) {
+                    reflection->AddBool(message, field, static_cast<bool>(int32_val));
+                } else {
+                    reflection->SetBool(message, field, static_cast<bool>(int32_val));
+                }
+            }
             break;
         }
         default:
@@ -953,6 +974,15 @@ VhalResult<std::vector<VehiclePropValue>> VhalProxy::ReadMessages(int32_t proper
                     has_value = true;
                     ParseValues(*parsed_message, reflection, field,
                                 vehicle_prop_value.value.byteValues);
+                }
+                break;
+            case FieldDescriptor::Type::TYPE_BOOL:
+                if (DoesProtoFieldExistAndIsSet(*parsed_message, reflection, field)) {
+                    has_value = true;
+                    std::vector<bool> bool_values;
+                    ParseValues<bool>(*parsed_message, reflection, field, bool_values);
+                    vehicle_prop_value.value.int32Values.assign(bool_values.begin(),
+                                                                bool_values.end());
                 }
                 break;
             default:

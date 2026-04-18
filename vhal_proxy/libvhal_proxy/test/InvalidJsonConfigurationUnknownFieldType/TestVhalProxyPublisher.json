@@ -7,13 +7,13 @@
         "package": "com.android.sdv.sample.vhal_proxy",
         "messageType": [
           {
-            "name": "RangeRemainingBool",
+            "name": "RangeRemainingSint32",
             "field": [
               {
                 "name": "range_remaining",
                 "number": 1,
                 "label": "LABEL_OPTIONAL",
-                "type": "TYPE_BOOL",
+                "type": "TYPE_SINT32",
                 "jsonName": "range_remaining"
               }
             ],
@@ -45,7 +45,7 @@
         ]
       },
       "messageMapping": {
-        "unitType": "com.android.sdv.sample.vhal_proxy.RangeRemainingPublisher#RangeRemainingBool",
+        "unitType": "com.android.sdv.sample.vhal_proxy.RangeRemainingPublisher#RangeRemainingSint32",
         "fieldPath": "range_remaining",
         "messageSize": 4,
         "messageCount": 8,
