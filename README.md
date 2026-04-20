@@ -39,8 +39,8 @@ The VLAN interface for SDV-RPC can be set either by:
     ```
 
 A VLAN interface called `sdv_rpc` is created and configured for the
-`sdv_core_cf` and `sdv_ivi_cf` targets where the `SDV_RPC_INTERFACE` build
-variable is set to default to `sdv_rpc` (unless overridden to a different
+`aosp_cf_x86_64_sdv_core` and `sdv_ivi_cf` targets where the `SDV_RPC_INTERFACE`
+build variable is set to default to `sdv_rpc` (unless overridden to a different
 value).
 
 Note that an overlay config entry for the SDV-RPC VLAN is needed on IVI where
