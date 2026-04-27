@@ -289,6 +289,9 @@ public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClien
             SdvGatewayStatusCode.INTERNAL, "native find result missing RPC metadata");
       }
       ParcelFileDescriptor clientSocketPFD = ParcelFileDescriptor.adoptFd(metadata.clientSocketFd);
+      // The sockets created by the RPC agent are nonblocking.
+      // Set to blocking to match the behavior expected by the Java layer.
+      mJniClient.nativeFdSetBlocking(clientSocketPFD.getFd(), true);
       JniRpcCredentials remoteRpcCredentials = metadata.rpcCredentials;
       if (remoteRpcCredentials != null) {
         OpaqueCredentialsParams params = new OpaqueCredentialsParams();
@@ -435,6 +438,9 @@ public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClien
       definition.rpcServerUnitMetadata.metadataVersion = appMetadataVersion;
       definition.rpcServerUnitMetadata.listeningPort = -1;
       int fd = mJniClient.nativeRegisterRpcServerWithFd(definition);
+      // The sockets created by the RPC agent are nonblocking.
+      // Set to blocking to match the behavior expected by the Java layer.
+      mJniClient.nativeFdSetBlocking(fd, true);
 
       final OpaqueRpcServer<TServer> container =
           mOpaqueRpcFactoryWithFd.createOpaqueRpcServer(

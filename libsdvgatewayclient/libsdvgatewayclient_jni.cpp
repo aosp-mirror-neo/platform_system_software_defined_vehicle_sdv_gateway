@@ -647,20 +647,6 @@ jint nativeRegisterRpcServerWithFd(JNIEnv* env, jobject /*obj*/, jobject jServic
     if (throwSdvGatewayRuntimeExceptionIfErrorStatus(env, statusWithErrorMsg)) {
         return -1;
     }
-    // The sockets created by the RPC agent are nonblocking.
-    // Remove the flag to match the behavior expected by the Java layer.
-    int flags = fcntl(fileDescriptor, F_GETFL, 0);
-    if (flags == -1) {
-        throwSdvGatewayRuntimeException(env, SdvGatewayStatusCode::FAILED_PRECONDITION,
-                                        "fcntl failed to get flags");
-        return -1;
-    }
-    flags &= ~O_NONBLOCK;
-    if (fcntl(fileDescriptor, F_SETFL, flags) == -1) {
-        throwSdvGatewayRuntimeException(env, SdvGatewayStatusCode::FAILED_PRECONDITION,
-                                        "fcntl failed to set flags");
-        return -1;
-    }
     return fileDescriptor;
 }
 
@@ -670,6 +656,26 @@ jint nativeSocketAccept(JNIEnv* /*env*/, jobject /*obj*/, jint jSocketFileDescri
     flags |= SOCK_CLOEXEC;
     int clientFd = accept4(jSocketFileDescriptor, nullptr, nullptr, flags);
     return clientFd;
+}
+
+void nativeFdSetBlocking(JNIEnv* env, jobject /*obj*/, jint socketFileDescriptor,
+                         jboolean blocking) {
+    int flags = fcntl(socketFileDescriptor, F_GETFL, 0);
+    if (flags == -1) {
+        throwSdvGatewayRuntimeException(env, SdvGatewayStatusCode::FAILED_PRECONDITION,
+                                        "fcntl failed to get flags");
+        return;
+    }
+    if (blocking) {
+        flags &= ~O_NONBLOCK;
+    } else {
+        flags |= O_NONBLOCK;
+    }
+    if (fcntl(socketFileDescriptor, F_SETFL, flags) == -1) {
+        throwSdvGatewayRuntimeException(env, SdvGatewayStatusCode::FAILED_PRECONDITION,
+                                        "fcntl failed to set flags");
+        return;
+    }
 }
 
 void nativeUnregisterRpcServer(JNIEnv* env, jobject /*obj*/, jstring jServiceUnitName) {
@@ -1085,6 +1091,7 @@ static JNINativeMethod gMethods[] = {
         {"nativeRegisterRpcServerWithFd", "(Lgoogle/sdv/gateway/client/JniServiceUnitDefinition;)I",
          reinterpret_cast<void*>(nativeRegisterRpcServerWithFd)},
         {"nativeSocketAccept", "(I)I", reinterpret_cast<void*>(nativeSocketAccept)},
+        {"nativeFdSetBlocking", "(IZ)V", reinterpret_cast<void*>(nativeFdSetBlocking)},
         {"nativeUnregisterRpcServer", "(Ljava/lang/String;)V",
          reinterpret_cast<void*>(nativeUnregisterRpcServer)},
         {"nativeFindRpcServer",
