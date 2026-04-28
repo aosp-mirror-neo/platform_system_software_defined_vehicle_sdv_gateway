@@ -18,9 +18,11 @@ package google.sdv.gateway.client;
 import android.os.ParcelFileDescriptor;
 import io.grpc.BindableService;
 import io.grpc.ChannelCredentials;
+import io.grpc.Grpc;
 import io.grpc.InsecureChannelCredentials;
 import io.grpc.InsecureServerCredentials;
 import io.grpc.ManagedChannel;
+import io.grpc.ManagedChannelBuilder;
 import io.grpc.Server;
 import io.grpc.ServerCredentials;
 import io.grpc.TlsChannelCredentials;
@@ -101,7 +103,7 @@ class OpaqueGrpcIoWithFdFactory
           SdvGatewayStatusCode.FAILED_PRECONDITION, "ServiceFqin missing. Client not initialized?");
     }
 
-    ManagedChannel channel = null;
+    ManagedChannelBuilder<?> channelBuilder = null;
     if (opaqueCredentialsParams != null) {
       try {
         TlsChannelCredentials.Builder builder = TlsChannelCredentials.newBuilder();
@@ -109,23 +111,33 @@ class OpaqueGrpcIoWithFdFactory
         builder.keyManager(opaqueCredentialsParams.certChain, opaqueCredentialsParams.privateKey);
         ChannelCredentials channelCredentials = builder.build();
 
-        channel =
-            OkHttpChannelBuilder.forTarget("dns:///localhost", channelCredentials)
-                .socketFactory(new FdBasedSocketFactory(clientSocketPFD))
+        channelBuilder =
+            Grpc.newChannelBuilder("dns:///localhost", channelCredentials)
                 .intercept(interceptor)
-                .overrideAuthority(opaqueCredentialsParams.subjectAlternativeName)
-                .build();
+                .overrideAuthority(opaqueCredentialsParams.subjectAlternativeName);
       } catch (IllegalArgumentException e) {
         throw new SdvGatewayRuntimeException(
             SdvGatewayStatusCode.INVALID_ARGUMENT, "Failed to build channel credentials: " + e);
       }
     } else {
-      channel =
-          OkHttpChannelBuilder.forTarget("dns:///localhost", InsecureChannelCredentials.create())
-              .socketFactory(new FdBasedSocketFactory(clientSocketPFD))
-              .intercept(interceptor)
-              .build();
+      channelBuilder =
+          Grpc.newChannelBuilder("dns:///localhost", InsecureChannelCredentials.create())
+              .intercept(interceptor);
     }
-    return channel;
+    if (channelBuilder instanceof OkHttpChannelBuilder) {
+      // OkHttp does not have a stable API. If this library is bundled with a newer version of
+      // OkHttp that has changed this API, the call could break
+      try {
+        var okHttpChannelBuilder = (OkHttpChannelBuilder) channelBuilder;
+        okHttpChannelBuilder.socketFactory(new FdBasedSocketFactory(clientSocketPFD));
+      } catch (LinkageError e) {
+        throw new SdvGatewayRuntimeException(
+            SdvGatewayStatusCode.FAILED_PRECONDITION, "Incompatible OkHttp API: " + e);
+      }
+    } else {
+      throw new SdvGatewayRuntimeException(
+          SdvGatewayStatusCode.FAILED_PRECONDITION, "Only OkHttpChannelBuilder is supported");
+    }
+    return channelBuilder.build();
   }
 }
