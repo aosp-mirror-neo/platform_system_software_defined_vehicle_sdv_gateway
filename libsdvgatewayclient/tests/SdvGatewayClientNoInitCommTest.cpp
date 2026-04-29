@@ -17,7 +17,6 @@
 #include "MockAuthzService.h"
 #include "MockCertificateAuthority.h"
 #include "MockDataTunnelAgentService.h"
-#include "MockSdvGatewaySession.h"
 #include "MockServiceDiscoveryAgent.h"
 #include "MockServiceRegistrationAgent.h"
 #include "SdvGatewayClientImpl.h"
@@ -241,24 +240,6 @@ TEST_F(SdvGatewayClientNotInitCommTest, RegisterRpcServerReturnsError) {
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
     ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
     ASSERT_STREQ(mStatus.errorMessage, "initComms has not been successfully called");
-}
-
-TEST_F(SdvGatewayClientNotInitCommTest, UnregisterRpcServerCallsAgentWhenParameterAreValid) {
-    EXPECT_CALL(*mSessionService, unregisterRpcServer(Eq("GrpcServerImpl")))
-            .WillOnce(Return(
-                    ScopedAStatus::
-                            fromServiceSpecificErrorWithMessage(ASDVGateway_StatusCode_UNAVAILABLE,
-                                                                "Mock gateway agent error")));
-
-    ASDVGateway_UnregisterRpcServerParams_t params{
-            .serviceUnitName = "GrpcServerImpl",
-    };
-    const auto returnStatusCode =
-            ASDVGateway_Client_unregisterRpcServer(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAVAILABLE);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAVAILABLE);
-    ASSERT_THAT(mStatus.errorMessage, HasSubstr("Mock gateway agent error"));
 }
 
 }  // namespace test

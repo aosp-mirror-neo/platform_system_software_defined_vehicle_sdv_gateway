@@ -21,10 +21,6 @@
 #include "SdvGatewayClientDiscoveryImpl.h"
 #include "SdvGatewayClientImpl.h"
 
-#include <aidl/google/sdv/gateway/InitCommsParams.h>
-#include <aidl/google/sdv/gateway/PublicKey.h>
-#include <aidl/google/sdv/gateway/service_discovery/PublisherUnitMetadata.h>
-#include <aidl/google/sdv/gateway/service_discovery/UnitType.h>
 #include <android/binder_interface_utils.h>
 #include <android/binder_manager.h>
 #include <android/binder_process.h>
@@ -47,22 +43,7 @@ namespace test {
 
 namespace {
 using aidl::android::hardware::common::fmq::MQDescriptor;
-using aidl::google::sdv::gateway::CreatePublicationParams;
-using aidl::google::sdv::gateway::FindRpcServerByNameParams;
-using aidl::google::sdv::gateway::FindRpcServerResult;
-using aidl::google::sdv::gateway::IDataTunnelPublication;
-using aidl::google::sdv::gateway::InitCommsParams;
-using aidl::google::sdv::gateway::ISdvGatewaySession;
-using aidl::google::sdv::gateway::PublicKey;
-using aidl::google::sdv::gateway::RegisterRpcServerParams;
-using aidl::google::sdv::gateway::RpcCredentialsConfigResult;
-using aidl::google::sdv::gateway::SocketAddress;
-using aidl::google::sdv::gateway::SubscribeToPublicationByNameParams;
-using aidl::google::sdv::gateway::data_tunnel::ClientDescriptor;
-using aidl::google::sdv::gateway::data_tunnel::PublicationDescriptor;
-using aidl::google::sdv::gateway::service_discovery::PublisherUnitMetadata;
-using aidl::google::sdv::gateway::service_discovery::ServerUnitMetadata;
-using aidl::google::sdv::gateway::service_discovery::UnitType;
+
 using aidl::google::sdv::identity::ServiceFqin;
 using aidl::google::sdv::identity::ServiceIdentity;
 using aidl::google::sdv::service_discovery::common::RegistrationToken;
@@ -122,19 +103,23 @@ void SdvGatewayInitClientAndCommsTestBase::SetUp() {
                                             CommChannelReadCallback, this, kClientId);
     ASSERT_NE(mCommChannel, nullptr);
 
-    mSessionService = ndk::SharedRefBase::make<MockSdvGatewaySession>();
-    mServiceDiscoveryAgent = ndk::SharedRefBase::make<MockServiceDiscoveryAgent>();
-    mAuthzService = ndk::SharedRefBase::make<MockAuthzService>();
-    mDataTunnelAgent = ndk::SharedRefBase::make<MockDataTunnelAgentService>();
-    mServiceRegistrationAgent = ndk::SharedRefBase::make<MockServiceRegistrationAgent>();
+    mServiceDiscoveryAgent =
+            ndk::SharedRefBase::make<::android::sdv::gateway::test::MockServiceDiscoveryAgent>();
+    mAuthzService = ndk::SharedRefBase::make<::android::sdv::gateway::test::MockAuthzService>();
+    mDataTunnelAgent =
+            ndk::SharedRefBase::make<::android::sdv::gateway::test::MockDataTunnelAgentService>();
+    mServiceRegistrationAgent =
+            ndk::SharedRefBase::make<::android::sdv::gateway::test::MockServiceRegistrationAgent>();
+    mIdentityAgent = ndk::SharedRefBase::make<::android::sdv::gateway::test::MockIdentityAgent>();
+    mRpcAgent = ndk::SharedRefBase::make<::android::sdv::gateway::test::MockRpcAgent>();
+    mCertificateAuthority =
+            ndk::SharedRefBase::make<::android::sdv::gateway::test::MockCertificateAuthority>();
 
-    ON_CALL(*mSessionService, close()).WillByDefault([]() { return ScopedAStatus::ok(); });
-    ON_CALL(*mSessionService, dataTunnelAgent(_))
-            .WillByDefault([this](std::shared_ptr<aidl::google::sdv::data_tunnel::IAgentService>*
-                                          outResult) {
-                *outResult = mDataTunnelAgent;
+    ON_CALL(*mCertificateAuthority, removeAuthoritiesListener(_))
+            .WillByDefault([](const std::shared_ptr<aidl::google::sdv::ca::IAuthoritiesListener>&) {
                 return ScopedAStatus::ok();
             });
+
     // Called on clean up
     ON_CALL(*mDataTunnelAgent, DestroyPublication(_)).WillByDefault([](int32_t) {
         return ScopedAStatus::ok();
@@ -143,12 +128,7 @@ void SdvGatewayInitClientAndCommsTestBase::SetUp() {
     ON_CALL(*mDataTunnelAgent, UnsubscribeFromPublication(_)).WillByDefault([](const int) {
         return ScopedAStatus::ok();
     });
-    ON_CALL(*mSessionService, serviceRegistrationAgent(_))
-            .WillByDefault([this](std::shared_ptr<aidl::google::sdv::service_discovery::discovery::
-                                                          IServiceRegistrationAgent>* outResult) {
-                *outResult = mServiceRegistrationAgent;
-                return ScopedAStatus::ok();
-            });
+
     // Called on clean up
     ON_CALL(*mServiceRegistrationAgent, unregisterServiceUnit(_))
             .WillByDefault([](const std::string&) { return ScopedAStatus::ok(); });
@@ -163,13 +143,21 @@ void SdvGatewayInitClientAndCommsTestBase::SetUp() {
     });
     gFakeServiceManager->clear();
 
-    mSdvGatewayService = ndk::SharedRefBase::make<FakeSdvGateway>();
-    mSdvGatewayService->mSession = mSessionService;
-    auto binder = mSdvGatewayService->asBinder();
-
-    auto addServiceStatus =
-            AServiceManager_addService(binder.get(), "google.sdv.gateway.ISdvGateway/default");
-    ASSERT_EQ(addServiceStatus, EX_NONE);
+    AServiceManager_addService(mIdentityAgent->asBinder().get(),
+                               "google.sdv.identity.IIdentityAgent/default");
+    AServiceManager_addService(mServiceDiscoveryAgent->asBinder().get(),
+                               "google.sdv.service_discovery.discovery.IServiceDiscoveryAgent/"
+                               "default");
+    AServiceManager_addService(mAuthzService->asBinder().get(),
+                               "google.sdv.authz.IAuthzService/default");
+    AServiceManager_addService(mDataTunnelAgent->asBinder().get(),
+                               "google.sdv.data_tunnel.IAgentService/default");
+    AServiceManager_addService(mServiceRegistrationAgent->asBinder().get(),
+                               "google.sdv.service_discovery.discovery.IServiceRegistrationAgent/"
+                               "default");
+    AServiceManager_addService(mRpcAgent->asBinder().get(), "google.sdv.rpc.IRpcAgent/default");
+    AServiceManager_addService(mCertificateAuthority->asBinder().get(),
+                               "google.sdv.ca.ICertificateAuthority/default");
 }
 
 void SdvGatewayInitClientAndCommsTestBase::TearDown() {
@@ -214,13 +202,14 @@ void SdvGatewayInitClientAndCommsTestBase::CommChannelReadCallback(const CommCha
 void SdvGatewayInsecureRpcClientTestBase::SetUp() {
     SdvGatewayInitClientAndCommsTestBase::SetUp();
 
-    EXPECT_CALL(*mSessionService, initComms(_)).WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
+    EXPECT_CALL(*mIdentityAgent, createIdentity(_, _, _, _))
+            .WillOnce([this](const aidl::google::sdv::identity::ServiceIdentity::EcPublicKey&,
+                             const aidl::google::sdv::identity::ServiceFqin&,
+                             const ::ndk::SpAIBinder&,
+                             aidl::google::sdv::identity::ServiceIdentity* outServiceIdentity) {
+                *outServiceIdentity = mOwnServiceIdentity;
+                return ScopedAStatus::ok();
+            });
     EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
             .WillOnce(
                     [this](int64_t,
@@ -232,11 +221,10 @@ void SdvGatewayInsecureRpcClientTestBase::SetUp() {
                                 mClient2SrvPipeFds[1]);
                         return ScopedAStatus::ok();
                     });
-    EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-            .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
-                outRpcCredentialsConfigResult->useInsecureRpc = true;
-                return ScopedAStatus::ok();
-            });
+    EXPECT_CALL(*mCertificateAuthority, isEnabled(_)).WillOnce([](bool* outIsEnabled) {
+        *outIsEnabled = false;
+        return ScopedAStatus::ok();
+    });
 
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, &mStatus), ASDVGateway_StatusCode_OK);
     ASDVGateway_InitCommsParams_t params = kInitCommsParams;

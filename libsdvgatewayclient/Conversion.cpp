@@ -21,6 +21,7 @@
 #include "ConversionMacros.h"
 
 #include <algorithm>
+#include <charconv>
 #include <optional>
 
 namespace android::sdv::gateway::client {
@@ -30,12 +31,20 @@ using AidlServiceUnitDefinition =
         aidl::google::sdv::service_discovery::discovery::ServiceUnitDefinition;
 using AidlUnitNameParameters = aidl::google::sdv::service_discovery::discovery::UnitNameParameters;
 using AidlUnitType = aidl::google::sdv::service_discovery::common::UnitType;
-using AidlInitCommsParams = aidl::google::sdv::gateway::InitCommsParams;
-using AidlFindRpcServerByNameParams = aidl::google::sdv::gateway::FindRpcServerByNameParams;
-using AidlRegisterRpcServerParams = aidl::google::sdv::gateway::RegisterRpcServerParams;
-using AidlSubscribeToPublicationByNameParams =
-        aidl::google::sdv::gateway::SubscribeToPublicationByNameParams;
-using AidlCreatePublicationParams = aidl::google::sdv::gateway::CreatePublicationParams;
+
+template <typename T>
+ASDVGateway_StatusCode_t fillAidlUnitNameParametersInternal(
+        const T* params, AidlUnitNameParameters* outAidlUnitNameParameters,
+        ASDVGateway_Status_t* outStatus) {
+    AidlUnitNameParameters dest;
+    MY_CSTR_TO_STR(params->sdvVmName, dest.sdvVmName, outStatus);
+    MY_CSTR_TO_STR(params->packageName, dest.sdvPackageName, outStatus);
+    MY_CSTR_TO_STR(params->serviceBundleName, dest.serviceBundleName, outStatus);
+    MY_CSTR_TO_STR(params->serviceUnitName, dest.unitName, outStatus);
+    *outAidlUnitNameParameters = dest;
+    return ASDVGateway_StatusCode_OK;
+}
+
 using ndk::ScopedAStatus;
 
 }  // namespace
@@ -74,6 +83,45 @@ bool copyCStrToStr(const char* srcCStr, size_t srcMaxSize, std::optional<std::st
         outValue = std::make_optional(std::string(srcCStr, len));
     }
     return true;
+}
+
+ASDVGateway_StatusCode_t parseHostAndPort(const std::string& hostAndPort,
+                                          ASDVGateway_SocketAddress_t* outSocketAddress,
+                                          ASDVGateway_Status_t* outStatus) {
+    const auto pos = hostAndPort.find_last_of(':');
+    if (pos == std::string::npos || pos == 0 || pos == hostAndPort.size() - 1) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
+                                      "Failed to parse host/port: " + hostAndPort, outStatus);
+    }
+
+    std::string host = hostAndPort.substr(0, pos);
+    if (host.size() >= ASDVGATEWAY_HOST_MAX_SIZE_INCLUDING_NUL) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "Host name too long",
+                                      outStatus);
+    }
+    int32_t port = 0;
+    const char* portStrBegin = hostAndPort.data() + pos + 1;
+    const char* portStrEnd = hostAndPort.data() + hostAndPort.size();
+    auto conversionResult = std::from_chars(portStrBegin, portStrEnd, port);
+    if (conversionResult.ec != std::errc{}) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
+                                      "Failed to parse port number: " + hostAndPort, outStatus);
+    }
+
+    std::fill_n(outSocketAddress->host, arraysize(outSocketAddress->host), '\0');
+    host.copy(outSocketAddress->host, arraysize(outSocketAddress->host) - 1);
+    outSocketAddress->port = port;
+
+    return ASDVGateway_StatusCode_OK;
+}
+
+std::vector<uint8_t> convertApplicationMetadataToVector(
+        const ASDVGateway_ApplicationMetadata_t& appMetadata) {
+    if (appMetadata.valueHolder == nullptr) {
+        return {};
+    }
+    return std::vector<uint8_t>(appMetadata.valueHolder,
+                                appMetadata.valueHolder + appMetadata.valueHolderSizeBytes);
 }
 
 ASDVGateway_StatusCode_t copyStrToCStr(const std::string& srcValue, char* destCStr,
@@ -260,13 +308,14 @@ ASDVGateway_StatusCode_t parseServiceFqinFromCStr(
 ASDVGateway_StatusCode_t fillAidlUnitNameParameters(
         const ASDVGateway_UnitNameDiscoveryArgs_t* unitNameDiscoveryArgs,
         AidlUnitNameParameters* outAidlUnitNameParameters, ASDVGateway_Status_t* outStatus) {
-    AidlUnitNameParameters dest;
-    MY_CSTR_TO_STR(unitNameDiscoveryArgs->sdvVmName, dest.sdvVmName, outStatus);
-    MY_CSTR_TO_STR(unitNameDiscoveryArgs->packageName, dest.sdvPackageName, outStatus);
-    MY_CSTR_TO_STR(unitNameDiscoveryArgs->serviceBundleName, dest.serviceBundleName, outStatus);
-    MY_CSTR_TO_STR(unitNameDiscoveryArgs->serviceUnitName, dest.unitName, outStatus);
-    *outAidlUnitNameParameters = dest;
-    return ASDVGateway_StatusCode_OK;
+    return fillAidlUnitNameParametersInternal(unitNameDiscoveryArgs, outAidlUnitNameParameters,
+                                              outStatus);
+}
+
+ASDVGateway_StatusCode_t fillAidlUnitNameParameters(
+        const ASDVGateway_SubscribeToPublicationByNameParams_t* params,
+        AidlUnitNameParameters* outAidlUnitNameParameters, ASDVGateway_Status_t* outStatus) {
+    return fillAidlUnitNameParametersInternal(params, outAidlUnitNameParameters, outStatus);
 }
 
 ASDVGateway_StatusCode_t fillAidlUnitType(const ASDVGateway_UnitType_t* unitType,
@@ -302,65 +351,6 @@ ASDVGateway_StatusCode_t fillServiceUnitIdentifierFromAidl(
                    outStatus);
     MY_STR_TO_CSTR(aidlServiceUnitDefinition.serviceUnitName,
                    outServiceUnitIdentifier->serviceUnitName, outStatus);
-    return ASDVGateway_StatusCode_OK;
-}
-
-ASDVGateway_StatusCode_t fillAidlInitCommsParams(
-        const ASDVGateway_InitCommsParams_t* initCommsParams, AidlInitCommsParams* outAidlParams,
-        ASDVGateway_Status_t* outStatus) {
-    AidlInitCommsParams params;
-    MY_CSTR_TO_STR(initCommsParams->packageName, params.sdvPackageName, outStatus);
-    MY_CSTR_TO_STR(initCommsParams->serviceBundleName, params.serviceBundleName, outStatus);
-    MY_CSTR_TO_STR(initCommsParams->serviceInstanceName, params.serviceInstanceName, outStatus);
-    *outAidlParams = params;
-    return ASDVGateway_StatusCode_OK;
-}
-
-ASDVGateway_StatusCode_t fillAidlRegisterRpcServerParams(
-        const ASDVGateway_RegisterRpcServerParams_t* registerRpcServerParams,
-        AidlRegisterRpcServerParams* outAidlParams, ASDVGateway_Status_t* outStatus) {
-    AidlRegisterRpcServerParams params;
-    MY_CSTR_TO_STR(registerRpcServerParams->serviceUnitName, params.serviceUnitName, outStatus);
-    MY_CSTR_TO_STR(registerRpcServerParams->unitType.sdvPackageName, params.unitType.sdvPackageName,
-                   outStatus);
-    MY_CSTR_TO_STR(registerRpcServerParams->unitType.serviceBundleName,
-                   params.unitType.serviceBundleName, outStatus);
-    MY_CSTR_TO_STR(registerRpcServerParams->unitType.unitTypeName, params.unitType.typeName,
-                   outStatus);
-    MY_CARR_TO_ARR(registerRpcServerParams->applicationMetadata.valueHolder,
-                   params.serverUnitMetadata.valueHolder,
-                   registerRpcServerParams->applicationMetadata.valueHolderSizeBytes, outStatus);
-    params.serverUnitMetadata.version = registerRpcServerParams->serverUnitMetadata.version;
-    params.listeningPort = registerRpcServerParams->listeningPort;
-    *outAidlParams = params;
-    return ASDVGateway_StatusCode_OK;
-}
-
-ASDVGateway_StatusCode_t fillAidlFindRpcServerByNameParams(
-        const ASDVGateway_FindRpcServerByNameParams_t* findRpcServerByNameParams,
-        AidlFindRpcServerByNameParams* outAidlParams, ASDVGateway_Status_t* outStatus) {
-    AidlFindRpcServerByNameParams params;
-    MY_CSTR_TO_STR(findRpcServerByNameParams->sdvVmName, params.sdvVmName, outStatus);
-    MY_CSTR_TO_STR(findRpcServerByNameParams->packageName, params.packageName, outStatus);
-    MY_CSTR_TO_STR(findRpcServerByNameParams->serviceBundleName, params.serviceBundleName,
-                   outStatus);
-    MY_CSTR_TO_STR(findRpcServerByNameParams->serviceUnitName, params.serviceUnitName, outStatus);
-    *outAidlParams = params;
-    return ASDVGateway_StatusCode_OK;
-}
-
-ASDVGateway_StatusCode_t fillAidlSubscribeToPublicationByNameParams(
-        const ASDVGateway_SubscribeToPublicationByNameParams_t* subscribeToPublicationByNameParams,
-        AidlSubscribeToPublicationByNameParams* outAidlParams, ASDVGateway_Status_t* outStatus) {
-    AidlSubscribeToPublicationByNameParams params;
-    MY_CSTR_TO_STR(subscribeToPublicationByNameParams->sdvVmName, params.sdvVmName, outStatus);
-    MY_CSTR_TO_STR(subscribeToPublicationByNameParams->packageName, params.sdvPackageName,
-                   outStatus);
-    MY_CSTR_TO_STR(subscribeToPublicationByNameParams->serviceBundleName, params.serviceBundleName,
-                   outStatus);
-    MY_CSTR_TO_STR(subscribeToPublicationByNameParams->serviceUnitName, params.serviceUnitName,
-                   outStatus);
-    *outAidlParams = params;
     return ASDVGateway_StatusCode_OK;
 }
 

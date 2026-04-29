@@ -17,7 +17,6 @@
 #include "MockAuthzService.h"
 #include "MockCertificateAuthority.h"
 #include "MockDataTunnelAgentService.h"
-#include "MockSdvGatewaySession.h"
 #include "MockServiceDiscoveryAgent.h"
 #include "MockServiceRegistrationAgent.h"
 #include "SdvGatewayClientImpl.h"
@@ -45,24 +44,8 @@ namespace test {
 
 namespace {
 using aidl::android::hardware::common::fmq::MQDescriptor;
-using aidl::google::sdv::gateway::CreatePublicationParams;
-using aidl::google::sdv::gateway::FindRpcServerByNameParams;
-using aidl::google::sdv::gateway::FindRpcServerResult;
-using aidl::google::sdv::gateway::IDataTunnelPublication;
-using aidl::google::sdv::gateway::InitCommsParams;
-using aidl::google::sdv::gateway::ISdvGatewaySession;
-using aidl::google::sdv::gateway::ISdvGatewaySessionListener;
-using aidl::google::sdv::gateway::PublicKey;
-using aidl::google::sdv::gateway::RegisterRpcServerParams;
-using aidl::google::sdv::gateway::RpcCredentialsConfigResult;
-using aidl::google::sdv::gateway::SocketAddress;
-using aidl::google::sdv::gateway::SubscribeToPublicationByNameParams;
-using aidl::google::sdv::gateway::ca::IAuthoritiesListener;
-using aidl::google::sdv::gateway::data_tunnel::ClientDescriptor;
-using aidl::google::sdv::gateway::data_tunnel::PublicationDescriptor;
-using aidl::google::sdv::gateway::service_discovery::PublisherUnitMetadata;
-using aidl::google::sdv::gateway::service_discovery::ServerUnitMetadata;
-using aidl::google::sdv::gateway::service_discovery::UnitType;
+
+using aidl::google::sdv::ca::IAuthoritiesListener;
 using aidl::google::sdv::identity::ServiceFqin;
 using aidl::google::sdv::identity::ServiceIdentity;
 using aidl::google::sdv::identity::UnitIdentifier;
@@ -101,24 +84,6 @@ using namespace std::chrono_literals;
 
 class SdvGatewayInitClientAndCommsTest : public SdvGatewayInitClientAndCommsTestBase {};
 
-TEST_F(SdvGatewayInitClientAndCommsTest, InitClientShouldFailWhenSessionIsNull) {
-    // Force the AIDL ISdvGateway::createSession call to return a null session.
-    mSdvGatewayService->mSession.reset();
-    const auto returnStatusCode = ASDVGateway_Client_new(&mClient, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_STREQ(mStatus.errorMessage, "createSession returned null session and ok status");
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest, InitClientShouldSucceedWhenSessionIsNotNull) {
-    const auto returnStatusCode = ASDVGateway_Client_new(&mClient, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_OK);
-    ASSERT_STREQ(mStatus.errorMessage, "");
-}
-
 TEST_F(SdvGatewayInitClientAndCommsTest, InitClientShouldFailWhenAlreadyInited) {
     ASDVGateway_Client* secondClient;
     ASDVGateway_Client_new(&mClient, nullptr);
@@ -152,332 +117,76 @@ TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenInitCommsParamsI
     ASSERT_STREQ(mStatus.errorMessage, "initCommsParams->packageName too long");
 }
 
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenAidlInitCommsCallFails) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock initComms AIDL error")));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(_, _)).Times(0);
-
+TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenCreateIdentityFails) {
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
 
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_STREQ(mStatus.errorMessage,
-                 "Status(-8, EX_SERVICE_SPECIFIC): '16: Mock initComms AIDL error'");
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenServiceDiscoveryAgentCallFails) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED,
-                    "Mock serviceDiscoveryAgent AIDL error")));
-
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_STREQ(mStatus.errorMessage,
-                 "Status(-8, EX_SERVICE_SPECIFIC): '16: Mock serviceDiscoveryAgent AIDL error'");
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest,
-       InitCommsShouldFailWhenServiceDiscoveryAgentCallReturnsNull) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(nullptr), Return(ScopedAStatus::ok())));
-
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_STREQ(mStatus.errorMessage, "IServiceDiscoveryAgent is null");
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenAuthzServiceFails) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock authzService AIDL error")));
-
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_STREQ(mStatus.errorMessage,
-                 "Status(-8, EX_SERVICE_SPECIFIC): '16: Mock authzService AIDL error'");
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenAuthzServiceReturnsNull) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_)).WillOnce(Return(ScopedAStatus::ok()));
-
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_STREQ(mStatus.errorMessage, "IAuthzService is null");
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenDataTunnelAgentFails) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, dataTunnelAgent(_))
+    EXPECT_CALL(*mIdentityAgent, createIdentity(_, _, _, _))
             .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
                     ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock error")));
 
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
     ASDVGateway_InitCommsParams_t params = kInitCommsParams;
     const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
 
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
     ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
     ASSERT_THAT(mStatus.errorMessage, HasSubstr("Mock error"));
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenDataTunnelAgentReturnsNull) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, dataTunnelAgent(_)).WillOnce(Return(ScopedAStatus::ok()));
-
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_STREQ(mStatus.errorMessage, "data_tunnel::IAgentService is null");
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest,
-       InitCommsShouldFailWhenServiceRegistrationAgentReturnsNull) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, dataTunnelAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mDataTunnelAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(
-                    [this](int64_t,
-                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
-                        outClientDescriptor->client_id = kClientId;
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mSrv2ClientPipeFds[0]);
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mClient2SrvPipeFds[1]);
-                        return ScopedAStatus::ok();
-                    });
-    EXPECT_CALL(*mSessionService, serviceRegistrationAgent(_))
-            .WillOnce(Return(ScopedAStatus::ok()));
-
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_STREQ(mStatus.errorMessage, "IServiceRegistrationAgent is null");
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenServiceRegistrationAgentFails) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, dataTunnelAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mDataTunnelAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(
-                    [this](int64_t,
-                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
-                        outClientDescriptor->client_id = kClientId;
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mSrv2ClientPipeFds[0]);
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mClient2SrvPipeFds[1]);
-                        return ScopedAStatus::ok();
-                    });
-    EXPECT_CALL(*mSessionService, serviceRegistrationAgent(_))
-            .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock error")));
-
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_THAT(mStatus.errorMessage, HasSubstr("Mock error"));
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenOwnIdentityCallFails) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock ownServiceIdentity AIDL error")));
-
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_STREQ(mStatus.errorMessage,
-                 "Status(-8, EX_SERVICE_SPECIFIC): '16: Mock ownServiceIdentity AIDL error'");
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenConnectSucceedsButContainsNoFDs) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, dataTunnelAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mDataTunnelAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(Return(ScopedAStatus::ok()));
-
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_STREQ(mStatus.errorMessage, "comm_pipe_handle.size() != 2");
 }
 
 TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenConnectCallFails) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock Connect AIDL error")));
-
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
+
+    EXPECT_CALL(*mIdentityAgent, createIdentity(_, _, _, _))
+            .WillOnce([this](const aidl::google::sdv::identity::ServiceIdentity::EcPublicKey&,
+                             const aidl::google::sdv::identity::ServiceFqin&,
+                             const ::ndk::SpAIBinder&,
+                             aidl::google::sdv::identity::ServiceIdentity* outServiceIdentity) {
+                *outServiceIdentity = mOwnServiceIdentity;
+                return ScopedAStatus::ok();
+            });
+
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(Return(
+                    ScopedAStatus::
+                            fromServiceSpecificErrorWithMessage(ASDVGateway_StatusCode_INTERNAL,
+                                                                "Mock error")));
+
     ASDVGateway_InitCommsParams_t params = kInitCommsParams;
     const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
 
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
     ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_STREQ(mStatus.errorMessage,
-                 "Status(-8, EX_SERVICE_SPECIFIC): '16: Mock Connect AIDL error'");
+    ASSERT_THAT(mStatus.errorMessage, HasSubstr("Mock error"));
 }
 
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenRpcCredentialsConfigCallFails) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(
-                    [this](int64_t,
-                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
-                        outClientDescriptor->client_id = kClientId;
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mSrv2ClientPipeFds[0]);
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mClient2SrvPipeFds[1]);
-                        return ScopedAStatus::ok();
-                    });
-    EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-            .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED,
-                    "Mock rpcCredentialsConfig AIDL error")));
-
+TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldSucceed) {
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
 
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_STREQ(mStatus.errorMessage,
-                 "Status(-8, EX_SERVICE_SPECIFIC): '16: Mock rpcCredentialsConfig AIDL error'");
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldSucceedWhenSessionCallsSucceeds) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(
-                    [this](int64_t,
-                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
-                        outClientDescriptor->client_id = kClientId;
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mSrv2ClientPipeFds[0]);
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mClient2SrvPipeFds[1]);
-                        return ScopedAStatus::ok();
-                    });
-    EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-            .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
-                outRpcCredentialsConfigResult->useInsecureRpc = true;
+    EXPECT_CALL(*mIdentityAgent, createIdentity(_, _, _, _))
+            .WillOnce([this](const aidl::google::sdv::identity::ServiceIdentity::EcPublicKey&,
+                             const aidl::google::sdv::identity::ServiceFqin&,
+                             const ::ndk::SpAIBinder&,
+                             aidl::google::sdv::identity::ServiceIdentity* outServiceIdentity) {
+                *outServiceIdentity = mOwnServiceIdentity;
                 return ScopedAStatus::ok();
             });
 
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
+    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
+            .WillOnce(
+                    [this](int64_t,
+                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
+                        outClientDescriptor->client_id = kClientId;
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mSrv2ClientPipeFds[0]);
+                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
+                                mClient2SrvPipeFds[1]);
+                        return ScopedAStatus::ok();
+                    });
+
+    EXPECT_CALL(*mCertificateAuthority, isEnabled(_)).WillOnce([](bool* outIsEnabled) {
+        *outIsEnabled = false;
+        return ScopedAStatus::ok();
+    });
+
     ASDVGateway_InitCommsParams_t params = kInitCommsParams;
     const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
 
@@ -486,55 +195,18 @@ TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldSucceedWhenSessionCallsS
     ASSERT_STREQ(mStatus.errorMessage, "");
 }
 
-TEST_F(SdvGatewayInitClientAndCommsTest,
-       InitCommsShouldReturnFailureWhenSecureRpcEnabledButFailedToRegisterAuthoritiesListener) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(
-                    [this](int64_t,
-                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
-                        outClientDescriptor->client_id = kClientId;
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mSrv2ClientPipeFds[0]);
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mClient2SrvPipeFds[1]);
-                        return ScopedAStatus::ok();
-                    });
-    EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-            .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
-                outRpcCredentialsConfigResult->useInsecureRpc = false;
-                return ScopedAStatus::ok();
-            });
-    EXPECT_CALL(*mSessionService, setAuthoritiesListener(_))
-            .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock error")));
-
+TEST_F(SdvGatewayInitClientAndCommsTest, InitCommsShouldFailWhenRequestCertificationFails) {
     ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
 
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_THAT(mStatus.errorMessage, HasSubstr("Mock error"));
-}
+    EXPECT_CALL(*mIdentityAgent, createIdentity(_, _, _, _))
+            .WillOnce([this](const aidl::google::sdv::identity::ServiceIdentity::EcPublicKey&,
+                             const aidl::google::sdv::identity::ServiceFqin&,
+                             const ::ndk::SpAIBinder&,
+                             aidl::google::sdv::identity::ServiceIdentity* outServiceIdentity) {
+                *outServiceIdentity = mOwnServiceIdentity;
+                return ScopedAStatus::ok();
+            });
 
-TEST_F(SdvGatewayInitClientAndCommsTest,
-       InitCommsShouldReturnFailureWhenSecureRpcEnabledButNoAuthoritiesReceived) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
     EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
             .WillOnce(
                     [this](int64_t,
@@ -546,110 +218,28 @@ TEST_F(SdvGatewayInitClientAndCommsTest,
                                 mClient2SrvPipeFds[1]);
                         return ScopedAStatus::ok();
                     });
-    EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-            .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
-                outRpcCredentialsConfigResult->useInsecureRpc = false;
-                return ScopedAStatus::ok();
-            });
-    EXPECT_CALL(*mSessionService, setAuthoritiesListener(_)).WillOnce(Return(ScopedAStatus::ok()));
 
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
+    EXPECT_CALL(*mCertificateAuthority, isEnabled(_)).WillOnce([](bool* outIsEnabled) {
+        *outIsEnabled = true;
+        return ScopedAStatus::ok();
+    });
 
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_THAT(mStatus.errorMessage, HasSubstr("AuthoritiesListener callback timeout"));
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest,
-       InitCommsShouldReturnFailureWhenSecureRpcEnabledButCannotFindAuthority) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(
-                    [this](int64_t,
-                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
-                        outClientDescriptor->client_id = kClientId;
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mSrv2ClientPipeFds[0]);
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mClient2SrvPipeFds[1]);
-                        return ScopedAStatus::ok();
-                    });
-    EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-            .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
-                outRpcCredentialsConfigResult->useInsecureRpc = false;
-                return ScopedAStatus::ok();
-            });
-    EXPECT_CALL(*mSessionService, setAuthoritiesListener(_))
-            .WillOnce([&](const std::shared_ptr<IAuthoritiesListener>& listener) {
+    EXPECT_CALL(*mCertificateAuthority, addAuthoritiesListener(_))
+            .WillOnce([&](const std::shared_ptr<aidl::google::sdv::ca::IAuthoritiesListener>&
+                                  listener) {
                 listener->onAuthoritiesChanged("");
                 return ScopedAStatus::ok();
             });
 
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
-    const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
-    ASSERT_THAT(mStatus.errorMessage, HasSubstr("not declared"));
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest,
-       InitCommsShouldReturnFailureWhenSecureRpcEnabledButFailedToGenerateCertificate) {
-    EXPECT_CALL(*mSessionService, initComms(EqInitCommsParams()))
-            .WillOnce(Return(ScopedAStatus::ok()));
-    EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, authzService(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-            .WillOnce(DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
-    EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
-            .WillOnce(
-                    [this](int64_t,
-                           aidl::google::sdv::data_tunnel::ClientDescriptor* outClientDescriptor) {
-                        outClientDescriptor->client_id = kClientId;
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mSrv2ClientPipeFds[0]);
-                        outClientDescriptor->comm_pipe_handle.fds.emplace_back(
-                                mClient2SrvPipeFds[1]);
-                        return ScopedAStatus::ok();
-                    });
-    EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-            .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
-                outRpcCredentialsConfigResult->useInsecureRpc = false;
-                return ScopedAStatus::ok();
-            });
-    EXPECT_CALL(*mSessionService, setAuthoritiesListener(_))
-            .WillOnce([&](const std::shared_ptr<IAuthoritiesListener>& listener) {
-                listener->onAuthoritiesChanged("");
-                return ScopedAStatus::ok();
-            });
-    auto mockCertificateAuthority = ndk::SharedRefBase::make<CertificateAuthority>();
-    auto binder = mockCertificateAuthority->asBinder();
-    ASSERT_NE(binder, nullptr);
-    auto addServiceStatus =
-            AServiceManager_addService(binder.get(), "google.sdv.ca.ICertificateAuthority/default");
-    ASSERT_EQ(addServiceStatus, EX_NONE);
-    EXPECT_CALL(*mockCertificateAuthority, requestCertification(_, _))
+    EXPECT_CALL(*mCertificateAuthority, requestCertification(_, _))
             .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock error")));
+                    ASDVGateway_StatusCode_INVALID_ARGUMENT, "Mock error")));
 
-    ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
     ASDVGateway_InitCommsParams_t params = kInitCommsParams;
     const auto returnStatusCode = ASDVGateway_Client_initComms(mClient, &params, &mStatus);
 
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
+    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INVALID_ARGUMENT);
+    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INVALID_ARGUMENT);
     ASSERT_THAT(mStatus.errorMessage, HasSubstr("Mock error"));
 }
 
@@ -686,20 +276,6 @@ TEST_F(SdvGatewayClientBeforeInitCommsTest, UnbindProcessFromSdvRpcNetworkInterf
 TEST_F(SdvGatewayClientBeforeInitCommsTest, BindProcessToSdvRpcNetworkInterfaceCallSucceeds) {
     const auto returnStatusCode =
             ASDVGateway_Client_bindProcessToSdvRpcNetworkInterface(mClient, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_OK);
-    ASSERT_STREQ(mStatus.errorMessage, "");
-}
-
-TEST_F(SdvGatewayInitClientAndCommsTest, DeleteWillIgnoreErrorFromCommStack) {
-    EXPECT_CALL(*mSessionService, close())
-            .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock error")));
-
-    ASDVGateway_Client_new(&mClient, &mStatus);
-    const auto returnStatusCode = ASDVGateway_Client_delete(mClient, &mStatus);
-    mClient = nullptr;
 
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
     ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_OK);
@@ -903,20 +479,32 @@ TEST_F(SdvGatewayClientTest,
     ASSERT_STREQ(mStatus.errorMessage, "");
 }
 
-TEST_F(SdvGatewayClientTest, FindRpcServerByNameShouldSucceedWhenSessionCallSucceeds) {
-    EXPECT_CALL(*mSessionService,
-                findRpcServerByName(Eq(FindRpcServerByNameParams{
-                                            .sdvVmName = "vm1",
-                                            .packageName = "test.package.impl.name",
-                                            .serviceBundleName = "TestBundleImpl",
-                                            .serviceUnitName = "GrpcServerImpl",
-                                    }),
-                                    _))
-            .WillOnce(DoAll(SetArgPointee<1>(FindRpcServerResult{
-                                    .socketAddress = SocketAddress{.host = "1.2.3.4", .port = 8080},
-                                    .subjectAlternativeName = "placeholder-san1",
-                            }),
-                            Return(ScopedAStatus::ok())));
+TEST_F(SdvGatewayClientTest, FindRpcServerByNameShouldSucceed) {
+    ServiceFqin remoteServerFqin = ServiceFqin{
+            .sdvVmName = "vm1",
+            .sdvPackageName = "test.package.impl.name",
+            .serviceBundleName = "TestBundleImpl",
+            .serviceInstanceName = "default",
+    };
+
+    ServiceIdentity serviceIdentity1;
+    serviceIdentity1.sid = 12345;
+    serviceIdentity1.name = remoteServerFqin;
+
+    std::string serviceUnitName1 = "GrpcServerImpl";
+    ServiceUnitDefinition serviceDefinition1;
+    serviceDefinition1.identity = serviceIdentity1;
+    serviceDefinition1.serviceUnitName = serviceUnitName1;
+
+    std::vector<ServiceUnitDefinition> services{serviceDefinition1};
+
+    EXPECT_CALL(*mServiceDiscoveryAgent, listServiceUnitsByName(_, _))
+            .WillOnce(DoAll(SetArgPointee<1>(services), Return(ScopedAStatus::ok())));
+
+    const std::string expectedAddress = "1.2.3.4:8080";
+
+    EXPECT_CALL(*mRpcAgent, getAddressConnection(serviceIdentity1.sid, serviceUnitName1, _))
+            .WillOnce(DoAll(SetArgPointee<2>(expectedAddress), Return(ScopedAStatus::ok())));
 
     ASDVGateway_FindRpcServerByNameParams_t params{
             .sdvVmName = "vm1",
@@ -933,6 +521,9 @@ TEST_F(SdvGatewayClientTest, FindRpcServerByNameShouldSucceedWhenSessionCallSucc
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
     ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_OK);
     ASSERT_STREQ(mStatus.errorMessage, "");
+    ASSERT_STREQ(socketAddress.host, "1.2.3.4");
+    ASSERT_EQ(socketAddress.port, 8080);
+    ASSERT_EQ(rpcCredentials, nullptr);
 }
 
 TEST_F(SdvGatewayClientTest,
@@ -965,51 +556,13 @@ TEST_F(SdvGatewayClientTest, FindRpcServerByNameShouldReturnErrorWhenOutSocketAd
     ASSERT_STREQ(mStatus.errorMessage, "outSocketAddress is null");
 }
 
-TEST_F(SdvGatewayClientTest, FindRpcServerByNameShouldReturnErrorWhenSessionCallFails) {
-    EXPECT_CALL(*mSessionService,
-                findRpcServerByName(Eq(FindRpcServerByNameParams{
-                                            .sdvVmName = "vm1",
-                                            .packageName = "test.package.impl.name",
-                                            .serviceBundleName = "TestBundleImpl",
-                                            .serviceUnitName = "GrpcServerImpl",
-                                    }),
-                                    _))
-            .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
-                    ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock error")));
+TEST_F(SdvGatewayClientTest, RegisterRpcServerShouldSucceedWhenAgentCallsSucceed) {
+    RegistrationToken expectedToken{};
 
-    ASDVGateway_FindRpcServerByNameParams_t params{
-            .sdvVmName = "vm1",
-            .packageName = "test.package.impl.name",
-            .serviceBundleName = "TestBundleImpl",
-            .serviceUnitName = "GrpcServerImpl",
-    };
-    ASDVGateway_SocketAddress_t socketAddress;
-    ASDVGateway_RpcCredentials_t* rpcCredentials = nullptr;
-    const auto returnStatusCode =
-            ASDVGateway_Client_findRpcServerByName(mClient, &params, &socketAddress,
-                                                   &rpcCredentials, &mStatus);
+    EXPECT_CALL(*mServiceRegistrationAgent, registerServiceUnit(Eq("GrpcServerImpl"), _, _, _, _))
+            .WillOnce(DoAll(SetArgPointee<4>(expectedToken), Return(ScopedAStatus::ok())));
 
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_UNAUTHENTICATED);
-    ASSERT_THAT(mStatus.errorMessage, HasSubstr("Mock error"));
-}
-
-TEST_F(SdvGatewayClientTest, RegisterRpcServerParamsShouldSucceedWhenSessionCallSucceeds) {
-    EXPECT_CALL(*mSessionService,
-                registerRpcServer(Eq(RegisterRpcServerParams{
-                        .serviceUnitName = "GrpcServerImpl",
-                        .unitType =
-                                UnitType{
-                                        .sdvPackageName = "test.package.interface.name",
-                                        .serviceBundleName = "TestBundleInterfaces",
-                                        .typeName = "GrpcServerInterface",
-                                },
-                        .listeningPort = 8080,
-                        .serverUnitMetadata =
-                                ServerUnitMetadata{
-                                        .version = 2,
-                                },
-                })))
+    EXPECT_CALL(*mRpcAgent, registerServerPort(Eq(expectedToken), 8080))
             .WillOnce(Return(ScopedAStatus::ok()));
 
     ASDVGateway_RegisterRpcServerParams_t params{
@@ -1043,8 +596,8 @@ TEST_F(SdvGatewayClientTest, RegisterRpcServerShouldReturnErrorWhenNoParamsProvi
     ASSERT_STREQ(mStatus.errorMessage, "registerRpcServerParams is null");
 }
 
-TEST_F(SdvGatewayClientTest, UnregisterRpcServerShouldSucceedWhenSessionCallSucceeds) {
-    EXPECT_CALL(*mSessionService, unregisterRpcServer(Eq("GrpcServerImpl")))
+TEST_F(SdvGatewayClientTest, UnregisterRpcServerShouldSucceedWhenAgentCallSucceeds) {
+    EXPECT_CALL(*mServiceRegistrationAgent, unregisterServiceUnit(Eq("GrpcServerImpl")))
             .WillOnce(Return(ScopedAStatus::ok()));
 
     ASDVGateway_UnregisterRpcServerParams_t params{
@@ -1056,21 +609,6 @@ TEST_F(SdvGatewayClientTest, UnregisterRpcServerShouldSucceedWhenSessionCallSucc
     ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
     ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_OK);
     ASSERT_STREQ(mStatus.errorMessage, "");
-}
-
-TEST_F(SdvGatewayClientTest, UnregisterRpcServerShouldFailWhenSessionCallFails) {
-    EXPECT_CALL(*mSessionService, unregisterRpcServer(Eq("GrpcServerImpl")))
-            .WillOnce(Return(ndk::ScopedAStatus::fromExceptionCode(-1)));
-
-    ASDVGateway_UnregisterRpcServerParams_t params{
-            .serviceUnitName = "GrpcServerImpl",
-    };
-    const auto returnStatusCode =
-            ASDVGateway_Client_unregisterRpcServer(mClient, &params, &mStatus);
-
-    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_INTERNAL);
-    ASSERT_STREQ(mStatus.errorMessage, "Status(-1, EX_SECURITY): ''");
 }
 
 TEST_F(SdvGatewayClientTest, UnregisterRpcServerShouldFailWhenParamsIsNullptr) {
@@ -2439,15 +1977,14 @@ protected:
         gSubscriptionNotifications.getWithin(0ms);
         gClientNotifications.getWithin(0ms);
 
-        EXPECT_CALL(*mSessionService, initComms(_)).WillOnce(Return(ScopedAStatus::ok()));
-        EXPECT_CALL(*mSessionService, serviceDiscoveryAgent(_))
-                .WillOnce(DoAll(SetArgPointee<0>(mServiceDiscoveryAgent),
-                                Return(ScopedAStatus::ok())));
-        EXPECT_CALL(*mSessionService, authzService(_))
-                .WillOnce(DoAll(SetArgPointee<0>(mAuthzService), Return(ScopedAStatus::ok())));
-        EXPECT_CALL(*mSessionService, ownServiceIdentity(_))
-                .WillOnce(
-                        DoAll(SetArgPointee<0>(mOwnServiceIdentity), Return(ScopedAStatus::ok())));
+        EXPECT_CALL(*mIdentityAgent, createIdentity(_, _, _, _))
+                .WillOnce([this](const aidl::google::sdv::identity::ServiceIdentity::EcPublicKey&,
+                                 const aidl::google::sdv::identity::ServiceFqin&,
+                                 const ::ndk::SpAIBinder&,
+                                 aidl::google::sdv::identity::ServiceIdentity* outServiceIdentity) {
+                    *outServiceIdentity = mOwnServiceIdentity;
+                    return ScopedAStatus::ok();
+                });
         EXPECT_CALL(*mDataTunnelAgent, Connect(Eq(mOwnServiceIdentity.sid), _))
                 .WillOnce([this](int64_t,
                                  aidl::google::sdv::data_tunnel::ClientDescriptor*
@@ -2455,18 +1992,6 @@ protected:
                     outClientDescriptor->client_id = kClientId;
                     outClientDescriptor->comm_pipe_handle.fds.emplace_back(mSrv2ClientPipeFds[0]);
                     outClientDescriptor->comm_pipe_handle.fds.emplace_back(mClient2SrvPipeFds[1]);
-                    return ScopedAStatus::ok();
-                });
-        EXPECT_CALL(*mSessionService, rpcCredentialsConfig(_))
-                .WillOnce([](RpcCredentialsConfigResult* outRpcCredentialsConfigResult) {
-                    outRpcCredentialsConfigResult->useInsecureRpc = false;
-                    outRpcCredentialsConfigResult->subjectAlternativeName = "notusedbycurrenttests";
-                    return ScopedAStatus::ok();
-                });
-        EXPECT_CALL(*mSessionService, setAuthoritiesListener(_))
-                .WillOnce([&](const std::shared_ptr<IAuthoritiesListener>& listener) {
-                    mAuthoritiesListener = listener;
-                    listener->onAuthoritiesChanged("");
                     return ScopedAStatus::ok();
                 });
 
@@ -2479,8 +2004,23 @@ protected:
                                                "google.sdv.ca.ICertificateAuthority/default");
             ASSERT_EQ(addServiceStatus, EX_NONE);
         }
+        EXPECT_CALL(*mMockCertificateAuthority, isEnabled(_)).WillOnce([](bool* outIsEnabled) {
+            *outIsEnabled = true;
+            return ScopedAStatus::ok();
+        });
+        EXPECT_CALL(*mMockCertificateAuthority, addAuthoritiesListener(_))
+                .WillOnce([&](const std::shared_ptr<aidl::google::sdv::ca::IAuthoritiesListener>&
+                                      listener) {
+                    listener->onAuthoritiesChanged("");
+                    return ScopedAStatus::ok();
+                });
         EXPECT_CALL(*mMockCertificateAuthority, requestCertification(_, _))
                 .WillOnce(Return(ScopedAStatus::ok()));
+        ON_CALL(*mMockCertificateAuthority, removeAuthoritiesListener(_))
+                .WillByDefault(
+                        [](const std::shared_ptr<aidl::google::sdv::ca::IAuthoritiesListener>&) {
+                            return ScopedAStatus::ok();
+                        });
 
         ASSERT_EQ(ASDVGateway_Client_new(&mClient, nullptr), ASDVGateway_StatusCode_OK);
         ASDVGateway_InitCommsParams_t params = kInitCommsParams;
@@ -2490,6 +2030,19 @@ protected:
     std::shared_ptr<CertificateAuthority> mMockCertificateAuthority;
     std::shared_ptr<IAuthoritiesListener> mAuthoritiesListener;
 };
+
+TEST_F(SdvGatewayClientSecureRpcTest, DeleteWillIgnoreErrorFromCertificateAuthority) {
+    EXPECT_CALL(*mMockCertificateAuthority, removeAuthoritiesListener(_))
+            .WillOnce(Return(ScopedAStatus::fromServiceSpecificErrorWithMessage(
+                    ASDVGateway_StatusCode_UNAUTHENTICATED, "Mock error")));
+
+    const auto returnStatusCode = ASDVGateway_Client_delete(mClient, &mStatus);
+    mClient = nullptr;  // Prevent TearDown from deleting it again
+
+    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
+    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_OK);
+    ASSERT_STREQ(mStatus.errorMessage, "");
+}
 
 TEST_F(SdvGatewayClientSecureRpcTest, RpcCredentialsForRegisteringServerReturnsRpcCredentials) {
     ASDVGateway_RpcCredentials_t* rpcCredentials;
@@ -3156,17 +2709,6 @@ TEST_F(SdvGatewayClientPublicationTest, AvailableToReadReturnsErrorWhenAppliedTo
 }
 
 class SdvGatewayClientInitNegativeTest : public ::testing::Test {};
-
-TEST_F(SdvGatewayClientInitNegativeTest, NewReturnsErrorWhenNoSdvGatewayServiceFound) {
-    ASDVGateway_Client* client;
-    StatusWithErrorMsg status;
-
-    auto statusCode = ASDVGateway_Client_new(&client, &status);
-
-    ASSERT_EQ(statusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
-    ASSERT_EQ(status.statusCode, ASDVGateway_StatusCode_FAILED_PRECONDITION);
-    ASSERT_THAT(status.errorMessage, HasSubstr("not declared"));
-}
 
 }  // namespace test
 }  // namespace android::sdv::gateway::client

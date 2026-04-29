@@ -17,8 +17,6 @@
 #include "SdvGatewayClientUnitTestCommon.h"
 #include "libsdvgatewayclient.h"
 
-#include <aidl/google/sdv/gateway/service_discovery/PublisherUnitMetadata.h>
-#include <aidl/google/sdv/gateway/service_discovery/UnitType.h>
 #include <aidl/google/sdv/service_discovery/discovery/ServiceUnitDefinition.h>
 #include <android/binder_auto_utils.h>
 #include <fmq/AidlMessageQueue.h>
@@ -37,11 +35,7 @@ namespace test {
 
 namespace {
 using aidl::android::hardware::common::fmq::MQDescriptor;
-using aidl::google::sdv::gateway::data_tunnel::ClientDescriptor;
-using aidl::google::sdv::gateway::data_tunnel::PublicationDescriptor;
-using aidl::google::sdv::gateway::service_discovery::PublisherUnitMetadata;
-using aidl::google::sdv::gateway::service_discovery::ServerUnitMetadata;
-using aidl::google::sdv::gateway::service_discovery::UnitType;
+
 using aidl::google::sdv::identity::ServiceFqin;
 using aidl::google::sdv::identity::ServiceIdentity;
 using aidl::google::sdv::service_discovery::common::metadata::ApplicationMetadata;

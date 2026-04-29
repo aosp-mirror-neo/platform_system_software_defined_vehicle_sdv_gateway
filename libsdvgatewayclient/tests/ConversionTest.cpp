@@ -205,6 +205,76 @@ TEST_F(CopyCStrToStrOptionalStringTest, FalseWhenNoNullTerminatorOptional) {
     ASSERT_STREQ(errorBuffer, "src too long");
 }
 
+class ParseHostAndPortTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        status.statusCode = ASDVGateway_StatusCode_OK;
+        status.errorMessage = errorMessageBuffer;
+        status.maxErrorMessageSize = sizeof(errorMessageBuffer);
+        memset(&socketAddress, 0, sizeof(socketAddress));
+    }
+
+    ASDVGateway_Status_t status;
+    char errorMessageBuffer[256];
+    ASDVGateway_SocketAddress_t socketAddress;
+};
+
+TEST_F(ParseHostAndPortTest, SucceedsWithValidHostAndPort) {
+    std::string hostAndPort = "192.168.1.1:8080";
+
+    ASDVGateway_StatusCode_t result = parseHostAndPort(hostAndPort, &socketAddress, &status);
+
+    ASSERT_EQ(result, ASDVGateway_StatusCode_OK);
+    ASSERT_STREQ(socketAddress.host, "192.168.1.1");
+    ASSERT_EQ(socketAddress.port, 8080);
+}
+
+TEST_F(ParseHostAndPortTest, FailsWhenNoColon) {
+    std::string hostAndPort = "192.168.1.1";
+
+    ASDVGateway_StatusCode_t result = parseHostAndPort(hostAndPort, &socketAddress, &status);
+
+    ASSERT_EQ(result, ASDVGateway_StatusCode_INTERNAL);
+    ASSERT_STREQ(status.errorMessage, "Failed to parse host/port: 192.168.1.1");
+}
+
+TEST_F(ParseHostAndPortTest, FailsWhenColonAtStart) {
+    std::string hostAndPort = ":8080";
+
+    ASDVGateway_StatusCode_t result = parseHostAndPort(hostAndPort, &socketAddress, &status);
+
+    ASSERT_EQ(result, ASDVGateway_StatusCode_INTERNAL);
+    ASSERT_STREQ(status.errorMessage, "Failed to parse host/port: :8080");
+}
+
+TEST_F(ParseHostAndPortTest, FailsWhenColonAtEnd) {
+    std::string hostAndPort = "192.168.1.1:";
+
+    ASDVGateway_StatusCode_t result = parseHostAndPort(hostAndPort, &socketAddress, &status);
+
+    ASSERT_EQ(result, ASDVGateway_StatusCode_INTERNAL);
+    ASSERT_STREQ(status.errorMessage, "Failed to parse host/port: 192.168.1.1:");
+}
+
+TEST_F(ParseHostAndPortTest, FailsWhenHostTooLong) {
+    std::string host(ASDVGATEWAY_HOST_MAX_SIZE_INCLUDING_NUL, 'a');
+    std::string hostAndPort = host + ":8080";
+
+    ASDVGateway_StatusCode_t result = parseHostAndPort(hostAndPort, &socketAddress, &status);
+
+    ASSERT_EQ(result, ASDVGateway_StatusCode_INVALID_ARGUMENT);
+    ASSERT_STREQ(status.errorMessage, "Host name too long");
+}
+
+TEST_F(ParseHostAndPortTest, FailsWhenPortInvalid) {
+    std::string hostAndPort = "192.168.1.1:abc";
+
+    ASDVGateway_StatusCode_t result = parseHostAndPort(hostAndPort, &socketAddress, &status);
+
+    ASSERT_EQ(result, ASDVGateway_StatusCode_INTERNAL);
+    ASSERT_STREQ(status.errorMessage, "Failed to parse port number: 192.168.1.1:abc");
+}
+
 class CopyStrToCStrTest : public ::testing::Test {
 protected:
     void SetUp() override {

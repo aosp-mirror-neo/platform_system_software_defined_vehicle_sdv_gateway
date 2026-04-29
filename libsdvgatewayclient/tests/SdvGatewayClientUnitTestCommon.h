@@ -16,25 +16,22 @@
 
 #pragma once
 
-#include "FakeSdvGateway.h"
-#include "MockAuthzService.h"
-#include "MockDataTunnelAgentService.h"
-#include "MockSdvGatewaySession.h"
-#include "MockServiceDiscoveryAgent.h"
-#include "MockServiceRegistrationAgent.h"
 #include "SdvGatewayClientDiscoveryImpl.h"
 #include "SdvGatewayClientImpl.h"
 #include "StatusWithErrorMsg.h"
 
-#include <aidl/google/sdv/gateway/InitCommsParams.h>
-#include <aidl/google/sdv/gateway/PublicKey.h>
-#include <aidl/google/sdv/gateway/service_discovery/PublisherUnitMetadata.h>
-#include <aidl/google/sdv/gateway/service_discovery/UnitType.h>
 #include <android/binder_auto_utils.h>
 #include <fakeservicemanager/FakeServiceManager.h>
 #include <fmq/AidlMessageQueue.h>
 #include <gtest/gtest.h>
 
+#include <MockAuthzService.h>
+#include <MockCertificateAuthority.h>
+#include <MockDataTunnelAgentService.h>
+#include <MockIdentityAgent.h>
+#include <MockRpcAgent.h>
+#include <MockServiceDiscoveryAgent.h>
+#include <MockServiceRegistrationAgent.h>
 #include <libsdv_dt_core.h>
 
 #include <chrono>
@@ -66,12 +63,6 @@ constexpr ASDVGateway_InitCommsParams_t kInitCommsParams = {
         .serviceInstanceName = "default",
 };
 
-// Custom matcher that does not check the value of the "linkToDeath" binder.
-MATCHER(EqInitCommsParams, "") {
-    return arg.sdvPackageName == kInitCommsParams.packageName &&
-            arg.serviceBundleName == kInitCommsParams.serviceBundleName &&
-            arg.serviceInstanceName == kInitCommsParams.serviceInstanceName;
-}
 }  // namespace
 
 /**
@@ -127,13 +118,16 @@ protected:
     int mSrv2ClientPipeFds[2];
 
     std::unique_ptr<dt::core::CommChannel> mCommChannel;
-    std::shared_ptr<FakeSdvGateway> mSdvGatewayService;
-    std::shared_ptr<MockSdvGatewaySession> mSessionService;
-    std::shared_ptr<MockServiceDiscoveryAgent> mServiceDiscoveryAgent;
-    std::shared_ptr<MockAuthzService> mAuthzService;
+
+    std::shared_ptr<::android::sdv::gateway::test::MockServiceDiscoveryAgent>
+            mServiceDiscoveryAgent;
+    std::shared_ptr<::android::sdv::gateway::test::MockAuthzService> mAuthzService;
     std::shared_ptr<::android::sdv::gateway::test::MockDataTunnelAgentService> mDataTunnelAgent;
     std::shared_ptr<::android::sdv::gateway::test::MockServiceRegistrationAgent>
             mServiceRegistrationAgent;
+    std::shared_ptr<::android::sdv::gateway::test::MockIdentityAgent> mIdentityAgent;
+    std::shared_ptr<::android::sdv::gateway::test::MockRpcAgent> mRpcAgent;
+    std::shared_ptr<::android::sdv::gateway::test::MockCertificateAuthority> mCertificateAuthority;
 
     // std::unique_ptr<SdvGatewayClientImpl> mClient;
     ASDVGateway_Client* mClient{nullptr};
@@ -154,9 +148,6 @@ protected:
 class SdvGatewayInsecureRpcClientTestBase : public SdvGatewayInitClientAndCommsTestBase {
 protected:
     void SetUp() override;
-
-    aidl::google::sdv::gateway::RpcCredentialsConfigResult mRpcCredentialsConfigResult{
-            .useInsecureRpc = true};
 };
 
 }  // namespace test

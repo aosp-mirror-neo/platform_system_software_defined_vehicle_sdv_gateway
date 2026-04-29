@@ -16,7 +16,7 @@
 
 #pragma once
 
-#include <aidl/google/sdv/gateway/ca/BnAuthoritiesListener.h>
+#include <aidl/google/sdv/ca/BnAuthoritiesListener.h>
 
 #include <condition_variable>
 #include <functional>
@@ -25,7 +25,7 @@
 
 namespace android::sdv::gateway::client {
 
-class AuthoritiesListenerImpl : public aidl::google::sdv::gateway::ca::BnAuthoritiesListener {
+class AuthoritiesListenerImpl : public aidl::google::sdv::ca::BnAuthoritiesListener {
 public:
     AuthoritiesListenerImpl(std::function<void(const std::string&)> onAuthoritiesChangedCallback);
     ~AuthoritiesListenerImpl() = default;

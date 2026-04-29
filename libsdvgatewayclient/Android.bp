@@ -52,6 +52,7 @@ cc_defaults {
         "libgrpc++",
         "libbinder",
         "libutils",
+        "google.sdv.gateway-V3-ndk",
     ],
 }
 
@@ -89,6 +90,9 @@ cc_defaults {
     header_libs: [
         "jni_headers",
     ],
+    shared_libs: [
+        "google.sdv.gateway-V3-ndk",
+    ],
     static_libs: [
         "libsdvgatewayclient",
     ],
@@ -119,7 +123,7 @@ cc_library_shared {
 cc_test {
     name: "sdv_ivi_core_services_unit_libsdvgatewayclient_conversion_jni_test",
     defaults: [
-        "libsdvgatewayclient@cc_defaults",
+        "libsdvgatewayclient_jni@cc_defaults",
     ],
     srcs: [
         "ConversionJni.cpp",
@@ -161,7 +165,7 @@ cc_library_static {
 cc_test {
     name: "sdv_ivi_core_services_unit_libsdvgatewayclient_conversion_jni_c_test",
     defaults: [
-        "libsdvgatewayclient@cc_defaults",
+        "libsdvgatewayclient_jni@cc_defaults",
     ],
     srcs: [
         "ConversionJniC.cpp",
@@ -185,7 +189,7 @@ cc_test {
 cc_test {
     name: "sdv_ivi_core_services_unit_libsdvgatewayclient_jni_test",
     defaults: [
-        "libsdvgatewayclient@cc_defaults",
+        "libsdvgatewayclient_jni@cc_defaults",
     ],
     srcs: [
         "libsdvgatewayclient_jni.cpp",

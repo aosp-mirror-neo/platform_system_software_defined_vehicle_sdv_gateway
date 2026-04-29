@@ -22,8 +22,7 @@
 #include "SdvGatewayClientDiscoveryImpl.h"
 #include "SdvGatewayClientImpl.h"
 
-#include <aidl/google/sdv/gateway/ISdvGateway.h>
-#include <aidl/google/sdv/service_discovery/discovery/IServiceDiscoveryAgent.h>
+#include <android-base/logging.h>
 #include <android/binder_manager.h>
 #include <android/binder_process.h>
 
@@ -38,32 +37,9 @@ struct ASDVGateway_Client {
 namespace android::sdv::gateway::client {
 
 namespace {
-using aidl::google::sdv::gateway::IDataTunnelPublication;
-using aidl::google::sdv::gateway::ISdvGateway;
-using aidl::google::sdv::gateway::ISdvGatewaySession;
-using aidl::google::sdv::gateway::SdvGatewayStatusCode;
-using aidl::google::sdv::service_discovery::discovery::IServiceDiscoveryAgent;
+
 using android::sdv::gateway::client::SdvGatewayClientImpl;
 using ndk::SpAIBinder;
-
-template <typename ServiceType>
-ASDVGateway_StatusCode_t waitForService(std::shared_ptr<ServiceType>& outService,
-                                        ASDVGateway_Status_t* outStatus) {
-    std::string serviceName = ServiceType::descriptor;
-    serviceName += "/default";
-    if (!AServiceManager_isDeclared(serviceName.c_str())) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
-                                      serviceName + " not declared", outStatus);
-    }
-    SpAIBinder serviceBinder(AServiceManager_waitForService(serviceName.data()));
-    auto service = ServiceType::fromBinder(serviceBinder);
-    if (service == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_UNAVAILABLE,
-                                      serviceName + "not available", outStatus);
-    }
-    outService = service;
-    return ASDVGateway_StatusCode_OK;
-}
 
 void fillStatusWithOk(ASDVGateway_Status_t* outStatus) {
     if (outStatus == nullptr) {
@@ -99,35 +75,7 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_new(ASDVGateway_Client** outClient,
                                       outStatus);
     }
 
-    std::string serviceName = ISdvGateway::descriptor;
-    serviceName += "/default";
-    if (!AServiceManager_isDeclared(serviceName.c_str())) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
-                                      serviceName + " not declared", outStatus);
-    }
-    SpAIBinder serviceBinder(AServiceManager_waitForService(serviceName.c_str()));
-    auto gatewayService = ISdvGateway::fromBinder(serviceBinder);
-    if (gatewayService == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_UNAVAILABLE,
-                                      serviceName + "not available", outStatus);
-    }
-
-    std::shared_ptr<ISdvGatewaySession> session;
-    auto binderStatus = gatewayService->createSession(&session);
-    if (!binderStatus.isOk()) {
-        return fillStatusIfFirstError(binderStatus, outStatus);
-    }
-    if (session == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
-                                      "createSession returned null session and ok status",
-                                      outStatus);
-    }
-
     auto impl = std::make_unique<SdvGatewayClientImpl>();
-    ASDVGateway_StatusCode_t statusCode = impl->initClient(session, outStatus);
-    if (statusCode != ASDVGateway_StatusCode_OK) {
-        return statusCode;
-    }
 
     if (gIsClientCreated.exchange(true)) {
         return fillStatusIfFirstError(ASDVGateway_StatusCode_RESOURCE_EXHAUSTED,

@@ -26,11 +26,6 @@
 #include <aidl/google/sdv/ca/ICertificateAuthority.h>
 #include <aidl/google/sdv/data_tunnel/ClientDescriptor.h>
 #include <aidl/google/sdv/data_tunnel/PublicationDescriptor.h>
-#include <aidl/google/sdv/gateway/BnSdvGatewaySessionListener.h>
-#include <aidl/google/sdv/gateway/ISdvGateway.h>
-#include <aidl/google/sdv/gateway/ISdvGatewaySession.h>
-#include <aidl/google/sdv/gateway/InitCommsParams.h>
-#include <aidl/google/sdv/gateway/SdvGatewayStatusCode.h>
 #include <aidl/google/sdv/rpc/IRpcAgent.h>
 #include <aidl/google/sdv/service_discovery/common/AccessControl.h>
 #include <aidl/google/sdv/service_discovery/common/RegistrationToken.h>
@@ -40,15 +35,14 @@
 #include <android-base/macros.h>
 #include <android/binder_auto_utils.h>
 #include <android/binder_manager.h>
-#include <android/multinetwork.h>
 #include <fmq/AidlMessageQueue.h>
 #include <log/log.h>
 #include <openssl/sha.h>
 
-#include <inttypes.h>
 #include <libsdv_dt_core.h>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <condition_variable>
 #include <map>
@@ -61,19 +55,12 @@
 namespace android::sdv::gateway::client {
 
 namespace {
-using aidl::android::hardware::common::fmq::MQDescriptor;
 using aidl::google::sdv::authz::IAuthzService;
 using aidl::google::sdv::ca::ICertificateAuthority;
 using aidl::google::sdv::data_tunnel::ClientDescriptor;
 using aidl::google::sdv::data_tunnel::PublicationDescriptor;
-using aidl::google::sdv::gateway::BnSdvGatewaySessionListener;
-using aidl::google::sdv::gateway::ISdvGateway;
-using aidl::google::sdv::gateway::ISdvGatewaySession;
-using aidl::google::sdv::gateway::ISdvGatewaySessionListener;
-using aidl::google::sdv::gateway::RequestCertificateChainParams;
-using aidl::google::sdv::gateway::RequestCertificateChainResult;
-using aidl::google::sdv::gateway::RpcCredentialsConfigResult;
-using aidl::google::sdv::gateway::SdvGatewayStatusCode;
+
+using aidl::google::sdv::identity::IIdentityAgent;
 using aidl::google::sdv::identity::ServiceFqin;
 using aidl::google::sdv::identity::ServiceIdentity;
 using aidl::google::sdv::identity::UnitIdentifier;
@@ -82,6 +69,7 @@ using aidl::google::sdv::service_discovery::common::RegistrationToken;
 using aidl::google::sdv::service_discovery::common::UnitType;
 using aidl::google::sdv::service_discovery::common::metadata::ApplicationMetadata;
 using aidl::google::sdv::service_discovery::common::metadata::PublisherUnitMetadata;
+using aidl::google::sdv::service_discovery::common::metadata::ServerUnitMetadata;
 using aidl::google::sdv::service_discovery::discovery::IServiceDiscoveryAgent;
 using aidl::google::sdv::service_discovery::discovery::IServiceRegistrationAgent;
 using aidl::google::sdv::service_discovery::discovery::IServiceUnitFetchListener;
@@ -91,14 +79,6 @@ using android::sdv::dt::core::CommChannel;
 using ndk::ScopedAStatus;
 using ndk::SpAIBinder;
 
-using AidlInitCommsParams = aidl::google::sdv::gateway::InitCommsParams;
-using AidlSocketAddress = aidl::google::sdv::gateway::SocketAddress;
-using AidlFindRpcServerByNameParams = aidl::google::sdv::gateway::FindRpcServerByNameParams;
-using AidlFindRpcServerResult = aidl::google::sdv::gateway::FindRpcServerResult;
-using AidlRegisterRpcServerParams = aidl::google::sdv::gateway::RegisterRpcServerParams;
-using AidlSubscribeToPublicationByNameParams =
-        aidl::google::sdv::gateway::SubscribeToPublicationByNameParams;
-using AidlCreatePublicationParams = aidl::google::sdv::gateway::CreatePublicationParams;
 using AidlMQ = AidlMessageQueue<int8_t, UnsynchronizedWrite>;
 using IDataTunnelAgent = aidl::google::sdv::data_tunnel::IAgentService;
 
@@ -117,39 +97,36 @@ const AIBinder_Class* kGatewayClientToken =
         AIBinder_Class_define("GatewayClientToken", GatewayClientToken_onCreate,
                               GatewayClientToken_onDestroy, GatewayClientToken_onTransact);
 
-ASDVGateway_StatusCode_t waitForCertificateAuthority(
-        std::shared_ptr<ICertificateAuthority>& outService, ASDVGateway_Status_t* outStatus) {
-    std::string serviceName = ICertificateAuthority::descriptor;
-    serviceName += "/default";
-    if (!AServiceManager_isDeclared(serviceName.c_str())) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
-                                      serviceName + " not declared", outStatus);
+ASDVGateway_StatusCode_t fillServiceFqinFromInitCommsParams(
+        const ASDVGateway_InitCommsParams_t* initCommsParams,
+        aidl::google::sdv::identity::ServiceFqin& outFqin, ASDVGateway_Status_t* outStatus) {
+    MY_CSTR_TO_STR(initCommsParams->packageName, outFqin.sdvPackageName, outStatus);
+    MY_CSTR_TO_STR(initCommsParams->serviceBundleName, outFqin.serviceBundleName, outStatus);
+
+    if (strnlen(initCommsParams->serviceInstanceName, 1) == 0) {
+        outFqin.serviceInstanceName = "default";
+    } else {
+        MY_CSTR_TO_STR(initCommsParams->serviceInstanceName, outFqin.serviceInstanceName,
+                       outStatus);
     }
-    SpAIBinder serviceBinder(AServiceManager_waitForService(serviceName.c_str()));
-    auto service = ICertificateAuthority::fromBinder(serviceBinder);
-    if (service == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_UNAVAILABLE,
-                                      serviceName + "not available", outStatus);
-    }
-    outService = service;
+
     return ASDVGateway_StatusCode_OK;
 }
 
-ASDVGateway_StatusCode_t waitForRpcAgent(
-        std::shared_ptr<aidl::google::sdv::rpc::IRpcAgent>& outService,
-        ASDVGateway_Status_t* outStatus) {
-    using aidl::google::sdv::rpc::IRpcAgent;
-    std::string serviceName = IRpcAgent::descriptor;
+template <typename ServiceType>
+ASDVGateway_StatusCode_t waitForService(std::shared_ptr<ServiceType>& outService,
+                                        ASDVGateway_Status_t* outStatus) {
+    std::string serviceName = ServiceType::descriptor;
     serviceName += "/default";
     if (!AServiceManager_isDeclared(serviceName.c_str())) {
         return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
                                       serviceName + " not declared", outStatus);
     }
     SpAIBinder serviceBinder(AServiceManager_waitForService(serviceName.c_str()));
-    auto service = IRpcAgent::fromBinder(serviceBinder);
+    auto service = ServiceType::fromBinder(serviceBinder);
     if (service == nullptr) {
         return fillStatusIfFirstError(ASDVGateway_StatusCode_UNAVAILABLE,
-                                      serviceName + "not available", outStatus);
+                                      serviceName + " not available", outStatus);
     }
     outService = service;
     return ASDVGateway_StatusCode_OK;
@@ -224,22 +201,6 @@ public:
 private:
     std::vector<ServiceUnitDefinition> mDefinitions;
     std::mutex mDefinitionsMutex;
-};
-
-class SdvGatewaySessionListener : public BnSdvGatewaySessionListener {
-public:
-    SdvGatewaySessionListener(
-            std::function<void(ISdvGatewaySessionListener::EventType eventType)> onEvent) :
-          mOnEvent(onEvent) {}
-    ~SdvGatewaySessionListener() = default;
-
-    ScopedAStatus onEvent(ISdvGatewaySessionListener::EventType eventType) override {
-        mOnEvent(eventType);
-        return ScopedAStatus::ok();
-    }
-
-private:
-    std::function<void(ISdvGatewaySessionListener::EventType eventType)> mOnEvent;
 };
 
 }  // namespace
@@ -984,31 +945,29 @@ void SdvGatewayClientImpl::NativeGatewayConn::close() {
 SdvGatewayClientImpl::SdvGatewayClientImpl() :
       mLinkToDeathToken(AIBinder_new(kGatewayClientToken, nullptr)),
       mAuthoritiesListener(ndk::SharedRefBase::make<AuthoritiesListenerImpl>(
-              [this](const std::string& pem) { onAuthoritiesChanged(pem); })),
-      mSessionListener(ndk::SharedRefBase::make<SdvGatewaySessionListener>(
-              [this](ISdvGatewaySessionListener::EventType eventType) {
-                  onSessionListenerEvent(eventType);
-              })) {}
+              [this](const std::string& pem) { onAuthoritiesChanged(pem); })) {}
 
 SdvGatewayClientImpl::~SdvGatewayClientImpl() {
+    // Remove CA listener
+    if (mAuthoritiesListener != nullptr) {
+        std::shared_ptr<ICertificateAuthority> caService;
+        {
+            std::lock_guard guard(mCertificateAuthorityMutex);
+            caService = mCertificateAuthority;
+        }
+
+        if (caService != nullptr) {
+            auto status = caService->removeAuthoritiesListener(mAuthoritiesListener);
+            if (!status.isOk()) {
+                LOG(ERROR) << "Failed to remove authorities listener: " << status.getDescription();
+            }
+        }
+    }
+
     // Close the native connection to the SDV Gateway (notification pipes, FMQs for pup/sub)
     {
         std::lock_guard guard(mNativeGatewayConnMutex);
         mNativeGatewayConn.close();
-    }
-    // Close the session and release the session listener. This avoids a race condition that could
-    // happen if the callback would be triggered while the destructor is active.
-    {
-        std::lock_guard guard(mSessionServiceMutex);
-        if (mSessionService != nullptr) {
-            const auto status = mSessionService->close();
-            if (!status.isOk()) {
-                ALOGE("ISdvGatewaySession::close failed: %d %s", status.getServiceSpecificError(),
-                      status.getDescription().c_str());
-            }
-        }
-        mSessionListener.reset();
-        mSessionService.reset();
     }
 }
 
@@ -1141,17 +1100,6 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::hasRpcCredentialsAvailable(
                                   "initComms has not been successfully called", outStatus);
 }
 
-void SdvGatewayClientImpl::onSessionListenerEvent(ISdvGatewaySessionListener::EventType eventType) {
-    switch (eventType) {
-        case ISdvGatewaySessionListener::EventType::RPC_NETWORK_HANDLE_CHANGED: {
-            getNotificationClient()->notifyRpcNetworkHandleChanged();
-        } break;
-        default:
-            ALOGW("Unhandled ISdvGatewaySessionListener::EventType");
-            break;
-    }
-}
-
 void SdvGatewayClientImpl::onAuthoritiesChanged(const std::string& authoritiesListPem) {
     {
         std::lock_guard guard(mRpcCredentialsConfigMutex);
@@ -1166,10 +1114,6 @@ void SdvGatewayClientImpl::onAuthoritiesChanged(const std::string& authoritiesLi
 ASDVGateway_StatusCode_t SdvGatewayClientImpl::createRpcCredentials(
         std::optional<std::string> subjectAlternativeName, std::optional<std::string> vmName,
         ASDVGateway_RpcCredentials_t** outRpcCredentialsConfig, ASDVGateway_Status_t* outStatus) {
-    if (mSessionService == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "ISdvGatewaySession is null",
-                                      outStatus);
-    }
     if (outRpcCredentialsConfig == nullptr) {
         return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
                                       "outRpcCredentialsConfig is null", outStatus);
@@ -1320,146 +1264,51 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::createServiceFqin(
     return fillServiceFqinFromAidl(aidlServiceFqin, outServiceFqin, outStatus);
 }
 
-ASDVGateway_StatusCode_t SdvGatewayClientImpl::initClient(
-        std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySession> sessionService,
-        ASDVGateway_Status_t* outStatus) {
-    if (sessionService == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
-                                      "sessionService is null", outStatus);
+ASDVGateway_StatusCode_t SdvGatewayClientImpl::createIdentity(const ServiceFqin& fqin,
+                                                              ASDVGateway_Status_t* outStatus) {
+    ServiceIdentity serviceIdentity;
+    std::array<uint8_t, 32> dummyKeyValue{42, 42, 42, 43, 43, 43, 1, 2, 3};
+    ScopedAStatus createIdStatus =
+            mIdentityAgent->createIdentity(ServiceIdentity::EcPublicKey{dummyKeyValue}, fqin,
+                                           mLinkToDeathToken, &serviceIdentity);
+    if (!createIdStatus.isOk()) {
+        return fillStatusIfFirstError(createIdStatus, outStatus);
     }
-
-    std::lock_guard guard(mSessionServiceMutex);
-    mSessionService = sessionService;
+    {
+        std::lock_guard guard(mOwnServiceIdentityMutex);
+        mOwnServiceIdentity = std::make_optional(serviceIdentity);
+    }
     return ASDVGateway_StatusCode_OK;
 }
 
-ASDVGateway_StatusCode_t SdvGatewayClientImpl::initComms(
-        const ASDVGateway_InitCommsParams_t* initCommsParams, ASDVGateway_Status_t* outStatus) {
-    if (initCommsParams == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
-                                      "initCommsParams is null", outStatus);
-    }
+ASDVGateway_StatusCode_t SdvGatewayClientImpl::buildRpcCredentialsConfig(
+        bool isCaEnabled, ASDVGateway_Status_t* outStatus) {
+    bool useInsecureRpc = !isCaEnabled;
 
-    AidlInitCommsParams params;
-    ASDVGateway_StatusCode_t statusCode =
-            fillAidlInitCommsParams(initCommsParams, &params, outStatus);
-    if (statusCode != ASDVGateway_StatusCode_OK) {
-        return statusCode;
-    }
-
-    // TODO: b/380041110 - Generate private/public key pair instead of using hardcoded value.
-    params.identityKey.keyValue = std::array<uint8_t, 32>{42, 42, 42, 43, 43, 43, 1, 2, 3};
-    params.linkToDeath = mLinkToDeathToken;
-
-    if (mSessionService == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "ISdvGatewaySession is null",
-                                      outStatus);
-    }
-
-    ScopedAStatus status = mSessionService->initComms(params);
-    if (status.isOk()) {
-        {
-            std::lock_guard guard(mServiceDiscoveryAgentMutex);
-            status = mSessionService->serviceDiscoveryAgent(&mServiceDiscoveryAgent);
-            if (!status.isOk()) {
-                return fillStatusIfFirstError(status, outStatus);
-            }
-            if (mServiceDiscoveryAgent == nullptr) {
-                return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
-                                              "IServiceDiscoveryAgent is null", outStatus);
-            }
+    std::string subjectAlternativeName;
+    {
+        std::lock_guard guard(mOwnServiceIdentityMutex);
+        if (mOwnServiceIdentity.has_value()) {
+            subjectAlternativeName = fqinAsDns(mOwnServiceIdentity.value().name);
+        } else {
+            return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
+                                          "no cached identity although comms should be initialized",
+                                          outStatus);
         }
-
-        {
-            std::lock_guard guard(mAuthzServiceMutex);
-            status = mSessionService->authzService(&mAuthzService);
-            if (!status.isOk()) {
-                return fillStatusIfFirstError(status, outStatus);
-            }
-            if (mAuthzService == nullptr) {
-                return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
-                                              "IAuthzService is null", outStatus);
-            }
-        }
-
-        ServiceIdentity serviceIdentity;
-        {
-            std::lock_guard guard(mOwnServiceIdentityMutex);
-            status = mSessionService->ownServiceIdentity(&serviceIdentity);
-            if (!status.isOk()) {
-                return fillStatusIfFirstError(status, outStatus);
-            }
-
-            mOwnServiceIdentity = std::make_optional(serviceIdentity);
-        }
-
-        std::shared_ptr<IDataTunnelAgent> dataTunnelAgent;
-        {
-            std::lock_guard guard(mDataTunnelAgentMutex);
-            status = mSessionService->dataTunnelAgent(&dataTunnelAgent);
-            if (!status.isOk()) {
-                return fillStatusIfFirstError(status, outStatus);
-            }
-            if (dataTunnelAgent == nullptr) {
-                return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
-                                              "data_tunnel::IAgentService is null", outStatus);
-            }
-            mDataTunnelAgent = dataTunnelAgent;
-        }
-
-        {
-            std::lock_guard guard(mNativeGatewayConnMutex);
-            ASDVGateway_StatusCode_t dtStatus =
-                    createPubSubManagerAndNotificationClient(serviceIdentity, dataTunnelAgent,
-                                                             &mNativeGatewayConn, outStatus);
-            if (dtStatus != ASDVGateway_StatusCode_OK) {
-                return dtStatus;
-            }
-        }
-
-        {
-            std::lock_guard guard(mServiceRegistrationAgentMutex);
-            status = mSessionService->serviceRegistrationAgent(&mServiceRegistrationAgent);
-            if (!status.isOk()) {
-                return fillStatusIfFirstError(status, outStatus);
-            }
-            if (mServiceRegistrationAgent == nullptr) {
-                return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
-                                              "IServiceRegistrationAgent is null", outStatus);
-            }
-        }
-    } else {
-        {
-            std::lock_guard guard(mOwnServiceIdentityMutex);
-            mOwnServiceIdentity.reset();
-        }
-
-        {
-            std::lock_guard guard(mNativeGatewayConnMutex);
-            mNativeGatewayConn.close();
-            return fillStatusIfFirstError(status, outStatus);
-        }
-    }
-
-    RpcCredentialsConfigResult rpcCredentialsConfigResult;
-    status = mSessionService->rpcCredentialsConfig(&rpcCredentialsConfigResult);
-    if (!status.isOk()) {
-        return fillStatusIfFirstError(status, outStatus);
     }
 
     {
         std::lock_guard guard(mRpcCredentialsConfigMutex);
         mRpcCredentialsConfig = std::make_optional<RpcCredentialsConfig>();
-        mRpcCredentialsConfig->useInsecureRpc = rpcCredentialsConfigResult.useInsecureRpc;
-        mRpcCredentialsConfig->subjectAlternativeName =
-                rpcCredentialsConfigResult.subjectAlternativeName;
+        mRpcCredentialsConfig->useInsecureRpc = useInsecureRpc;
+        mRpcCredentialsConfig->subjectAlternativeName = subjectAlternativeName;
     }
 
-    if (rpcCredentialsConfigResult.useInsecureRpc) {
+    if (useInsecureRpc) {
         return ASDVGateway_StatusCode_OK;
     }
 
-    status = mSessionService->setAuthoritiesListener(mAuthoritiesListener);
+    ScopedAStatus status = mCertificateAuthority->addAuthoritiesListener(mAuthoritiesListener);
     if (!status.isOk()) {
         return fillStatusIfFirstError(status, outStatus);
     }
@@ -1470,29 +1319,125 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::initComms(
 
     PrivKeyAndTlsCertRequest privKeyAndTlsCertRequest;
     ASDVGateway_StatusCode_t cryptoStatus =
-            generatePrivKeyAndTlsCertRequest(rpcCredentialsConfigResult.subjectAlternativeName,
-                                             &privKeyAndTlsCertRequest, outStatus);
-    if (cryptoStatus != ASDVGateway_StatusCode_OK) {
-        return cryptoStatus;
-    }
-
-    // TODO: b/379274496 - Call SDV Gateway service instead of service discovery directly.
-    std::shared_ptr<ICertificateAuthority> certificateAuthorityService;
-    cryptoStatus = waitForCertificateAuthority(certificateAuthorityService, outStatus);
+            generatePrivKeyAndTlsCertRequest(subjectAlternativeName, &privKeyAndTlsCertRequest,
+                                             outStatus);
     if (cryptoStatus != ASDVGateway_StatusCode_OK) {
         return cryptoStatus;
     }
 
     std::string certificateChainPem;
-    status = certificateAuthorityService
-                     ->requestCertification(privKeyAndTlsCertRequest.certRequestPem,
-                                            &certificateChainPem);
+    status = mCertificateAuthority->requestCertification(privKeyAndTlsCertRequest.certRequestPem,
+                                                         &certificateChainPem);
     if (!status.isOk()) {
         return fillStatusIfFirstError(status, outStatus);
     } else {
         std::lock_guard guard(mRpcCredentialsConfigMutex);
         mRpcCredentialsConfig->privateKeyPem = privKeyAndTlsCertRequest.privateKeyPem;
         mRpcCredentialsConfig->certChainPem = certificateChainPem;
+    }
+    return ASDVGateway_StatusCode_OK;
+}
+
+ASDVGateway_StatusCode_t SdvGatewayClientImpl::initComms(
+        const ASDVGateway_InitCommsParams_t* initCommsParams, ASDVGateway_Status_t* outStatus) {
+    if (initCommsParams == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "initCommsParams is null", outStatus);
+    }
+
+    ServiceFqin fqin;
+    ASDVGateway_StatusCode_t statusCode =
+            fillServiceFqinFromInitCommsParams(initCommsParams, fqin, outStatus);
+    if (statusCode != ASDVGateway_StatusCode_OK) {
+        return statusCode;
+    }
+
+    // Get IIdentityAgent
+    ASDVGateway_StatusCode_t identityStatus = waitForService(mIdentityAgent, outStatus);
+    if (identityStatus != ASDVGateway_StatusCode_OK) {
+        return identityStatus;
+    }
+
+    ASDVGateway_StatusCode_t createIdStatus = createIdentity(fqin, outStatus);
+    if (createIdStatus != ASDVGateway_StatusCode_OK) {
+        return createIdStatus;
+    }
+
+    // Get IServiceDiscoveryAgent
+    {
+        std::lock_guard guard(mServiceDiscoveryAgentMutex);
+        ASDVGateway_StatusCode_t discoveryStatus =
+                waitForService(mServiceDiscoveryAgent, outStatus);
+        if (discoveryStatus != ASDVGateway_StatusCode_OK) {
+            return discoveryStatus;
+        }
+    }
+
+    // Get IAuthzService
+    {
+        std::lock_guard guard(mAuthzServiceMutex);
+        ASDVGateway_StatusCode_t authzStatus = waitForService(mAuthzService, outStatus);
+        if (authzStatus != ASDVGateway_StatusCode_OK) {
+            return authzStatus;
+        }
+    }
+
+    // Get data_tunnel::IAgentService
+    {
+        std::lock_guard guard(mDataTunnelAgentMutex);
+        ASDVGateway_StatusCode_t dtStatus = waitForService(mDataTunnelAgent, outStatus);
+        if (dtStatus != ASDVGateway_StatusCode_OK) {
+            return dtStatus;
+        }
+    }
+
+    // Get IServiceRegistrationAgent
+    {
+        std::lock_guard guard(mServiceRegistrationAgentMutex);
+        ASDVGateway_StatusCode_t regStatus = waitForService(mServiceRegistrationAgent, outStatus);
+        if (regStatus != ASDVGateway_StatusCode_OK) {
+            return regStatus;
+        }
+    }
+
+    // Get IRpcAgent
+    {
+        std::lock_guard guard(mRpcAgentMutex);
+        ASDVGateway_StatusCode_t rpcStatus = waitForService(mRpcAgent, outStatus);
+        if (rpcStatus != ASDVGateway_StatusCode_OK) {
+            return rpcStatus;
+        }
+    }
+
+    {
+        std::lock_guard guard(mNativeGatewayConnMutex);
+        ASDVGateway_StatusCode_t dtStatus =
+                createPubSubManagerAndNotificationClient(mOwnServiceIdentity.value(),
+                                                         mDataTunnelAgent, &mNativeGatewayConn,
+                                                         outStatus);
+        if (dtStatus != ASDVGateway_StatusCode_OK) {
+            return dtStatus;
+        }
+    }
+
+    // Get ICertificateAuthority
+    {
+        std::lock_guard guard(mCertificateAuthorityMutex);
+        ASDVGateway_StatusCode_t caStatus = waitForService(mCertificateAuthority, outStatus);
+        if (caStatus != ASDVGateway_StatusCode_OK) {
+            return caStatus;
+        }
+    }
+
+    bool isCaEnabled = false;
+    ScopedAStatus aStatus = mCertificateAuthority->isEnabled(&isCaEnabled);
+    if (!aStatus.isOk()) {
+        return fillStatusIfFirstError(aStatus, outStatus);
+    }
+
+    ASDVGateway_StatusCode_t buildStatus = buildRpcCredentialsConfig(isCaEnabled, outStatus);
+    if (buildStatus != ASDVGateway_StatusCode_OK) {
+        return buildStatus;
     }
     return ASDVGateway_StatusCode_OK;
 }
@@ -1509,32 +1454,57 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::findRpcServerByName(
         return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
                                       "outSocketAddress is null", outStatus);
     }
-    if (mSessionService == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "ISdvGatewaySession is null",
-                                      outStatus);
-    }
+
     ASDVGateway_StatusCode_t statusCode = hasRpcCredentialsAvailable(outStatus);
     if (statusCode != ASDVGateway_StatusCode_OK) {
         return statusCode;
     }
 
-    AidlFindRpcServerByNameParams params;
-    statusCode = fillAidlFindRpcServerByNameParams(findRpcServerByNameParams, &params, outStatus);
-    if (statusCode != ASDVGateway_StatusCode_OK) {
-        return statusCode;
-    }
-
-    AidlFindRpcServerResult result;
-    ScopedAStatus status = mSessionService->findRpcServerByName(params, &result);
+    auto unitNameParameters = UnitNameParameters{
+            .sdvVmName = findRpcServerByNameParams->sdvVmName[0] == '\0'
+                    ? std::nullopt
+                    : std::make_optional(std::string(findRpcServerByNameParams->sdvVmName)),
+            .sdvPackageName = findRpcServerByNameParams->packageName,
+            .serviceBundleName = findRpcServerByNameParams->serviceBundleName,
+            .unitName = findRpcServerByNameParams->serviceUnitName,
+    };
+    std::vector<ServiceUnitDefinition> serviceUnitDefinitions;
+    ScopedAStatus status = mServiceDiscoveryAgent->listServiceUnitsByName(unitNameParameters,
+                                                                          &serviceUnitDefinitions);
     if (!status.isOk()) {
         return fillStatusIfFirstError(status, outStatus);
     }
 
-    const AidlSocketAddress& socketAddress = result.socketAddress;
-    socketAddress.host.copy(outSocketAddress->host, arraysize(outSocketAddress->host));
-    outSocketAddress->port = socketAddress.port;
+    if (serviceUnitDefinitions.empty()) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_NOT_FOUND, "No services found",
+                                      outStatus);
+    }
 
-    return createRpcCredentials(std::make_optional(result.subjectAlternativeName), result.vmName,
+    auto sid = serviceUnitDefinitions[0].identity.sid;
+    std::string subjectAlternativeName = fqinAsDns(serviceUnitDefinitions[0].identity.name);
+    std::string vmName = serviceUnitDefinitions[0].identity.name.sdvVmName;
+
+    std::string hostAndPort;
+    {
+        std::lock_guard guard(mRpcAgentMutex);
+        if (mRpcAgent == nullptr) {
+            return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "rpcAgent is null",
+                                          outStatus);
+        }
+        status = mRpcAgent->getAddressConnection(sid, findRpcServerByNameParams->serviceUnitName,
+                                                 &hostAndPort);
+    }
+    if (!status.isOk()) {
+        return fillStatusIfFirstError(status, outStatus);
+    }
+
+    ASDVGateway_StatusCode_t parseStatus =
+            parseHostAndPort(hostAndPort, outSocketAddress, outStatus);
+    if (parseStatus != ASDVGateway_StatusCode_OK) {
+        return parseStatus;
+    }
+
+    return createRpcCredentials(std::make_optional(subjectAlternativeName), vmName,
                                 outRpcCredentials, outStatus);
 }
 
@@ -1550,29 +1520,18 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::findRpcServerByNameWithFd(
         return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
                                       "outSocketFileDescriptor is null", outStatus);
     }
-    if (mSessionService == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "ISdvGatewaySession is null",
-                                      outStatus);
-    }
     ASDVGateway_StatusCode_t statusCode = hasRpcCredentialsAvailable(outStatus);
     if (statusCode != ASDVGateway_StatusCode_OK) {
         return statusCode;
     }
 
-    AidlFindRpcServerByNameParams params;
-    statusCode = fillAidlFindRpcServerByNameParams(findRpcServerByNameParams, &params, outStatus);
-    if (statusCode != ASDVGateway_StatusCode_OK) {
-        return statusCode;
-    }
-
-    auto unitNameParameters = aidl::google::sdv::service_discovery::discovery::UnitNameParameters{
+    auto unitNameParameters = UnitNameParameters{
             .sdvVmName = std::nullopt,
-            .sdvPackageName = params.packageName,
-            .serviceBundleName = params.serviceBundleName,
-            .unitName = params.serviceUnitName,
+            .sdvPackageName = findRpcServerByNameParams->packageName,
+            .serviceBundleName = findRpcServerByNameParams->serviceBundleName,
+            .unitName = findRpcServerByNameParams->serviceUnitName,
     };
-    std::vector<aidl::google::sdv::service_discovery::discovery::ServiceUnitDefinition>
-            serviceUnitDefinitions;
+    std::vector<ServiceUnitDefinition> serviceUnitDefinitions;
     ScopedAStatus status = mServiceDiscoveryAgent->listServiceUnitsByName(unitNameParameters,
                                                                           &serviceUnitDefinitions);
     if (!status.isOk()) {
@@ -1587,18 +1546,16 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::findRpcServerByNameWithFd(
     std::string subjectAlternativeName = fqinAsDns(serviceUnitDefinitions[0].identity.name);
     std::string vmName = serviceUnitDefinitions[0].identity.name.sdvVmName;
 
-    std::shared_ptr<aidl::google::sdv::rpc::IRpcAgent> rpcAgent;
-    statusCode = waitForRpcAgent(rpcAgent, outStatus);
-    if (statusCode != ASDVGateway_StatusCode_OK) {
-        return statusCode;
-    }
-    if (rpcAgent == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "rpcAgent is null",
-                                      outStatus);
-    }
-
     ::ndk::ScopedFileDescriptor socketFileDescriptor;
-    status = rpcAgent->getFdConnection(sid, params.serviceUnitName, &socketFileDescriptor);
+    {
+        std::lock_guard guard(mRpcAgentMutex);
+        if (mRpcAgent == nullptr) {
+            return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "rpcAgent is null",
+                                          outStatus);
+        }
+        status = mRpcAgent->getFdConnection(sid, findRpcServerByNameParams->serviceUnitName,
+                                            &socketFileDescriptor);
+    }
     if (!status.isOk()) {
         return fillStatusIfFirstError(status, outStatus);
     }
@@ -1625,17 +1582,51 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::registerRpcServer(
         return statusCode;
     }
 
-    AidlRegisterRpcServerParams params;
-    statusCode = fillAidlRegisterRpcServerParams(registerRpcServerParams, &params, outStatus);
-    if (statusCode != ASDVGateway_StatusCode_OK) {
-        return statusCode;
+    ApplicationMetadata
+            appMetadata(ApplicationMetadata::TypedMetadata{ServerUnitMetadata{static_cast<int32_t>(
+                                registerRpcServerParams->serverUnitMetadata.version)}},
+                        convertApplicationMetadataToVector(
+                                registerRpcServerParams->applicationMetadata));
+
+    RegistrationToken registrationToken;
+    ScopedAStatus status;
+    {
+        std::lock_guard guard(mServiceRegistrationAgentMutex);
+        if (mServiceRegistrationAgent == nullptr) {
+            return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
+                                          "serviceRegistrationAgent is null", outStatus);
+        }
+        UnitType aidlUnitType;
+        ASDVGateway_StatusCode_t unitTypeStatus =
+                fillAidlUnitType(&registerRpcServerParams->unitType, &aidlUnitType, outStatus);
+        if (unitTypeStatus != ASDVGateway_StatusCode_OK) {
+            return unitTypeStatus;
+        }
+
+        status = mServiceRegistrationAgent
+                         ->registerServiceUnit(registerRpcServerParams->serviceUnitName,
+                                               aidlUnitType, AccessControl{}, appMetadata,
+                                               &registrationToken);
     }
-    if (mSessionService == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "ISdvGatewaySession is null",
-                                      outStatus);
+
+    if (!status.isOk()) {
+        return fillStatusIfFirstError(status, outStatus);
     }
-    ScopedAStatus status = mSessionService->registerRpcServer(params);
-    return fillStatusIfFirstError(status, outStatus);
+
+    {
+        std::lock_guard guard(mRpcAgentMutex);
+        if (mRpcAgent == nullptr) {
+            return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "rpcAgent is null",
+                                          outStatus);
+        }
+        status = mRpcAgent->registerServerPort(registrationToken,
+                                               registerRpcServerParams->listeningPort);
+    }
+    if (!status.isOk()) {
+        return fillStatusIfFirstError(status, outStatus);
+    }
+
+    return ASDVGateway_StatusCode_OK;
 }
 
 ASDVGateway_StatusCode_t SdvGatewayClientImpl::registerRpcServerWithFd(
@@ -1650,53 +1641,37 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::registerRpcServerWithFd(
                                       "outFileDescriptor is null", outStatus);
     }
 
-    AidlRegisterRpcServerParams params;
-    ASDVGateway_StatusCode_t statusCode =
-            fillAidlRegisterRpcServerParams(registerRpcServerParams, &params, outStatus);
-    if (statusCode != ASDVGateway_StatusCode_OK) {
-        return statusCode;
-    }
-    if (mSessionService == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "ISdvGatewaySession is null",
-                                      outStatus);
-    }
-
-    std::shared_ptr<IServiceRegistrationAgent> serviceRegistrationAgent;
-    {
-        std::lock_guard guard(mServiceRegistrationAgentMutex);
-        serviceRegistrationAgent = mServiceRegistrationAgent;
-        if (serviceRegistrationAgent == nullptr) {
-            return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
-                                          "serviceRegistrationAgent is null", outStatus);
-        }
-    }
-
-    std::shared_ptr<aidl::google::sdv::rpc::IRpcAgent> rpcAgent;
-    statusCode = waitForRpcAgent(rpcAgent, outStatus);
-    if (statusCode != ASDVGateway_StatusCode_OK) {
-        return statusCode;
-    }
-
-    std::vector<uint8_t> clonedValueHolder(params.serverUnitMetadata.valueHolder.begin(),
-                                           params.serverUnitMetadata.valueHolder.end());
     ApplicationMetadata
             appMetadata(ApplicationMetadata::
                                 TypedMetadata{aidl::google::sdv::service_discovery::common::
                                                       metadata::ServerUnitMetadata{
-                                                              params.serverUnitMetadata.version}},
-                        clonedValueHolder);
+                                                              static_cast<int32_t>(
+                                                                      registerRpcServerParams
+                                                                              ->serverUnitMetadata
+                                                                              .version)}},
+                        convertApplicationMetadataToVector(
+                                registerRpcServerParams->applicationMetadata));
 
     RegistrationToken registrationToken;
-    const auto serviceMgrResult =
-            serviceRegistrationAgent
-                    ->registerServiceUnit(params.serviceUnitName,
-                                          UnitType{
-                                                  .sdvPackageName = params.unitType.sdvPackageName,
-                                                  .serviceBundleName =
-                                                          params.unitType.serviceBundleName,
-                                                  .typeName = params.unitType.typeName,
-                                          },
-                                          AccessControl{}, appMetadata, &registrationToken);
+    ScopedAStatus serviceMgrResult;
+    {
+        std::lock_guard guard(mServiceRegistrationAgentMutex);
+        if (mServiceRegistrationAgent == nullptr) {
+            return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                          "serviceRegistrationAgent is null", outStatus);
+        }
+        UnitType aidlUnitType;
+        ASDVGateway_StatusCode_t unitTypeStatus =
+                fillAidlUnitType(&registerRpcServerParams->unitType, &aidlUnitType, outStatus);
+        if (unitTypeStatus != ASDVGateway_StatusCode_OK) {
+            return unitTypeStatus;
+        }
+
+        serviceMgrResult = mServiceRegistrationAgent
+                                   ->registerServiceUnit(registerRpcServerParams->serviceUnitName,
+                                                         aidlUnitType, AccessControl{}, appMetadata,
+                                                         &registrationToken);
+    }
 
     if (!serviceMgrResult.isOk()) {
         return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
@@ -1706,7 +1681,15 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::registerRpcServerWithFd(
     }
     // Register listening port of server with RpcAgent.
     ::ndk::ScopedFileDescriptor fileDescriptor;
-    const auto status = rpcAgent->registerServer(registrationToken, &fileDescriptor);
+    ScopedAStatus status;
+    {
+        std::lock_guard guard(mRpcAgentMutex);
+        if (mRpcAgent == nullptr) {
+            return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "rpcAgent is null",
+                                          outStatus);
+        }
+        status = mRpcAgent->registerServer(registrationToken, &fileDescriptor);
+    }
     if (!status.isOk()) {
         return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
                                       "RpcAgent.registerServer failed", outStatus);
@@ -1733,7 +1716,15 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::unregisterRpcServer(
         return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
                                       "serviceUnitName is empty", outStatus);
     }
-    ScopedAStatus status = mSessionService->unregisterRpcServer(serviceName);
+    ScopedAStatus status;
+    {
+        std::lock_guard guard(mServiceRegistrationAgentMutex);
+        if (mServiceRegistrationAgent == nullptr) {
+            return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
+                                          "serviceRegistrationAgent is null", outStatus);
+        }
+        status = mServiceRegistrationAgent->unregisterServiceUnit(serviceName);
+    }
     return fillStatusIfFirstError(status, outStatus);
 }
 
@@ -1855,14 +1846,6 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::subscribeToPublicationByName(
                                       "outPublicationMetadata is null", outStatus);
     }
 
-    AidlSubscribeToPublicationByNameParams params;
-    ASDVGateway_StatusCode_t statusCode =
-            fillAidlSubscribeToPublicationByNameParams(subscribeToPublicationByNameParams, &params,
-                                                       outStatus);
-    if (statusCode != ASDVGateway_StatusCode_OK) {
-        return statusCode;
-    }
-
     auto listener = ndk::SharedRefBase::make<ServiceUnitFetchListenerImpl>();
     {
         std::lock_guard guard(mServiceDiscoveryAgentMutex);
@@ -1870,16 +1853,15 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::subscribeToPublicationByName(
             return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
                                           "serviceDiscoveryAgent is null", outStatus);
         }
-        auto fetchStatus = mServiceDiscoveryAgent->fetchServiceUnitsByName(
-                UnitNameParameters{
-                        .sdvVmName = params.sdvVmName.empty()
-                                ? std::nullopt
-                                : std::make_optional(params.sdvVmName),
-                        .sdvPackageName = params.sdvPackageName,
-                        .serviceBundleName = params.serviceBundleName,
-                        .unitName = params.serviceUnitName,
-                },
-                listener);
+        UnitNameParameters unitNameParameters;
+        ASDVGateway_StatusCode_t unitNameStatus =
+                fillAidlUnitNameParameters(subscribeToPublicationByNameParams, &unitNameParameters,
+                                           outStatus);
+        if (unitNameStatus != ASDVGateway_StatusCode_OK) {
+            return unitNameStatus;
+        }
+        auto fetchStatus =
+                mServiceDiscoveryAgent->fetchServiceUnitsByName(unitNameParameters, listener);
         if (!fetchStatus.isOk()) {
             return fillStatusIfFirstError(fetchStatus, outStatus);
         }
@@ -1889,11 +1871,16 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::subscribeToPublicationByName(
 
     if (serviceUnitDefinitions.empty()) {
         return fillStatusIfFirstError(ASDVGateway_StatusCode_NOT_FOUND,
-                                      "No services found for " + params.serviceUnitName, outStatus);
+                                      "No services found for " +
+                                              std::string(subscribeToPublicationByNameParams
+                                                                  ->serviceUnitName),
+                                      outStatus);
     }
     if (serviceUnitDefinitions.size() > 1) {
         return fillStatusIfFirstError(ASDVGateway_StatusCode_NOT_FOUND,
-                                      "Multiple services found for " + params.serviceUnitName,
+                                      "Multiple services found for " +
+                                              std::string(subscribeToPublicationByNameParams
+                                                                  ->serviceUnitName),
                                       outStatus);
     }
     auto& serviceUnitDefinition = serviceUnitDefinitions[0];
@@ -1908,7 +1895,7 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::subscribeToPublicationByName(
     ScopedAStatus status = dataTunnelAgent->SubscribeToPublication(
             UnitIdentifier{
                     .service_identity = serviceUnitDefinition.identity,
-                    .unit_name = params.serviceUnitName,
+                    .unit_name = subscribeToPublicationByNameParams->serviceUnitName,
             },
             &publication);
     if (!status.isOk()) {

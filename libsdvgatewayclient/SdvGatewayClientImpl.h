@@ -17,17 +17,17 @@
 #pragma once
 
 #include "AuthoritiesListenerImpl.h"
-#include "TlsCert.h"
 #include "libsdvgatewayclient.h"
 
 #include <aidl/google/sdv/authz/IAuthzService.h>
+#include <aidl/google/sdv/ca/ICertificateAuthority.h>
 #include <aidl/google/sdv/data_tunnel/IAgentService.h>
-#include <aidl/google/sdv/gateway/ISdvGatewaySession.h>
-#include <aidl/google/sdv/gateway/SdvGatewayStatusCode.h>
+#include <aidl/google/sdv/identity/IIdentityAgent.h>
+#include <aidl/google/sdv/identity/ServiceFqin.h>
+#include <aidl/google/sdv/rpc/IRpcAgent.h>
 #include <aidl/google/sdv/service_discovery/discovery/IServiceDiscoveryAgent.h>
 #include <aidl/google/sdv/service_discovery/discovery/IServiceRegistrationAgent.h>
 
-#include <atomic>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -49,10 +49,6 @@ public:
 
     void setClientNotificationCallback(ASDVGateway_ClientNotificationCallback clientCallback,
                                        void* userData);
-
-    ASDVGateway_StatusCode_t initClient(
-            std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySession> sessionService,
-            ASDVGateway_Status_t* outStatus);
 
     ASDVGateway_StatusCode_t initComms(const ASDVGateway_InitCommsParams_t* initCommsParams,
                                        ASDVGateway_Status_t* outStatus);
@@ -182,10 +178,14 @@ private:
                                                            ASDVGateway_Status_t* outStatus);
 
     ASDVGateway_StatusCode_t hasRpcCredentialsAvailable(ASDVGateway_Status_t* outStatus);
-    void onSessionListenerEvent(
-            aidl::google::sdv::gateway::ISdvGatewaySessionListener::EventType eventType);
 
     void onAuthoritiesChanged(const std::string& authoritiesListPem);
+
+    ASDVGateway_StatusCode_t createIdentity(const aidl::google::sdv::identity::ServiceFqin& fqin,
+                                            ASDVGateway_Status_t* outStatus);
+
+    ASDVGateway_StatusCode_t buildRpcCredentialsConfig(bool isCaEnabled,
+                                                       ASDVGateway_Status_t* outStatus);
 
     ASDVGateway_StatusCode_t createRpcCredentials(
             std::optional<std::string> subjectAlternativeName, std::optional<std::string> vmName,
@@ -200,13 +200,17 @@ private:
 
     ndk::SpAIBinder mLinkToDeathToken;
     std::shared_ptr<AuthoritiesListenerImpl> mAuthoritiesListener;
-    std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySessionListener> mSessionListener;
 
+    std::shared_ptr<aidl::google::sdv::identity::IIdentityAgent> mIdentityAgent;
     std::shared_ptr<aidl::google::sdv::service_discovery::discovery::IServiceDiscoveryAgent>
             mServiceDiscoveryAgent;
     std::mutex mServiceDiscoveryAgentMutex;
     std::shared_ptr<aidl::google::sdv::authz::IAuthzService> mAuthzService;
     std::mutex mAuthzServiceMutex;
+    std::shared_ptr<aidl::google::sdv::ca::ICertificateAuthority> mCertificateAuthority;
+    std::mutex mCertificateAuthorityMutex;
+    std::shared_ptr<aidl::google::sdv::rpc::IRpcAgent> mRpcAgent;
+    std::mutex mRpcAgentMutex;
 
     std::optional<aidl::google::sdv::identity::ServiceIdentity> mOwnServiceIdentity;
     std::mutex mOwnServiceIdentityMutex;
@@ -218,9 +222,6 @@ private:
     std::mutex mRpcCredentialsConfigMutex;
     std::map<ASDVGateway_RpcCredentials_t*, std::unique_ptr<RpcCredentialsWrapper>> mRpcCredentials;
     std::mutex mRpcCredentialsMutex;
-
-    std::shared_ptr<aidl::google::sdv::gateway::ISdvGatewaySession> mSessionService;
-    std::mutex mSessionServiceMutex;
 
     ASDVGateway_ClientNotificationCallback mClientCallback = nullptr;
     void* mClientCallbackUserData = nullptr;
