@@ -71,9 +71,6 @@ int main(int /*argc*/, char** /*argv*/) {
                            std::istreambuf_iterator<char>());
     configFile.close();
 
-    // TODO: b/453984640 - Refactor android::sdv::dt::agent::StartService to start the thread pool
-    // outside of the library code. Must be kept in sync with
-    // system/software_defined_vehicle/core_services/data_tunnel/src/service.cpp
     ABinderProcess_setThreadPoolMaxThreadCount(1);
     ABinderProcess_startThreadPool();
 
