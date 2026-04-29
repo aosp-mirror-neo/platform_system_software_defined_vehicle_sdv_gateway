@@ -19,8 +19,6 @@ import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.FilterInputStream;
-import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -83,8 +81,20 @@ final class FdBasedSocket extends Socket {
     mPort = sCurrentPort.getAndIncrement();
     mSocketPFD = socketPFD;
     final var fileDescriptor = mSocketPFD.getFileDescriptor();
-    mInputStream = new FileInputStream(fileDescriptor);
-    mOutputStream = new FileOutputStream(fileDescriptor);
+    mInputStream =
+        new FileInputStream(fileDescriptor) {
+          @Override
+          public void close() throws IOException {
+            FdBasedSocket.this.close();
+          }
+        };
+    mOutputStream =
+        new FileOutputStream(fileDescriptor) {
+          @Override
+          public void close() throws IOException {
+            FdBasedSocket.this.close();
+          }
+        };
     mLogPrefix = "FdBasedSocket(fd=" + mSocketPFD.getFd() + ") ";
     logWithPrefix("constructor");
   }
@@ -133,12 +143,7 @@ final class FdBasedSocket extends Socket {
     if (mInputStream == null) {
       throw new IOException("Invalid InputStream because it was null!");
     }
-    return new FilterInputStream(mInputStream) {
-      @Override
-      public void close() throws IOException {
-        FdBasedSocket.this.close();
-      }
-    };
+    return mInputStream;
   }
 
   @Override
@@ -175,12 +180,7 @@ final class FdBasedSocket extends Socket {
     if (mOutputStream == null) {
       throw new IOException("Invalid OutputStream because it was null!");
     }
-    return new FilterOutputStream(mOutputStream) {
-      @Override
-      public void close() throws IOException {
-        FdBasedSocket.this.close();
-      }
-    };
+    return mOutputStream;
   }
 
   @Override
