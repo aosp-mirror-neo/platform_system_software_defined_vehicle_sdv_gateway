@@ -35,7 +35,15 @@ namespace android::sdv::gateway::client {
 // Copies a std::string to a char array.
 ASDVGateway_StatusCode_t copyStrToCStr(const std::string& srcValue, char* destCStr,
                                        size_t destCStrSize, ASDVGateway_Status_t* outStatus);
+// Copies a null-terminated C string to a std::string.
+// srcMaxSize is the size of the source buffer, including the null terminator.
+// Returns false if the string is not null-terminated within srcMaxSize bytes.
 bool copyCStrToStr(const char* srcCStr, size_t srcMaxSize, std::string& outValue);
+
+// Copies a null-terminated C string to a std::optional<std::string>.
+// srcMaxSize is the size of the source buffer, including the null terminator.
+// Returns false if the string is not null-terminated within srcMaxSize bytes.
+// If the string is empty, outValue will be set to std::nullopt.
 bool copyCStrToStr(const char* srcCStr, size_t srcMaxSize, std::optional<std::string>& outValue);
 
 // Fills the status struct with the an error code and error message, if the status is OK. We're not

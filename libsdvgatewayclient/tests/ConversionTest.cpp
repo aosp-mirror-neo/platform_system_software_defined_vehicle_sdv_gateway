@@ -15,6 +15,7 @@
  */
 
 #include "Conversion.h"
+#include "ConversionMacros.h"
 
 #include <gtest/gtest.h>
 
@@ -32,6 +33,13 @@ protected:
 
     std::string outStringValue;
 };
+
+TEST_F(CopyCStrToStrStringTest, FalseWhenSrcIsNull) {
+    bool result = copyCStrToStr(nullptr, 5, outStringValue);
+
+    ASSERT_FALSE(result);
+    ASSERT_EQ(outStringValue, "initial_value");
+}
 
 TEST_F(CopyCStrToStrStringTest, FalseWhenSrcLengthExceedsMaxSize) {
     const char* src = "hello";
@@ -53,9 +61,18 @@ TEST_F(CopyCStrToStrStringTest, FalseWhenSrcLengthExceedsZeroMaxSize) {
     ASSERT_EQ(outStringValue, "initial_value");
 }
 
-TEST_F(CopyCStrToStrStringTest, TrueWhenEmptyStringAndZeroMaxSize) {
+TEST_F(CopyCStrToStrStringTest, FalseWhenEmptyStringAndZeroMaxSize) {
     const char* src = "";
     size_t maxSize = 0;
+
+    bool result = copyCStrToStr(src, maxSize, outStringValue);
+
+    ASSERT_FALSE(result);
+}
+
+TEST_F(CopyCStrToStrStringTest, TrueWhenEmptyStringAndOneMaxSize) {
+    const char* src = "";
+    size_t maxSize = 1;
 
     bool result = copyCStrToStr(src, maxSize, outStringValue);
 
@@ -73,12 +90,39 @@ TEST_F(CopyCStrToStrStringTest, TrueWhenValidCopy) {
     ASSERT_EQ(outStringValue, "test_string");
 }
 
+TEST_F(CopyCStrToStrStringTest, FalseWhenNoNullTerminator) {
+    char errorBuffer[256];
+    ASDVGateway_Status_t status{};
+    status.statusCode = ASDVGateway_StatusCode_OK;
+    status.errorMessage = errorBuffer;
+    status.maxErrorMessageSize = sizeof(errorBuffer);
+
+    auto verifyFalseWhenNoNullTerminator = [&]() -> ASDVGateway_StatusCode_t {
+        char src[] = {'a', 'b', 'c'};
+        MY_CSTR_TO_STR(src, outStringValue, &status);
+        return ASDVGateway_StatusCode_OK;
+    };
+
+    ASDVGateway_StatusCode_t result = verifyFalseWhenNoNullTerminator();
+
+    ASSERT_EQ(result, ASDVGateway_StatusCode_INVALID_ARGUMENT);
+    ASSERT_STREQ(errorBuffer, "src too long");
+}
+
 class CopyCStrToStrOptionalStringTest : public ::testing::Test {
 protected:
     void SetUp() override { outOptionalValue = std::make_optional("initial_optional_value"); }
 
     std::optional<std::string> outOptionalValue;
 };
+
+TEST_F(CopyCStrToStrOptionalStringTest, FalseWhenSrcIsNullOptional) {
+    bool result = copyCStrToStr(nullptr, 5, outOptionalValue);
+
+    ASSERT_FALSE(result);
+    ASSERT_TRUE(outOptionalValue.has_value());
+    ASSERT_EQ(outOptionalValue, std::make_optional("initial_optional_value"));
+}
 
 TEST_F(CopyCStrToStrOptionalStringTest, FalseWhenSrcLengthExceedsMaxSizeOptional) {
     const char* src = "optional_test";
@@ -112,9 +156,18 @@ TEST_F(CopyCStrToStrOptionalStringTest, TrueWhenEmptyStringOptional) {
     ASSERT_FALSE(outOptionalValue.has_value());
 }
 
-TEST_F(CopyCStrToStrOptionalStringTest, TrueWhenEmptyStringAndZeroMaxSizeOptional) {
+TEST_F(CopyCStrToStrOptionalStringTest, FalseWhenEmptyStringAndZeroMaxSizeOptional) {
     const char* src = "";
     size_t maxSize = 0;
+
+    bool result = copyCStrToStr(src, maxSize, outOptionalValue);
+
+    ASSERT_FALSE(result);
+}
+
+TEST_F(CopyCStrToStrOptionalStringTest, TrueWhenEmptyStringAndOneMaxSizeOptional) {
+    const char* src = "";
+    size_t maxSize = 1;
 
     bool result = copyCStrToStr(src, maxSize, outOptionalValue);
 
@@ -131,6 +184,25 @@ TEST_F(CopyCStrToStrOptionalStringTest, TrueWhenValidCopyOptional) {
     ASSERT_TRUE(result);
     ASSERT_TRUE(outOptionalValue.has_value());
     ASSERT_EQ(outOptionalValue.value(), "another_string");
+}
+
+TEST_F(CopyCStrToStrOptionalStringTest, FalseWhenNoNullTerminatorOptional) {
+    char errorBuffer[256];
+    ASDVGateway_Status_t status{};
+    status.statusCode = ASDVGateway_StatusCode_OK;
+    status.errorMessage = errorBuffer;
+    status.maxErrorMessageSize = sizeof(errorBuffer);
+
+    auto verifyFalseWhenNoNullTerminatorOptional = [&]() -> ASDVGateway_StatusCode_t {
+        char src[] = {'a', 'b', 'c'};
+        MY_CSTR_TO_STR(src, outOptionalValue, &status);
+        return ASDVGateway_StatusCode_OK;
+    };
+
+    ASDVGateway_StatusCode_t result = verifyFalseWhenNoNullTerminatorOptional();
+
+    ASSERT_EQ(result, ASDVGateway_StatusCode_INVALID_ARGUMENT);
+    ASSERT_STREQ(errorBuffer, "src too long");
 }
 
 class CopyStrToCStrTest : public ::testing::Test {
