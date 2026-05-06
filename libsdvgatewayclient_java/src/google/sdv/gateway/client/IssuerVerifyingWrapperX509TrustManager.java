@@ -21,12 +21,15 @@ import java.util.Objects;
 import javax.net.ssl.X509TrustManager;
 import javax.security.auth.x500.X500Principal;
 
-final class IssuerVerifyingWrapperX509TrustManager implements X509TrustManager {
-  private final WrapperX509TrustManager mBaseTrustManager;
+/**
+ * @hide
+ */
+public final class IssuerVerifyingWrapperX509TrustManager implements X509TrustManager {
+  private final X509TrustManager mBaseTrustManager;
   private final String mExpectedIssuer;
 
   public IssuerVerifyingWrapperX509TrustManager(
-      WrapperX509TrustManager baseTrustManager, String expectedIssuer) {
+      X509TrustManager baseTrustManager, String expectedIssuer) {
     if (baseTrustManager == null) {
       throw new IllegalArgumentException("baseTrustManager cannot be null");
     }
@@ -41,21 +44,35 @@ final class IssuerVerifyingWrapperX509TrustManager implements X509TrustManager {
   public void checkClientTrusted(X509Certificate[] chain, String authType)
       throws CertificateException {
     mBaseTrustManager.checkClientTrusted(chain, authType);
+    checkNoIntermediateCerts(chain);
   }
 
   @Override
   public void checkServerTrusted(X509Certificate[] chain, String authType)
       throws CertificateException {
     mBaseTrustManager.checkServerTrusted(chain, authType);
-    if (chain.length < 1) {
-      throw new CertificateException("Certificate chain should be non-empty");
-    }
+    checkNoIntermediateCerts(chain);
     verifyCertIssuer(chain[0]);
   }
 
   @Override
   public X509Certificate[] getAcceptedIssuers() {
     return mBaseTrustManager.getAcceptedIssuers();
+  }
+
+  private void checkNoIntermediateCerts(X509Certificate[] chain) throws CertificateException {
+    if (chain == null || chain.length < 1) {
+      throw new CertificateException("Certificate chain should be non-empty");
+    }
+    if (chain.length > 2) {
+      throw new CertificateException("Intermediate certificates are not allowed in the chain");
+    }
+    if (chain.length == 2) {
+      X509Certificate lastCert = chain[1];
+      if (!lastCert.getSubjectX500Principal().equals(lastCert.getIssuerX500Principal())) {
+        throw new CertificateException("Intermediate certificates are not allowed in the chain");
+      }
+    }
   }
 
   private void verifyCertIssuer(X509Certificate certificate) throws CertificateException {
