@@ -1143,12 +1143,12 @@ TEST_F(SdvGatewayJniTest,
                 ASDVGateway_Client_subscribeToPublicationByName(_, _, _,
                                                                 /*notificationCallback*/ NotNull(),
                                                                 _, _, _))
-            .WillOnce([&, this](const ASDVGateway_Client*,
-                                const ASDVGateway_SubscribeToPublicationByNameParams_t*,
-                                const ASDVGateway_Subscriber_Options_t*,
-                                ASDVGateway_SubscriptionNotificationCallback callback, void*,
-                                ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
-                                ASDVGateway_Status_t*) {
+            .WillOnce([&](const ASDVGateway_Client*,
+                          const ASDVGateway_SubscribeToPublicationByNameParams_t*,
+                          const ASDVGateway_Subscriber_Options_t*,
+                          ASDVGateway_SubscriptionNotificationCallback callback, void*,
+                          ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
+                          ASDVGateway_Status_t*) {
                 capturedCallback = callback;
                 outPublicationMetadata->publicationId = kPublicationId;
                 outPublicationMetadata->messageSizeBytes = kMessageSizeBytes;
