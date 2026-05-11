@@ -41,27 +41,39 @@ using ndk::ScopedAStatus;
 }  // namespace
 
 bool copyCStrToStr(const char* srcCStr, size_t srcMaxSize, std::string& outValue) {
-    std::string value(srcCStr);
-    if (value.size() > srcMaxSize) {
+    if (srcCStr == nullptr) {
         return false;
-    } else {
-        outValue = value;
-        return true;
     }
+
+    size_t len = strnlen(srcCStr, srcMaxSize);
+    // If len == srcMaxSize, it means no null terminator was found within the first
+    // srcMaxSize bytes (buffer size). This indicates the string is either too long or
+    // not null-terminated within the buffer, so we return false to avoid buffer over-read.
+    if (len == srcMaxSize) {
+        return false;
+    }
+    outValue.assign(srcCStr, len);
+    return true;
 }
 
 bool copyCStrToStr(const char* srcCStr, size_t srcMaxSize, std::optional<std::string>& outValue) {
-    std::string value(srcCStr);
-    if (value.size() > srcMaxSize) {
+    if (srcCStr == nullptr) {
         return false;
-    } else {
-        if (value.empty()) {
-            outValue = std::nullopt;
-        } else {
-            outValue = std::make_optional(value);
-        }
-        return true;
     }
+
+    size_t len = strnlen(srcCStr, srcMaxSize);
+    // If len == srcMaxSize, it means no null terminator was found within the first
+    // srcMaxSize bytes (buffer size). This indicates the string is either too long or
+    // not null-terminated within the buffer, so we return false to avoid buffer over-read.
+    if (len == srcMaxSize) {
+        return false;
+    }
+    if (len == 0) {
+        outValue = std::nullopt;
+    } else {
+        outValue = std::make_optional(std::string(srcCStr, len));
+    }
+    return true;
 }
 
 ASDVGateway_StatusCode_t copyStrToCStr(const std::string& srcValue, char* destCStr,
