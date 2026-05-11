@@ -418,8 +418,8 @@ TEST_F(JNIConversionFunctionsTest, FillRegisterRpcServerParamsSucceedsWithUnderl
     ASSERT_STREQ(outValue.unitType.serviceBundleName, "server.bundle");
     ASSERT_STREQ(outValue.unitType.unitTypeName, "server.type");
     ASSERT_EQ(outValue.listeningPort, 9000);
-    ASSERT_EQ(outValue.serverUnitMetadata.version, 123);
-    ASSERT_EQ(outValue.applicationMetadata.valueHolderSizeBytes, 3);
+    ASSERT_EQ(outValue.serverUnitMetadata.version, 123u);
+    ASSERT_EQ(outValue.applicationMetadata.valueHolderSizeBytes, 3u);
     ASSERT_EQ(outValue.applicationMetadata.valueHolder, outValueHolder.data());
     ASSERT_EQ(outValueHolder, (std::vector<uint8_t>{0xAA, 0xBB, 0xCC}));
     ASSERT_EQ(outStatus.statusCode, ASDVGateway_StatusCode_OK);
@@ -499,11 +499,11 @@ TEST_F(JNIConversionFunctionsTest, FillCreatePublicationParamsSucceedsWithUnderl
     ASSERT_STREQ(outValue.unitType.sdvPackageName, "publisher.package");
     ASSERT_STREQ(outValue.unitType.serviceBundleName, "publisher.bundle");
     ASSERT_STREQ(outValue.unitType.unitTypeName, "publisher.type");
-    ASSERT_EQ(outValue.publisherUnitMetadata.version, 456);
-    ASSERT_EQ(outValue.publisherUnitMetadata.messageSizeBytes, 1024);
-    ASSERT_EQ(outValue.publisherUnitMetadata.messageCount, 50);
+    ASSERT_EQ(outValue.publisherUnitMetadata.version, 456u);
+    ASSERT_EQ(outValue.publisherUnitMetadata.messageSizeBytes, 1024u);
+    ASSERT_EQ(outValue.publisherUnitMetadata.messageCount, 50u);
     ASSERT_STREQ(outValue.publisherUnitMetadata.topicName, "i_love_topics");
-    ASSERT_EQ(outValue.applicationMetadata.valueHolderSizeBytes, 4);
+    ASSERT_EQ(outValue.applicationMetadata.valueHolderSizeBytes, 4u);
     ASSERT_EQ(outValue.applicationMetadata.valueHolder, outValueHolder.data());
     ASSERT_EQ(outValueHolder, (std::vector<uint8_t>{0xDE, 0xAD, 0xBE, 0xEF}));
     ASSERT_EQ(outStatus.statusCode, ASDVGateway_StatusCode_OK);
