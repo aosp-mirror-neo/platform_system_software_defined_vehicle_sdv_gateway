@@ -16,7 +16,7 @@
 
 mod identity_verifier;
 mod power;
-mod privileged_gateway_networking;
+mod power_state_dispatcher;
 
 use anyhow::{Context, Result};
 use binder::{BinderFeatures, Strong};
@@ -28,7 +28,7 @@ use tokio::sync::broadcast;
 
 use crate::identity_verifier::IdentityVerifier;
 use crate::power::run_power_state_reporter;
-use crate::privileged_gateway_networking::run_power_state_dispatcher;
+use crate::power_state_dispatcher::run_power_state_dispatcher;
 
 use google_sdv_identity_internal::aidl::google::sdv::identity::internal::IIdentityVerifier::{IIdentityVerifier, BpIdentityVerifier, BnIdentityVerifier};
 use google_sdv_packagemanagerproxy::aidl::google::sdv::packagemanagerproxy::IPackageManagerProxy::{IPackageManagerProxy, IPackageManagerProxyAsync, BpPackageManagerProxy};
