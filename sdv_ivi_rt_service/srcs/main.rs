@@ -17,11 +17,15 @@
 mod identity_verifier;
 mod power;
 mod power_state_dispatcher;
+mod privileged_gateway_networking;
 
 use anyhow::{Context, Result};
 use binder::{BinderFeatures, Strong};
 use binder_tokio::{Tokio, TokioRuntime};
 use log::{debug, error, info};
+use privileged_gateway_networking::{
+    register_privileged_gateway_networking, PrivilegedGatewayNetworking,
+};
 use std::sync::Arc;
 use tokio::runtime::Runtime;
 use tokio::sync::broadcast;
@@ -81,14 +85,18 @@ fn run() -> Result<()> {
     // Capacity is 16, which should be more than enough to buffer state changes if a
     // consumer is slow.
     let (power_state_tx, power_state_rx) = broadcast::channel(16);
+    let networking_impl = PrivilegedGatewayNetworking::new();
 
     tokio_runtime.spawn(run_power_state_reporter(tokio_runtime.clone(), power_state_tx));
-    tokio_runtime.spawn(run_power_state_dispatcher(power_state_rx));
+    tokio_runtime.spawn(run_power_state_dispatcher(power_state_rx, networking_impl.clone()));
 
     let package_manager_proxy = wait_for_package_manager_service();
     info!("Connected to PackageManagerProxy");
     register_identity_verifier(&tokio_runtime, package_manager_proxy)?;
     info!("IIdentityVerifier running...");
+
+    register_privileged_gateway_networking(&tokio_runtime, networking_impl)?;
+    info!("IPrivilegedGatewayNetworking running...");
 
     // Avoid the process from exiting by having the main thread also running binder tasks.
     binder::ProcessState::join_thread_pool();

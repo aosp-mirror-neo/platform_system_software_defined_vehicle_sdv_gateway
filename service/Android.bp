@@ -100,6 +100,24 @@ cc_library_static {
 cc_test {
     name: "sdv_ivi_core_services_unit_gateway_test",
     defaults: ["sdv_gateway_defaults"],
+    // These libraries are needed at runtime by the test, but they may not be
+    // present on the system image if sdv_gateway is disabled/removed. Adding
+    // them to data ensures atest pushes them to the device.
+    data: [
+        ":google.sdv.authz-V2-ndk",
+        ":google.sdv.ca-V1-ndk",
+        ":google.sdv.data_tunnel-V2-ndk",
+        ":google.sdv.gateway-V3-ndk",
+        ":google.sdv.identity-V2-ndk",
+        ":google.sdv.packagemanagerproxy-V1-ndk",
+        ":google.sdv.privileged.gatewaynetworking-V2-ndk",
+        ":google.sdv.privileged.identity-V2-ndk",
+        ":google.sdv.privileged.service_discovery-V2-ndk",
+        ":google.sdv.rpc-V2-ndk",
+        ":google.sdv.service_discovery.common-V2-ndk",
+        ":google.sdv.service_discovery.discovery-V2-ndk",
+        ":google.sdv.vpm-V1-ndk",
+    ],
     srcs: [
         "cpp/tests/PrivilegedGatewayNetworkingTest.cpp",
         "cpp/tests/SdvGatewayConfigTest.cpp",

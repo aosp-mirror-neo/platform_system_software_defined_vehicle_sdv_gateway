@@ -12,51 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use binder::Strong;
-use binder_tokio::Tokio;
-use google_sdv_privileged_gatewaynetworking::aidl::google::sdv::privileged::gatewaynetworking::CarPowerState::{
-  CarPowerState as GatewayCarPowerState,
-};
-use google_sdv_privileged_gatewaynetworking::aidl::google::sdv::privileged::gatewaynetworking::IPrivilegedGatewayNetworking::{
-  BpPrivilegedGatewayNetworking, IPrivilegedGatewayNetworking, IPrivilegedGatewayNetworkingAsync,
-};
 use android_frameworks_automotive_power::aidl::android::frameworks::automotive::power::CarPowerState::CarPowerState;
+use google_sdv_privileged_gatewaynetworking::aidl::google::sdv::privileged::gatewaynetworking::CarPowerState::CarPowerState as GatewayCarPowerState;
 use log::{debug, error, info, warn};
-use tokio::{
-    sync::broadcast::{Receiver, error::RecvError},
-    time::{sleep, Duration},
-};
-
-const WAIT_FOR_INTERFACE_RETRY_DELAY: Duration = Duration::from_secs(5);
-const RECEIVE_DISPATCH_FAILED_COOLDOWN_DELAY: Duration = Duration::from_secs(1);
-
-fn get_gateway_networking_service_name() -> String {
-    <BpPrivilegedGatewayNetworking as IPrivilegedGatewayNetworking>::get_descriptor().to_owned()
-        + "/default"
-}
-
-async fn wait_for_gateway_networking_service(
-) -> Strong<dyn IPrivilegedGatewayNetworkingAsync<Tokio>> {
-    let gateway_networking_service_name = get_gateway_networking_service_name();
-    loop {
-        debug!("Waiting for gateway networking service...");
-        let result =
-            binder_tokio::wait_for_interface::<dyn IPrivilegedGatewayNetworkingAsync<Tokio>>(
-                &gateway_networking_service_name,
-            )
-            .await;
-        match result {
-            Ok(service) => {
-                debug!("Connected to {gateway_networking_service_name}");
-                return service;
-            }
-            Err(code) => {
-                error!("Failed to connect to {gateway_networking_service_name}: {code}");
-            }
-        }
-        sleep(WAIT_FOR_INTERFACE_RETRY_DELAY).await;
-    }
-}
+use tokio::sync::broadcast::{Receiver, error::RecvError};
 
 fn convert_to_gateway_car_power_state(
     car_power_state: CarPowerState,
@@ -82,9 +41,11 @@ fn convert_to_gateway_car_power_state(
     }
 }
 
+use crate::privileged_gateway_networking::PrivilegedGatewayNetworking;
+
 async fn receive_and_dispatch_power_state_changes(
     receiver: &mut Receiver<CarPowerState>,
-    service: Strong<dyn IPrivilegedGatewayNetworkingAsync<Tokio>>,
+    networking_impl: PrivilegedGatewayNetworking,
 ) {
     loop {
         match receiver.recv().await {
@@ -97,15 +58,8 @@ async fn receive_and_dispatch_power_state_changes(
                     continue;
                 }
                 let gateway_car_power_state = gateway_car_power_state_or_none.unwrap();
-                match service.onCarPowerStateChanged(gateway_car_power_state).await {
-                    Ok(()) => {
-                        debug!("onCarPowerStateChanged({gateway_car_power_state:?})");
-                    }
-                    Err(code) => {
-                        warn!("onCarPowerStateChanged({gateway_car_power_state:?}) failed with err: {code}");
-                        break;
-                    }
-                }
+                networking_impl.update_state(gateway_car_power_state).await;
+                debug!("Updated state to {gateway_car_power_state:?}");
             }
             Err(RecvError::Closed) => {
                 error!("Failed to receive from closed car power state channel");
@@ -118,16 +72,11 @@ async fn receive_and_dispatch_power_state_changes(
 }
 
 /// Listens to power state reports received from the given channel and forwards them to the
-/// IPrivilegedGatewayNetworking AIDL service. This function will continuously try to connect
-/// to the IPrivilegedGatewayNetworking AIDL service if the connection drops.
-pub async fn run_power_state_dispatcher(mut receiver: Receiver<CarPowerState>) {
-    info!("Starting power state dispatcher to gateway...");
-    loop {
-        let service = wait_for_gateway_networking_service().await;
-        receive_and_dispatch_power_state_changes(&mut receiver, service).await;
-        debug!(
-            "Retrying receive/dispatch after a {RECEIVE_DISPATCH_FAILED_COOLDOWN_DELAY:?} delay..."
-        );
-        sleep(RECEIVE_DISPATCH_FAILED_COOLDOWN_DELAY).await;
-    }
+/// local IPrivilegedGatewayNetworking implementation.
+pub async fn run_power_state_dispatcher(
+    mut receiver: Receiver<CarPowerState>,
+    networking_impl: PrivilegedGatewayNetworking,
+) {
+    info!("Starting power state dispatcher to local implementation...");
+    receive_and_dispatch_power_state_changes(&mut receiver, networking_impl).await;
 }

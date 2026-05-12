@@ -54,6 +54,10 @@ cc_defaults {
         "libutils",
         "google.sdv.gateway-V3-ndk",
     ],
+    // This library is needed at runtime by the test, but it may not be present
+    // on the system image if sdv_gateway is disabled/removed. Adding it to data
+    // ensures atest pushes it to the device.
+    data: [":google.sdv.gateway-V3-ndk"],
 }
 
 cc_test {
@@ -93,6 +97,10 @@ cc_defaults {
     shared_libs: [
         "google.sdv.gateway-V3-ndk",
     ],
+    // This library is needed at runtime by the tests, but it may not be present
+    // on the system image if sdv_gateway is disabled/removed. Adding it to data
+    // ensures atest pushes it to the device.
+    data: [":google.sdv.gateway-V3-ndk"],
     static_libs: [
         "libsdvgatewayclient",
     ],
