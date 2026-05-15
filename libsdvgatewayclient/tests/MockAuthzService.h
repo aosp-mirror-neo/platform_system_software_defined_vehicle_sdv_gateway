@@ -16,13 +16,16 @@
 
 #pragma once
 
-#include <aidl/google/sdv/authz/IAuthzService.h>
+#include <aidl/google/sdv/authz/BnAuthzService.h>
 #include <gmock/gmock.h>
+#include <utils/RefBase.h>
 
-namespace android::sdv::gateway::client {
+namespace android::sdv::gateway {
 namespace test {
 
-class MockAuthzService : public aidl::google::sdv::authz::IAuthzService {
+class MockAuthzService :
+      public aidl::google::sdv::authz::BnAuthzService,
+      public virtual android::RefBase {
 public:
     MockAuthzService() = default;
     virtual ~MockAuthzService() = default;
@@ -32,14 +35,7 @@ public:
                  const aidl::google::sdv::identity::ServiceFqin& object,
                  const std::string& objectServiceUnitName, bool* _aidl_return),
                 (override));
-
-    MOCK_METHOD(ndk::ScopedAStatus, getInterfaceVersion, (int32_t* _aidl_return), (override));
-    MOCK_METHOD(ndk::ScopedAStatus, getInterfaceHash, (std::string * _aidl_return), (override));
-
-protected:
-    MOCK_METHOD(ndk::SpAIBinder, asBinder, (), (override));
-    MOCK_METHOD(bool, isRemote, (), (override));
 };
 
 }  // namespace test
-}  // namespace android::sdv::gateway::client
+}  // namespace android::sdv::gateway

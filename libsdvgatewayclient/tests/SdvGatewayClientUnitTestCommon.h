@@ -16,6 +16,13 @@
 
 #pragma once
 
+#include "MockAuthzService.h"
+#include "MockCertificateAuthority.h"
+#include "MockDataTunnelAgentService.h"
+#include "MockIdentityAgent.h"
+#include "MockRpcAgent.h"
+#include "MockServiceDiscoveryAgent.h"
+#include "MockServiceRegistrationAgent.h"
 #include "SdvGatewayClientDiscoveryImpl.h"
 #include "SdvGatewayClientImpl.h"
 #include "StatusWithErrorMsg.h"
@@ -25,13 +32,6 @@
 #include <fmq/AidlMessageQueue.h>
 #include <gtest/gtest.h>
 
-#include <MockAuthzService.h>
-#include <MockCertificateAuthority.h>
-#include <MockDataTunnelAgentService.h>
-#include <MockIdentityAgent.h>
-#include <MockRpcAgent.h>
-#include <MockServiceDiscoveryAgent.h>
-#include <MockServiceRegistrationAgent.h>
 #include <libsdv_dt_core.h>
 
 #include <chrono>
@@ -127,7 +127,8 @@ protected:
             mServiceRegistrationAgent;
     std::shared_ptr<::android::sdv::gateway::test::MockIdentityAgent> mIdentityAgent;
     std::shared_ptr<::android::sdv::gateway::test::MockRpcAgent> mRpcAgent;
-    std::shared_ptr<::android::sdv::gateway::test::MockCertificateAuthority> mCertificateAuthority;
+    std::shared_ptr<::android::sdv::gateway::client::test::CertificateAuthority>
+            mCertificateAuthority;
 
     // std::unique_ptr<SdvGatewayClientImpl> mClient;
     ASDVGateway_Client* mClient{nullptr};

@@ -46,7 +46,6 @@ cc_defaults {
         "libfakeservicemanager",
         "libgmock",
         "libsdvgatewayclient",
-        "sdv_comm_stack_mock_headers",
     ],
     shared_libs: [
         "libgrpc++",

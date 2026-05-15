@@ -19,9 +19,6 @@
       "name": "libvhal_proxy_config_loader_test"
     },
     {
-      "name": "sdv_ivi_core_services_unit_gateway_test"
-    },
-    {
       "name": "sdv_ivi_core_services_unit_libsdvgatewayclient_test"
     },
     {

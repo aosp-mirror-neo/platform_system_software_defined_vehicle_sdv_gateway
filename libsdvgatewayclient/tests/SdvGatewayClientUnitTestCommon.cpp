@@ -113,7 +113,7 @@ void SdvGatewayInitClientAndCommsTestBase::SetUp() {
     mIdentityAgent = ndk::SharedRefBase::make<::android::sdv::gateway::test::MockIdentityAgent>();
     mRpcAgent = ndk::SharedRefBase::make<::android::sdv::gateway::test::MockRpcAgent>();
     mCertificateAuthority =
-            ndk::SharedRefBase::make<::android::sdv::gateway::test::MockCertificateAuthority>();
+            ndk::SharedRefBase::make<::android::sdv::gateway::client::test::CertificateAuthority>();
 
     ON_CALL(*mCertificateAuthority, removeAuthoritiesListener(_))
             .WillByDefault([](const std::shared_ptr<aidl::google::sdv::ca::IAuthoritiesListener>&) {
