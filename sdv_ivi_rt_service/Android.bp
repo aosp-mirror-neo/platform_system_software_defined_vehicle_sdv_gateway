@@ -78,3 +78,30 @@ rust_test {
         "libmockall",
     ],
 }
+
+rust_test {
+    name: "sdv_privileged_networking_integration_test",
+    srcs: ["srcs/tests/privileged_gateway_networking_test.rs"],
+    defaults: [
+        "sdv_ivi_rt@rust_defaults",
+    ],
+    rustlibs: [
+        "libanyhow",
+        "libbinder_rs",
+        "libbinder_tokio_rs",
+        "liblog_rust",
+        "liblogger",
+        "libtokio",
+    ],
+    proc_macros: [
+        "libasync_trait",
+    ],
+    test_suites: [
+        "automotive-sdv-tests",
+    ],
+    test_options: {
+        unit_test: false,
+    },
+    system_ext_specific: true,
+    require_root: true,
+}

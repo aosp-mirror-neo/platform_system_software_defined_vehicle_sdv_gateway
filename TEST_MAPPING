@@ -55,6 +55,9 @@
   ],
   "sdv_ivi_integration_tests_presubmit": [
     {
+      "name": "sdv_privileged_networking_integration_test"
+    },
+    {
       "name": "sdv_mt_core_services_integration_authz_enforcement_flag_default_test"
     },
     {
