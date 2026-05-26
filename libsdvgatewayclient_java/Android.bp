@@ -54,7 +54,6 @@ java_library {
         "src/google/sdv/gateway/client/PublisherAdapter.java",
         "src/google/sdv/gateway/client/RpcChannelDescriptor.java",
         "src/google/sdv/gateway/client/RpcChannels.java",
-        "src/google/sdv/gateway/client/RpcChannels.java",
         "src/google/sdv/gateway/client/SdvComms.java",
         "src/google/sdv/gateway/client/SdvGatewayClient.java",
         "src/google/sdv/gateway/client/SdvGatewayClientAdapter.java",
