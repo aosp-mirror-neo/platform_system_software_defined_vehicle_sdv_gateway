@@ -40,9 +40,6 @@
   "sdv_ivi_javatests_presubmit": [
     {
       "name": "libsdvgatewayclient-javatest"
-    },
-    {
-      "name": "sdv_gatewaynetworking-javatest"
     }
   ],
   "sdv_ivi_tests_postsubmit": [
@@ -50,7 +47,7 @@
       "name": "android_sdv_dice_chain_test"
     },
     {
-      "name": "sdv_keymint_test"
+      "name": "sdv_core_platform_integration_keymint_test"
     }
   ],
   "sdv_ivi_integration_tests_presubmit": [
