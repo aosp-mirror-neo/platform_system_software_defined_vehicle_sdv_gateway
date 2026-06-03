@@ -20,7 +20,6 @@ package {
 
 cc_test {
     name: "libvhal_proxy_config_loader_test",
-    cpp_std: "c++2b",
     vendor: true,
     srcs: [
         "vhal_proxy_config_loader_unit_test.cpp",
