@@ -119,6 +119,9 @@ java_defaults {
     },
     libs: [
         "androidx.annotation_annotation",
+
+        // Needed for android.annotation.Hide
+        "framework-annotations-lib",
     ],
     dex_preopt: {
         enabled: false,

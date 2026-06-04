@@ -15,6 +15,8 @@
  */
 package google.sdv.gateway.client;
 
+import android.annotation.Hide;
+
 import androidx.annotation.IntDef;
 
 import java.lang.annotation.Retention;
@@ -23,7 +25,7 @@ import java.lang.annotation.RetentionPolicy;
 /** Listener for receiving notifications about channel availability */
 public interface ChannelAvailabilityListener {
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({AVAILABLE, UNAVAILABLE})
     @interface ChannelAvailabilityEvent {}

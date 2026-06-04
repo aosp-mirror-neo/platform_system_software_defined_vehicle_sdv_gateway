@@ -15,15 +15,15 @@
  */
 package google.sdv.gateway.client;
 
+import android.annotation.Hide;
+
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.Objects;
 import javax.net.ssl.X509TrustManager;
 import javax.security.auth.x500.X500Principal;
 
-/**
- * @hide
- */
+@Hide
 public final class IssuerVerifyingWrapperX509TrustManager implements X509TrustManager {
   private final X509TrustManager mBaseTrustManager;
   private final String mExpectedIssuer;
