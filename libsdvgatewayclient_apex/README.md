@@ -44,7 +44,7 @@ from `sdv_ivi_cf`) can be used as well.
 The output is located in the paths:
 
 ```bash
-$OUT_DIR/soong/.intermediates/system/software_defined_vehicle/core_services/sdv_gateway/libsdvgatewayclient_java/libsdvgatewayclient-java/android_common/javac/libsdvgatewayclient-java.jar
+$OUT_DIR/soong/.intermediates/system/software_defined_vehicle/sdv_gateway/libsdvgatewayclient_java/libsdvgatewayclient-java/android_common/javac/libsdvgatewayclient-java.jar
 $OUT_DIR/target/product/sdv_ivi_cf/obj/JAVA_LIBRARIES/libsdvgatewayclient-java-sdk.stubs_intermediates/javalib.jar
 ```
 
