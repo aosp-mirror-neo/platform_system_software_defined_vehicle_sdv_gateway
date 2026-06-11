@@ -40,7 +40,6 @@ cc_defaults {
         "google.sdv.rpc-V2-ndk",
         "google.sdv.service_discovery.common-V2-ndk",
         "google.sdv.service_discovery.discovery-V2-ndk",
-        "libandroid_net",
         "libbase",
         "libbinder_ndk",
         "libcrypto",
