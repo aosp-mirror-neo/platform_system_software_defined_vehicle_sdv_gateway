@@ -58,7 +58,6 @@ rust_binary {
     defaults: [
         "sdv_ivi_rt_binary_defaults",
     ],
-    system_ext_specific: true,
     vendor_available: true,
     min_sdk_version: "36",
     apex_available: [
@@ -102,6 +101,5 @@ rust_test {
     test_options: {
         unit_test: false,
     },
-    system_ext_specific: true,
     require_root: true,
 }
