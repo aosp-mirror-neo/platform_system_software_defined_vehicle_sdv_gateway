@@ -22,5 +22,5 @@ public interface ClientNotificationListener {
    *
    * @param notificationType the type of notification
    */
-  public void onClientNotification(ClientNotificationType notificationType);
+  void onClientNotification(ClientNotificationType notificationType);
 }

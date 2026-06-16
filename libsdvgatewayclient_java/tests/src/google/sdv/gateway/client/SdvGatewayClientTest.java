@@ -16,17 +16,26 @@
 package google.sdv.gateway.client;
 
 import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertThrows;
 
 import androidx.test.runner.AndroidJUnit4;
+
 import com.android.sdv.sdvgrpclibrary.SunroofGrpc;
 import com.android.sdv.sdvgrpclibrary.SunroofState;
 import com.android.sdv.sdvgrpclibrary.SunroofStateResponse;
 import com.android.sdv.test.grpclibrary.TestRequest;
 import com.android.sdv.test.grpclibrary.TestResponse;
 import com.android.sdv.test.grpclibrary.TestUnaryAndStreamingServiceGrpc;
+
 import com.google.protobuf.Empty;
+
 import io.grpc.stub.StreamObserver;
+
+import org.junit.After;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -34,9 +43,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
-import org.junit.After;
-import org.junit.Test;
-import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class SdvGatewayClientTest {

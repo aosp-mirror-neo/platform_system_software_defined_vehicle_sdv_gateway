@@ -17,11 +17,13 @@ package google.sdv.gateway.client;
 
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicLong;
+
 import javax.net.ssl.X509TrustManager;
 
 /**
@@ -44,7 +46,7 @@ public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClien
     public String subjectAlternativeName;
   }
 
-  public static interface OpaqueRpcFactory<TServer, TServerService, TClient> {
+  public interface OpaqueRpcFactory<TServer, TServerService, TClient> {
     void setFqin(String fqin) throws SdvGatewayRuntimeException;
 
     void checkRpcConnectPreconditions() throws SdvGatewayRuntimeException;
@@ -60,7 +62,7 @@ public final class SdvGatewayClientWithOpaqueRpc<TServer, TServerService, TClien
         throws SdvGatewayRuntimeException, IOException;
   }
 
-  public static interface OpaqueRpcFactoryWithFd<TServer, TServerService, TClient> {
+  public interface OpaqueRpcFactoryWithFd<TServer, TServerService, TClient> {
     void setFqin(String fqin) throws SdvGatewayRuntimeException;
 
     void checkRpcConnectPreconditions() throws SdvGatewayRuntimeException;

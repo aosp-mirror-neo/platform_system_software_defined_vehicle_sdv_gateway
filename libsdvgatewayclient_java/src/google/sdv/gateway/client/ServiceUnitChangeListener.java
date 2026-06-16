@@ -23,6 +23,6 @@ public interface ServiceUnitChangeListener {
    * @param eventType the change type to the service unit (registered or unregistered).
    * @param serviceUnitDefinition describes the changed service unit.
    */
-  public void onServiceUnitChanged(
+  void onServiceUnitChanged(
       ServiceUnitChangeEventType eventType, ServiceUnitDefinition serviceUnitDefinition);
 }

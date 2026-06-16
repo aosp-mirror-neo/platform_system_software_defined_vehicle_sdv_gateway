@@ -167,12 +167,12 @@ public class ServiceUnitDefinition {
     if (rpcServerUnitMetadata != null) {
       sb.append(", rpcServerUnitMetadata: {");
       sb.append(rpcServerUnitMetadata);
-      sb.append("}");
+      sb.append('}');
     }
     if (publisherUnitMetadata != null) {
       sb.append(", publisherUnitMetadata: {");
       sb.append(publisherUnitMetadata);
-      sb.append("}");
+      sb.append('}');
     }
     return sb.toString();
   }

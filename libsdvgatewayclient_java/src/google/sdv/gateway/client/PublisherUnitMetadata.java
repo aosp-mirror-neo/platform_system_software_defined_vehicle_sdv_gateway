@@ -83,7 +83,7 @@ public final class PublisherUnitMetadata {
     }
     sb.append(", topicName: \"");
     sb.append(topicName);
-    sb.append("\"");
+    sb.append('"');
     return sb.toString();
   }
 }

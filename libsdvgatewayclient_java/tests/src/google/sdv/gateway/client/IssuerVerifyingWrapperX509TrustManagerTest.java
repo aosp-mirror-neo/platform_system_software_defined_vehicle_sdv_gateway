@@ -17,22 +17,26 @@
 package google.sdv.gateway.client;
 
 import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import androidx.test.runner.AndroidJUnit4;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
 import javax.security.auth.x500.X500Principal;
-import org.junit.Test;
-import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public final class IssuerVerifyingWrapperX509TrustManagerTest {
@@ -129,7 +133,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
     X500Principal issuer = new X500Principal("CN=ExpectedIssuer");
     when(leaf.getIssuerX500Principal()).thenReturn(issuer);
 
-    X509Certificate[] chain = new X509Certificate[] {leaf};
+    X509Certificate[] chain = {leaf};
 
     X509TrustManager mockBase = mock(X509TrustManager.class);
     IssuerVerifyingWrapperX509TrustManager trustManager =
@@ -152,7 +156,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
     when(root.getSubjectX500Principal()).thenReturn(rootSubject);
     when(root.getIssuerX500Principal()).thenReturn(rootIssuer);
 
-    X509Certificate[] chain = new X509Certificate[] {leaf, root};
+    X509Certificate[] chain = {leaf, root};
 
     X509TrustManager mockBase = mock(X509TrustManager.class);
     IssuerVerifyingWrapperX509TrustManager trustManager =
@@ -172,7 +176,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
     X500Principal leafIssuer = new X500Principal("CN=ExpectedIssuer");
     when(leaf.getIssuerX500Principal()).thenReturn(leafIssuer);
 
-    X509Certificate[] chain = new X509Certificate[] {leaf, intermediate, root};
+    X509Certificate[] chain = {leaf, intermediate, root};
 
     X509TrustManager mockBase = mock(X509TrustManager.class);
     IssuerVerifyingWrapperX509TrustManager trustManager =
@@ -202,7 +206,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
     when(intermediate.getSubjectX500Principal()).thenReturn(intermediateSubject);
     when(intermediate.getIssuerX500Principal()).thenReturn(intermediateIssuer);
 
-    X509Certificate[] chain = new X509Certificate[] {leaf, intermediate};
+    X509Certificate[] chain = {leaf, intermediate};
 
     X509TrustManager mockBase = mock(X509TrustManager.class);
     IssuerVerifyingWrapperX509TrustManager trustManager =
@@ -221,7 +225,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
   @Test
   public void checkClientTrusted_withOnlyLeaf_succeeds() throws Exception {
     X509Certificate leaf = mock(X509Certificate.class);
-    X509Certificate[] chain = new X509Certificate[] {leaf};
+    X509Certificate[] chain = {leaf};
 
     X509TrustManager mockBase = mock(X509TrustManager.class);
     IssuerVerifyingWrapperX509TrustManager trustManager =
@@ -242,7 +246,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
     when(root.getSubjectX500Principal()).thenReturn(rootSubject);
     when(root.getIssuerX500Principal()).thenReturn(rootIssuer);
 
-    X509Certificate[] chain = new X509Certificate[] {leaf, root};
+    X509Certificate[] chain = {leaf, root};
 
     X509TrustManager mockBase = mock(X509TrustManager.class);
     IssuerVerifyingWrapperX509TrustManager trustManager =
@@ -266,7 +270,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
     when(intermediate.getSubjectX500Principal()).thenReturn(intermediateSubject);
     when(intermediate.getIssuerX500Principal()).thenReturn(intermediateIssuer);
 
-    X509Certificate[] chain = new X509Certificate[] {leaf, intermediate};
+    X509Certificate[] chain = {leaf, intermediate};
 
     X509TrustManager mockBase = mock(X509TrustManager.class);
     IssuerVerifyingWrapperX509TrustManager trustManager =
@@ -289,7 +293,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
     X509Certificate intermediate = mock(X509Certificate.class);
     X509Certificate root = mock(X509Certificate.class);
 
-    X509Certificate[] chain = new X509Certificate[] {leaf, intermediate, root};
+    X509Certificate[] chain = {leaf, intermediate, root};
 
     X509TrustManager mockBase = mock(X509TrustManager.class);
     IssuerVerifyingWrapperX509TrustManager trustManager =
@@ -317,7 +321,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
             factory.generateCertificate(
                 new ByteArrayInputStream(LEAF_ROOT_PEM.getBytes(StandardCharsets.UTF_8)));
 
-    X509Certificate[] chain = new X509Certificate[] {leaf, root};
+    X509Certificate[] chain = {leaf, root};
 
     X509TrustManager realBase = createRealTrustManager(ROOT_PEM);
     IssuerVerifyingWrapperX509TrustManager trustManager =
@@ -344,7 +348,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
             factory.generateCertificate(
                 new ByteArrayInputStream(LEAF_INTER_PEM.getBytes(StandardCharsets.UTF_8)));
 
-    X509Certificate[] chain = new X509Certificate[] {leaf, inter, root};
+    X509Certificate[] chain = {leaf, inter, root};
 
     X509TrustManager realBase = createRealTrustManager(ROOT_PEM);
     IssuerVerifyingWrapperX509TrustManager trustManager =
@@ -373,7 +377,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
             factory.generateCertificate(
                 new ByteArrayInputStream(LEAF_ROOT_PEM.getBytes(StandardCharsets.UTF_8)));
 
-    X509Certificate[] chain = new X509Certificate[] {leaf, root};
+    X509Certificate[] chain = {leaf, root};
 
     X509TrustManager realBase = createRealTrustManager(ROOT_PEM);
     IssuerVerifyingWrapperX509TrustManager trustManager =
@@ -400,7 +404,7 @@ public final class IssuerVerifyingWrapperX509TrustManagerTest {
             factory.generateCertificate(
                 new ByteArrayInputStream(LEAF_INTER_PEM.getBytes(StandardCharsets.UTF_8)));
 
-    X509Certificate[] chain = new X509Certificate[] {leaf, inter, root};
+    X509Certificate[] chain = {leaf, inter, root};
 
     X509TrustManager realBase = createRealTrustManager(ROOT_PEM);
     IssuerVerifyingWrapperX509TrustManager trustManager =
