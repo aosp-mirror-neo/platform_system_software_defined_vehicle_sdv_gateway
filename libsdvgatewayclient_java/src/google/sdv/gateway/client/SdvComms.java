@@ -41,21 +41,21 @@ interface SdvComms {
             throws SdvGatewayRuntimeException;
 
     interface Subscription {
-        public PublisherUnitMetadata getMetadata();
+        PublisherUnitMetadata getMetadata();
 
-        public byte[] readMessage() throws SdvGatewayRuntimeException;
+        byte[] readMessage() throws SdvGatewayRuntimeException;
 
-        public List<byte[]> readMessageList(int desiredMessageCount)
+        List<byte[]> readMessageList(int desiredMessageCount)
                 throws SdvGatewayRuntimeException;
 
-        public List<byte[]> readLatestAvailableMessageList(int desiredMessageCount)
+        List<byte[]> readLatestAvailableMessageList(int desiredMessageCount)
                 throws SdvGatewayRuntimeException;
 
-        public void close() throws SdvGatewayRuntimeException;
+        void close() throws SdvGatewayRuntimeException;
     }
 
     interface SubscriptionNotificationListener {
-        public void onSubscriptionNotification(
+        void onSubscriptionNotification(
                 Subscription subscription, SubscriptionNotificationType notificationType);
     }
 
@@ -67,9 +67,9 @@ interface SdvComms {
             throws SdvGatewayRuntimeException, IOException, RemoteException;
 
     interface Publisher {
-        public void publish(byte[] message) throws SdvGatewayRuntimeException;
+        void publish(byte[] message) throws SdvGatewayRuntimeException;
 
-        public void destroyPublication() throws SdvGatewayRuntimeException;
+        void destroyPublication() throws SdvGatewayRuntimeException;
     }
 
     Publisher createPublication(

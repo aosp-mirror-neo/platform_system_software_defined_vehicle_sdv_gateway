@@ -16,9 +16,11 @@
 package google.sdv.gateway.client;
 
 import android.os.ParcelFileDescriptor;
+
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+
 import javax.net.ServerSocketFactory;
 
 /**

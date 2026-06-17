@@ -16,9 +16,11 @@
 package google.sdv.gateway.client;
 
 import android.os.RemoteException;
+
 import io.grpc.BindableService;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
+
 import java.io.IOException;
 
 /**

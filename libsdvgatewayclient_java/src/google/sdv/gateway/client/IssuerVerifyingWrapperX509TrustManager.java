@@ -20,6 +20,7 @@ import android.annotation.Hide;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.Objects;
+
 import javax.net.ssl.X509TrustManager;
 import javax.security.auth.x500.X500Principal;
 

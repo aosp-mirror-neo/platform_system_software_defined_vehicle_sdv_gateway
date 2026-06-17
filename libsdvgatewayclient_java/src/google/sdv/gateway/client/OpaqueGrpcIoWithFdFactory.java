@@ -16,6 +16,7 @@
 package google.sdv.gateway.client;
 
 import android.os.ParcelFileDescriptor;
+
 import io.grpc.BindableService;
 import io.grpc.ChannelCredentials;
 import io.grpc.Grpc;
@@ -29,6 +30,7 @@ import io.grpc.TlsChannelCredentials;
 import io.grpc.TlsServerCredentials;
 import io.grpc.okhttp.OkHttpChannelBuilder;
 import io.grpc.okhttp.OkHttpServerBuilder;
+
 import java.io.IOException;
 import java.util.concurrent.atomic.AtomicReference;
 
