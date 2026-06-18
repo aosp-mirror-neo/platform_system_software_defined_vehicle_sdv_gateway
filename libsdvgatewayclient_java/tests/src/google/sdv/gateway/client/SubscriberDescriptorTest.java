@@ -16,6 +16,7 @@
 package google.sdv.gateway.client;
 
 import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertThrows;
 
 import androidx.test.runner.AndroidJUnit4;

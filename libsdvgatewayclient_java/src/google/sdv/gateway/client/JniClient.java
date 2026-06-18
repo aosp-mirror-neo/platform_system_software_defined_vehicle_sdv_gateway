@@ -16,9 +16,11 @@
 package google.sdv.gateway.client;
 
 import android.util.Log;
+
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+
 import javax.net.ssl.X509TrustManager;
 
 // JNI client - Provides the implementation for the Java client functionality.
@@ -127,7 +129,7 @@ final class JniClient {
     loadLibraryWithFallback(new String[] {"sdvgatewayclient_jni"});
   }
 
-  final void loadLibraryWithFallback(String[] libraryNames) throws UnsatisfiedLinkError {
+  void loadLibraryWithFallback(String[] libraryNames) throws UnsatisfiedLinkError {
     UnsatisfiedLinkError lastLoadLibraryException = null;
     boolean hasLoadedLibrary = false;
     for (String libraryName : libraryNames) {

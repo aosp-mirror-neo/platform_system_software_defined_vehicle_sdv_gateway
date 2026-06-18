@@ -24,6 +24,6 @@ public interface SubscriptionNotificationListener {
    *     read messages.
    * @param notificationType the type of Data Tunnel notification (e.g. data available)
    */
-  public void onSubscriptionNotification(
+  void onSubscriptionNotification(
       Subscription subscription, SubscriptionNotificationType notificationType);
 }

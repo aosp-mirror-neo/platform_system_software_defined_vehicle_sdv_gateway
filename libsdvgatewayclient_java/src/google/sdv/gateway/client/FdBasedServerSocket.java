@@ -17,6 +17,7 @@ package google.sdv.gateway.client;
 
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;

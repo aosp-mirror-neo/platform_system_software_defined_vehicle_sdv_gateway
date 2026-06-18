@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateException;
+
 import javax.net.ssl.X509TrustManager;
 
 class SdvGatewayTrustManagerFactory {
