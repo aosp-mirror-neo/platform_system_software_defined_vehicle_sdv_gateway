@@ -25,6 +25,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace android::sdv::gateway::client {
@@ -42,6 +43,23 @@ bool copyCStrToStr(const char* srcCStr, size_t srcMaxSize, std::string& outValue
 // Returns false if the string is not null-terminated within srcMaxSize bytes.
 // If the string is empty, outValue will be set to std::nullopt.
 bool copyCStrToStr(const char* srcCStr, size_t srcMaxSize, std::optional<std::string>& outValue);
+
+template <size_t N>
+bool charBufferToString(const char (&buffer)[N], std::string& outValue) {
+    return copyCStrToStr(buffer, N, outValue);
+}
+
+// Copies a string view to a fixed-size char buffer and adds a null terminator.
+// Returns false if the buffer is not large enough to hold the string view plus a null terminator.
+template <size_t N>
+bool stringViewToCharBuffer(std::string_view sv, char (&buffer)[N]) {
+    if (sv.size() >= N) {
+        return false;
+    }
+    sv.copy(buffer, sv.size());
+    buffer[sv.size()] = '\0';
+    return true;
+}
 
 ASDVGateway_StatusCode_t parseHostAndPort(const std::string& hostAndPort,
                                           ASDVGateway_SocketAddress_t* outSocketAddress,
