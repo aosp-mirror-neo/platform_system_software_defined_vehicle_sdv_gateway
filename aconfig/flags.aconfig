@@ -1,0 +1,9 @@
+package: "com.android.sdv.gateway.flags"
+container: "system_ext"
+
+flag {
+    name: "unify_sdv_gateway"
+    namespace: "car_sdv"
+    description: "Unifies the code path of the sdv gateway to leverage the existing SDV Comms abstraction."
+    bug: "407498982"
+}
