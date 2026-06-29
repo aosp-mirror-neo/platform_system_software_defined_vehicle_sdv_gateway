@@ -34,7 +34,10 @@
       "name": "sdv_ivi_core_services_unit_libsdvgatewayclient_conversion_jni_c_test"
     },
     {
-      "name": "sdv_ivi_rt_service_test"
+      "name": "sdv_ivi_rt.identity_verifier_test"
+    },
+    {
+      "name": "sdv_ivi_rt.privileged_gateway_networking_test"
     }
   ],
   "sdv_ivi_javatests_presubmit": [
@@ -52,7 +55,7 @@
   ],
   "sdv_ivi_integration_tests_presubmit": [
     {
-      "name": "sdv_privileged_networking_integration_test"
+      "name": "sdv_ivi_rt.privileged_gateway_networking_integration_test"
     },
     {
       "name": "sdv_mt_core_services_integration_authz_enforcement_flag_default_test"

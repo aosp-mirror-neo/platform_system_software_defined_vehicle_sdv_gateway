@@ -216,10 +216,12 @@ mod tests {
             .await;
 
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("Package manager fetched incorrect number of package names"));
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Package manager fetched incorrect number of package names")
+        );
     }
 
     #[tokio::test]
@@ -244,10 +246,12 @@ mod tests {
             .await;
 
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("Package manager fetched incorrect number of package names"));
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Package manager fetched incorrect number of package names")
+        );
     }
 
     #[tokio::test]
