@@ -16,8 +16,7 @@
 
 use anyhow::Context;
 use async_trait::async_trait;
-use binder::{BinderFeatures, Interface, Result, Strong};
-use binder_tokio::TokioRuntime;
+use binder::{Interface, Result, Strong};
 use log::{debug, warn};
 use std::sync::Arc;
 use tokio::runtime::Runtime;
@@ -31,6 +30,8 @@ use google_sdv_privileged_gatewaynetworking::aidl::google::sdv::privileged::gate
         IPrivilegedGatewayNetworkingAsyncServer,
     },
 };
+
+use sdv_ivi_rt_common::{binder_features, binder_rt};
 
 #[derive(Clone)]
 pub(crate) struct PrivilegedGatewayNetworking {
@@ -129,8 +130,8 @@ pub(crate) fn register_privileged_gateway_networking(
             + "/default";
     let service = BnPrivilegedGatewayNetworking::new_async_binder(
         networking_impl,
-        TokioRuntime(tokio_runtime.handle().clone()),
-        BinderFeatures::default(),
+        binder_rt(tokio_runtime),
+        binder_features(),
     );
     binder::add_service(&descriptor, service.as_binder()).with_context(|| {
         "Couldn't register Binder Server for IPrivilegedGatewayNetworking".to_string()

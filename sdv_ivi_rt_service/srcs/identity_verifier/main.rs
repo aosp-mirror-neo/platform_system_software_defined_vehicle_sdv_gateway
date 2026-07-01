@@ -12,39 +12,31 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! AAOS SDV supporting runtime for running SDV services on IVI system.
+//! SDV Identity Verifier service for IVI system.
 
 mod identity_verifier;
-mod power;
-mod power_state_dispatcher;
-mod privileged_gateway_networking;
 
 use anyhow::{Context, Result};
-use binder::{BinderFeatures, Strong};
-use binder_tokio::{Tokio, TokioRuntime};
+use binder::Strong;
+use binder_tokio::Tokio;
 use log::{debug, error, info};
-use privileged_gateway_networking::{
-    register_privileged_gateway_networking, PrivilegedGatewayNetworking,
-};
 use std::sync::Arc;
 use tokio::runtime::Runtime;
-use tokio::sync::broadcast;
 
 use crate::identity_verifier::IdentityVerifier;
-use crate::power::run_power_state_reporter;
-use crate::power_state_dispatcher::run_power_state_dispatcher;
+use sdv_ivi_rt_common::{binder_features, binder_rt};
 
-use google_sdv_identity_internal::aidl::google::sdv::identity::internal::IIdentityVerifier::{IIdentityVerifier, BpIdentityVerifier, BnIdentityVerifier};
-use google_sdv_packagemanagerproxy::aidl::google::sdv::packagemanagerproxy::IPackageManagerProxy::{IPackageManagerProxy, IPackageManagerProxyAsync, BpPackageManagerProxy};
+use google_sdv_identity_internal::aidl::google::sdv::identity::internal::IIdentityVerifier::{
+    IIdentityVerifier, BnIdentityVerifier, BpIdentityVerifier,
+};
+use google_sdv_packagemanagerproxy::aidl::google::sdv::packagemanagerproxy::IPackageManagerProxy::{
+    IPackageManagerProxy, IPackageManagerProxyAsync, BpPackageManagerProxy,
+};
 
-static LOG_TAG: &str = "SdvIviRt";
+static LOG_TAG: &str = "SdvIviRt.Identity";
 
 fn main() -> Result<()> {
-    run().inspect_err(|e| {
-        // Use the alternate form (#) to ensure anyhow errors are printed with their cause in
-        // the same line, making both context and cause visible in logcat.
-        error!("{e:#}")
-    })
+    run().inspect_err(|e| error!("{e:#}"))
 }
 
 fn wait_for_package_manager_service() -> Strong<dyn IPackageManagerProxyAsync<Tokio>> {
@@ -74,43 +66,18 @@ fn register_identity_verifier(
 fn run() -> Result<()> {
     sdv_log::init_logger(LOG_TAG)?;
 
-    info!("Starting SDV Runtime Service for IVI");
+    info!("Starting SDV Identity Verifier Service");
 
     let tokio_runtime = Arc::new(
         tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap(),
     );
     binder::ProcessState::start_thread_pool();
 
-    // We use a broadcast channel to ensure that no power state changes are missed.
-    // Capacity is 16, which should be more than enough to buffer state changes if a
-    // consumer is slow.
-    let (power_state_tx, power_state_rx) = broadcast::channel(16);
-    let networking_impl = PrivilegedGatewayNetworking::new();
-
-    tokio_runtime.spawn(run_power_state_reporter(tokio_runtime.clone(), power_state_tx));
-    tokio_runtime.spawn(run_power_state_dispatcher(power_state_rx, networking_impl.clone()));
-
     let package_manager_proxy = wait_for_package_manager_service();
     info!("Connected to PackageManagerProxy");
     register_identity_verifier(&tokio_runtime, package_manager_proxy)?;
     info!("IIdentityVerifier running...");
 
-    register_privileged_gateway_networking(&tokio_runtime, networking_impl)?;
-    info!("IPrivilegedGatewayNetworking running...");
-
-    // Avoid the process from exiting by having the main thread also running binder tasks.
     binder::ProcessState::join_thread_pool();
-
     Ok(())
-}
-
-#[inline]
-fn binder_rt(tokio_runtime: &Runtime) -> TokioRuntime<tokio::runtime::Handle> {
-    // Note: tokio::runtime::Handle is ref counted internally.
-    TokioRuntime(tokio_runtime.handle().clone())
-}
-
-#[inline]
-fn binder_features() -> binder::BinderFeatures {
-    BinderFeatures::default()
 }
