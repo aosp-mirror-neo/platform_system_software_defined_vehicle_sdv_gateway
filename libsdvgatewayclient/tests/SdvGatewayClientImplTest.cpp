@@ -526,6 +526,62 @@ TEST_F(SdvGatewayClientTest, FindRpcServerByNameShouldSucceed) {
     ASSERT_EQ(rpcCredentials, nullptr);
 }
 
+TEST_F(SdvGatewayClientTest, FindRpcServerByNameWithFdShouldSucceed) {
+    ServiceFqin remoteServerFqin = ServiceFqin{
+            .sdvVmName = "vm1",
+            .sdvPackageName = "test.package.impl.name",
+            .serviceBundleName = "TestBundle",
+            .serviceInstanceName = "default",
+    };
+
+    ServiceIdentity serviceIdentity;
+    serviceIdentity.sid = 12345;
+    serviceIdentity.name = remoteServerFqin;
+
+    std::string serviceUnitName = "GrpcServer";
+    ServiceUnitDefinition serviceUnitDefinition;
+    serviceUnitDefinition.identity = serviceIdentity;
+    serviceUnitDefinition.serviceUnitName = serviceUnitName;
+
+    std::vector<ServiceUnitDefinition> serviceUnits{serviceUnitDefinition};
+
+    EXPECT_CALL(*mServiceDiscoveryAgent,
+                listServiceUnitsByName(Eq(UnitNameParameters{
+                                               .sdvVmName = std::make_optional<std::string>("vm1"),
+                                               .sdvPackageName = "test.package.impl.name",
+                                               .serviceBundleName = "TestBundle",
+                                               .unitName = "GrpcServer",
+                                       }),
+                                       _))
+            .WillOnce(DoAll(SetArgPointee<1>(serviceUnits), Return(ScopedAStatus::ok())));
+
+    EXPECT_CALL(*mRpcAgent, getFdConnection(serviceIdentity.sid, serviceUnitName, _))
+            .WillOnce([](int64_t, const std::string&, ndk::ScopedFileDescriptor* out_fd) {
+                *out_fd = ndk::ScopedFileDescriptor(dup(STDOUT_FILENO));
+                return ScopedAStatus::ok();
+            });
+
+    ASDVGateway_FindRpcServerByNameParams_t params{
+            .sdvVmName = "vm1",
+            .packageName = "test.package.impl.name",
+            .serviceBundleName = "TestBundle",
+            .serviceUnitName = "GrpcServer",
+    };
+    int socketFileDescriptor = -1;
+    ASDVGateway_RpcCredentials_t* rpcCredentials = nullptr;
+    const auto returnStatusCode =
+            ASDVGateway_Client_findRpcServerByNameWithFd(mClient, &params, &socketFileDescriptor,
+                                                         &rpcCredentials, &mStatus);
+
+    ASSERT_EQ(returnStatusCode, ASDVGateway_StatusCode_OK);
+    ASSERT_EQ(mStatus.statusCode, ASDVGateway_StatusCode_OK);
+    ASSERT_STREQ(mStatus.errorMessage, "");
+    ASSERT_NE(socketFileDescriptor, -1);
+    ASSERT_EQ(rpcCredentials, nullptr);
+
+    close(socketFileDescriptor);
+}
+
 TEST_F(SdvGatewayClientTest,
        FindRpcServerByNameShouldReturnErrorWhenFindRpcServerByNameParamsIsNull) {
     ASDVGateway_SocketAddress_t socketAddress;
