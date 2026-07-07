@@ -1526,7 +1526,9 @@ ASDVGateway_StatusCode_t SdvGatewayClientImpl::findRpcServerByNameWithFd(
     }
 
     auto unitNameParameters = UnitNameParameters{
-            .sdvVmName = std::nullopt,
+            .sdvVmName = findRpcServerByNameParams->sdvVmName[0] == '\0'
+                    ? std::nullopt
+                    : std::make_optional(std::string(findRpcServerByNameParams->sdvVmName)),
             .sdvPackageName = findRpcServerByNameParams->packageName,
             .serviceBundleName = findRpcServerByNameParams->serviceBundleName,
             .unitName = findRpcServerByNameParams->serviceUnitName,
