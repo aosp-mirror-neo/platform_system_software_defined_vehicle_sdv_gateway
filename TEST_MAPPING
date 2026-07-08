@@ -22,6 +22,9 @@
       "name": "sdv_ivi_core_services_unit_libsdvgatewayclient_test"
     },
     {
+      "name": "sdv_ivi_core_services_unit_libsdvgatewayclient_sdk_test"
+    },
+    {
       "name": "sdv_ivi_core_services_integration_authz_ivi_acl_provider_test"
     },
     {

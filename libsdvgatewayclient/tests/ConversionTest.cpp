@@ -521,5 +521,64 @@ TEST_F(ParseServiceFqinFromCStrTest, ReturnsErrorWhenOutputIsNull) {
     ASSERT_STREQ(status.errorMessage, "outAidlServiceFqin is null ");
 }
 
+TEST(CharBufferToStringTest, TrueWhenValidNullTerminatedBuffer) {
+    char buffer[] = "hello";
+    std::string out;
+    ASSERT_TRUE(charBufferToString(buffer, out));
+    EXPECT_EQ(out, "hello");
+}
+
+TEST(CharBufferToStringTest, TrueWhenEmptyBuffer) {
+    char buffer[] = "";
+    std::string out;
+    ASSERT_TRUE(charBufferToString(buffer, out));
+    EXPECT_EQ(out, "");
+}
+
+TEST(CharBufferToStringTest, TrueWhenNullTerminatorInMiddle) {
+    char buffer[] = {'a', 'b', '\0', 'c', 'd'};
+    std::string out;
+    ASSERT_TRUE(charBufferToString(buffer, out));
+    EXPECT_EQ(out, "ab");
+}
+
+TEST(CharBufferToStringTest, FalseWhenNoNullTerminator) {
+    char buffer[] = {'a', 'b', 'c'};
+    std::string out;
+    ASSERT_FALSE(charBufferToString(buffer, out));
+}
+
+TEST(StringViewToCharBufferTest, TrueWhenBufferIsLargeEnough) {
+    char buffer[10];
+    memset(buffer, 'Z', sizeof(buffer));
+    std::string_view sv = "hello";
+    ASSERT_TRUE(stringViewToCharBuffer(sv, buffer));
+    EXPECT_STREQ(buffer, "hello");
+    EXPECT_EQ(buffer[5], '\0');
+}
+
+TEST(StringViewToCharBufferTest, TrueWhenBufferIsExactlyLargeEnough) {
+    char buffer[6];
+    memset(buffer, 'Z', sizeof(buffer));
+    std::string_view sv = "hello";
+    ASSERT_TRUE(stringViewToCharBuffer(sv, buffer));
+    EXPECT_STREQ(buffer, "hello");
+    EXPECT_EQ(buffer[5], '\0');
+}
+
+TEST(StringViewToCharBufferTest, FalseWhenBufferIsTooSmallByOne) {
+    char buffer[5];
+    memset(buffer, 'Z', sizeof(buffer));
+    std::string_view sv = "hello";
+    ASSERT_FALSE(stringViewToCharBuffer(sv, buffer));
+}
+
+TEST(StringViewToCharBufferTest, FalseWhenBufferIsWayTooSmall) {
+    char buffer[3];
+    memset(buffer, 'Z', sizeof(buffer));
+    std::string_view sv = "hello";
+    ASSERT_FALSE(stringViewToCharBuffer(sv, buffer));
+}
+
 }  // namespace test
 }  // namespace android::sdv::gateway::client
