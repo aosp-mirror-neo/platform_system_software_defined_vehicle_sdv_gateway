@@ -18,6 +18,9 @@ package {
     default_visibility: ["//visibility:private"],
 }
 
+// TODO(b/514573253): Update to replace current srcs with srcs for libsdvgatewayclient_sdk below
+// instead (using build flag and soong select) once libsdvgatewayclient_sdk implements the entire
+// libsdvgatewayclient.h API.
 cc_library {
     name: "libsdvgatewayclient",
     defaults: [
@@ -31,6 +34,37 @@ cc_library {
         "SdvGatewayClientDiscoveryImpl.cpp",
         "SdvGatewayClientImpl.cpp",
         "TlsCert.cpp",
+    ],
+    export_include_dirs: ["include"],
+    system_ext_specific: true,
+    vendor_available: true,
+    product_available: true,
+    min_sdk_version: "35",
+    visibility: ["//visibility:public"],
+}
+
+// This library will implement the entire libsdvgatewayclient.h API, using the sdv_comms API
+// rather than direct binder calls / FMQ interactions.  It exists to allow us to write unit tests
+// and basic e2e tests for the new implementation before it is complete and before b/492161855 is
+// resolved; once the libsdvgatewayclient target above is completely updated to use the sdv_comms
+// implementation, this target will be removed.
+cc_library {
+    name: "libsdvgatewayclient_sdk",
+    defaults: [
+        "sdvgateway@cc_defaults",
+        "libsdvgatewayclient@cc_defaults",
+    ],
+    srcs: [
+        "Conversion.cpp",
+        "libsdvgatewayclient_sdk.cpp",
+        "SdvGatewayClientSdkImpl.cpp",
+    ],
+    shared_libs: [
+        "libsdv_comms_cpp",
+        "libsdv_status",
+    ],
+    static_libs: [
+        "libsdv_status_cpp",
     ],
     export_include_dirs: ["include"],
     system_ext_specific: true,
@@ -59,6 +93,18 @@ cc_defaults {
     data: [":google.sdv.gateway-V3-ndk"],
 }
 
+cc_defaults {
+    name: "sdv_ivi_core_services_unit_sdk_test@cc_defaults",
+    static_libs: [
+        "libgmock",
+        "libsdvgatewayclient_sdk",
+        "sdv_comms_cpp_sdk_mocks",
+    ],
+    shared_libs: [
+        "libsdv_comms_cpp",
+    ],
+}
+
 cc_test {
     name: "sdv_ivi_core_services_unit_libsdvgatewayclient_test",
     defaults: [
@@ -76,6 +122,27 @@ cc_test {
     ],
     // TODO(398771552): Remove authz disabling exception. This should not be used in the new code.
     test_config_template: ":sdv_authz_enforcement_flag_disabled_gtest_config_template",
+    test_suites: [
+        "automotive-sdv-tests",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+}
+
+cc_test {
+    name: "sdv_ivi_core_services_unit_libsdvgatewayclient_sdk_test",
+    defaults: [
+        "libsdvgatewayclient@cc_defaults",
+        "sdv_ivi_core_services_unit_sdk_test@cc_defaults",
+    ],
+    srcs: [
+        "tests/ConversionTest.cpp",
+        "tests/SdvGatewayClientSdkTest.cpp",
+    ],
+    data: [
+        ":libsdv_comms_cpp",
+    ],
     test_suites: [
         "automotive-sdv-tests",
     ],
