@@ -19,6 +19,7 @@
 #include "NotificationExecutor.h"
 #include "PublicationManager.h"
 #include "RpcCredentialsManager.h"
+#include "RpcDiscovery.h"
 #include "SubscriptionManager.h"
 #include "libsdvgatewayclient.h"
 
@@ -52,6 +53,9 @@ public:
     android::sdv::gateway::client::RpcCredentialsManager* getRpcCredentialsManager() const {
         return mRpcCredentialsManager.get();
     }
+    android::sdv::gateway::client::RpcDiscovery* getRpcDiscovery() const {
+        return mRpcDiscovery.get();
+    }
     std::shared_ptr<android::sdv::gateway::client::NotificationExecutor> getNotificationExecutor()
             const {
         return mNotificationExecutor;
@@ -65,6 +69,7 @@ private:
     mutable std::unique_ptr<android::sdv::gateway::client::SubscriptionManager> mSubMgr;
     mutable std::unique_ptr<android::sdv::gateway::client::RpcCredentialsManager>
             mRpcCredentialsManager;
+    mutable std::unique_ptr<android::sdv::gateway::client::RpcDiscovery> mRpcDiscovery;
 };
 
 namespace android::sdv::gateway::client {
@@ -100,6 +105,8 @@ template <typename ServiceType>
 // prefer to flag guard along with other changes to how that target builds.
 ASDVGateway_StatusCode_t fillStatusIfFirstError(const ::sdv::SdvStatus& sdvStatus,
                                                 ASDVGateway_Status_t* outStatus);
+
+::sdv::SdvStatus toSdvStatus(const ndk::ScopedAStatus& binderStatus);
 
 using GetSdvCommsFn = std::function<::sdv::SdvResult<std::reference_wrapper<sdv_comms::SdvComms>>(
         const sdv_comms::id::ServiceFqin&)>;

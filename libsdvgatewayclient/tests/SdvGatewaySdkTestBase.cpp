@@ -55,6 +55,9 @@ void SdvGatewaySdkTestBase::SetUp() {
     AServiceManager_addService(mCertificateAuthority->asBinder().get(),
                                "google.sdv.ca.ICertificateAuthority/default");
 
+    mRpcAgent = ndk::SharedRefBase::make<::android::sdv::gateway::test::MockRpcAgent>();
+    AServiceManager_addService(mRpcAgent->asBinder().get(), "google.sdv.rpc.IRpcAgent/default");
+
     auto fqin = sdv_comms::id::ServiceFqin::Create("vm1", kSdkInitCommsParams.packageName,
                                                    kSdkInitCommsParams.serviceBundleName,
                                                    kSdkInitCommsParams.serviceInstanceName)
@@ -84,6 +87,7 @@ void SdvGatewaySdkTestBase::TearDown() {
     OverrideGetSdvCommsFnForTesting(nullptr);
     fakeServiceManager()->clear();
     mCertificateAuthority.reset();
+    mRpcAgent.reset();
 }
 
 void SdvGatewaySdkInitTestBase::SetUp() {

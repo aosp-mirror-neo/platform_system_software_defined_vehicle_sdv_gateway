@@ -342,11 +342,6 @@ TEST_F(SdvGatewayClientSdkTest, AllOtherFunctionsReturnUnimplemented) {
               ASDVGateway_StatusCode_UNIMPLEMENTED);
     EXPECT_EQ(ASDVGateway_Client_unregisterRpcServer(mClient, nullptr, &status),
               ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_findRpcServerByName(mClient, nullptr, nullptr, nullptr, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_findRpcServerByNameWithFd(mClient, nullptr, nullptr, nullptr,
-                                                           &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
 
     // This function returns void and doesn't take a status object.
     // It should early exit safely without crashing.
@@ -395,6 +390,36 @@ TEST_F(FillStatusIfFirstErrorSdvStatusTest, DoNothingIfNotTheFirstError) {
     EXPECT_EQ(result, ASDVGateway_StatusCode_UNIMPLEMENTED);
     EXPECT_EQ(status.statusCode, ASDVGateway_StatusCode_UNIMPLEMENTED);
     EXPECT_STREQ(status.errorMessage, "existing error");
+}
+
+TEST(ToSdvStatusTest, OkStatus) {
+    auto binderStatus = ndk::ScopedAStatus::ok();
+    auto sdvStatus = toSdvStatus(binderStatus);
+
+    EXPECT_TRUE(sdvStatus.isOk());
+    EXPECT_EQ(sdvStatus.getStatusCode(), ::sdv::SdvStatusCode::kOk);
+}
+
+TEST(ToSdvStatusTest, ServiceSpecificError) {
+    auto binderStatus = ndk::ScopedAStatus::
+            fromServiceSpecificErrorWithMessage(static_cast<int32_t>(
+                                                        ::sdv::SdvStatusCode::kNotFound),
+                                                "service specific error");
+    auto sdvStatus = toSdvStatus(binderStatus);
+
+    EXPECT_FALSE(sdvStatus.isOk());
+    EXPECT_EQ(sdvStatus.getStatusCode(), ::sdv::SdvStatusCode::kNotFound);
+    EXPECT_EQ(sdvStatus.getMessage(), "service specific error");
+}
+
+TEST(ToSdvStatusTest, StatusException) {
+    auto binderStatus = ndk::ScopedAStatus::fromExceptionCodeWithMessage(EX_ILLEGAL_ARGUMENT,
+                                                                         "illegal argument");
+    auto sdvStatus = toSdvStatus(binderStatus);
+
+    EXPECT_FALSE(sdvStatus.isOk());
+    EXPECT_EQ(sdvStatus.getStatusCode(), ::sdv::SdvStatusCode::kInternal);
+    EXPECT_FALSE(sdvStatus.getMessage().empty());
 }
 
 }  // namespace test

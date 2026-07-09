@@ -18,6 +18,7 @@
 #include "RpcCredentialsManager.h"
 #include "SdvGatewaySdkTestBase.h"
 #include "StatusWithErrorMsg.h"
+#include "TlsCert.h"
 #include "libsdvgatewayclient.h"
 
 #include <android/binder_auto_utils.h>
@@ -151,28 +152,17 @@ TEST_F(RpcCredentialsManagerTest, OnAuthoritiesChangedTriggersClientNotification
     EXPECT_EQ(callbackData.triggeredType, ASDVGateway_ClientNotificationType_RootCertsChanged);
 }
 
-TEST_F(RpcCredentialsManagerTest, CreateRpcCredentialsFailsWhenOutputParamIsNull) {
-    auto notificationExecutor = std::make_shared<NotificationExecutor>();
-    auto managerResult = RpcCredentialsManager::Create(notificationExecutor, mMockSdvComms);
-    ASSERT_TRUE(managerResult.has_value());
-    auto manager = std::move(managerResult.value());
-
-    ::sdv::SdvStatus status = manager->createRpcCredentials(std::nullopt, std::nullopt, nullptr);
-    EXPECT_FALSE(status.isOk());
-    EXPECT_EQ(status.getStatusCode(), ::sdv::SdvStatusCode::kInvalidArgument);
-}
-
 TEST_F(RpcCredentialsManagerTest, CreateRpcCredentialsSucceedsInsecure) {
     auto notificationExecutor = std::make_shared<NotificationExecutor>();
     auto managerResult = RpcCredentialsManager::Create(notificationExecutor, mMockSdvComms);
     ASSERT_TRUE(managerResult.has_value());
     auto manager = std::move(managerResult.value());
 
-    ASDVGateway_RpcCredentials_t* rpcCredentials = nullptr;
-    ::sdv::SdvStatus status =
-            manager->createRpcCredentials(std::nullopt, std::nullopt, &rpcCredentials);
-    EXPECT_TRUE(status.isOk());
-    EXPECT_EQ(rpcCredentials, nullptr);
+    auto fqin = sdv_comms::id::ServiceFqin::Create("vm1", "test.package", "TestBundle", "default")
+                        .value();
+    auto credsResult = manager->createRpcCredentials(fqin);
+    ASSERT_TRUE(credsResult.has_value());
+    EXPECT_EQ(credsResult.value(), nullptr);
 }
 
 TEST_F(RpcCredentialsManagerTest, CreateRpcCredentialsSucceedsSecure) {
@@ -206,14 +196,21 @@ TEST_F(RpcCredentialsManagerTest, CreateRpcCredentialsSucceedsSecure) {
     ASSERT_TRUE(managerResult.has_value());
     auto manager = std::move(managerResult.value());
 
-    ASDVGateway_RpcCredentials_t* rpcCredentials = nullptr;
-    ::sdv::SdvStatus status =
-            manager->createRpcCredentials(std::make_optional("customSan"),
-                                          std::make_optional("customVm"), &rpcCredentials);
-    EXPECT_TRUE(status.isOk());
+    auto fqin =
+            sdv_comms::id::ServiceFqin::Create("customvm", "test.package", "TestBundle", "default")
+                    .value();
+    auto credsResult = manager->createRpcCredentials(fqin);
+    ASSERT_TRUE(credsResult.has_value());
+    auto* rpcCredentials = credsResult.value();
     ASSERT_NE(rpcCredentials, nullptr);
-    EXPECT_STREQ(rpcCredentials->subjectAlternativeName, "customSan");
-    EXPECT_STREQ(rpcCredentials->vmName, "customVm");
+
+    std::string serviceFqinStr = "customvm:test.package.TestBundle/default";
+    auto digest =
+            sha256(reinterpret_cast<const uint8_t*>(serviceFqinStr.data()), serviceFqinStr.size());
+    std::string expectedSan = base32DnsSec(digest);
+
+    EXPECT_STREQ(rpcCredentials->subjectAlternativeName, expectedSan.c_str());
+    EXPECT_STREQ(rpcCredentials->vmName, "customvm");
     EXPECT_STREQ(rpcCredentials->rootCertsPem, "root-certs-pem");
     EXPECT_STREQ(rpcCredentials->certChainPem, "cert-chain-pem");
     EXPECT_NE(rpcCredentials->privateKeyPem, nullptr);

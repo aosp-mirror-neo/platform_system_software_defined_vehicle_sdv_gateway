@@ -40,20 +40,57 @@ namespace android::sdv::gateway::client {
 
 class RpcCredentialsManager final {
 public:
+    /**
+     * Creates an instance of RpcCredentialsManager.
+     *
+     * \param[in] notificationExecutor Shared pointer to NotificationExecutor used to dispatch
+     * notifications.
+     * \param[in] sdvComms Reference to the SdvComms instance for this process.
+     * \return SdvResult containing a unique_ptr to RpcCredentialsManager on success, or an
+     * SdvStatus error.
+     */
     static ::sdv::SdvResult<std::unique_ptr<RpcCredentialsManager>> Create(
             std::shared_ptr<NotificationExecutor> notificationExecutor,
             const sdv_comms::SdvComms& sdvComms);
     ~RpcCredentialsManager();
 
+    /**
+     * Returns true if RPC connections should use insecure credentials.
+     *
+     * \return true if CA is disabled and insecure RPC is to be used, false otherwise.
+     */
     bool isUseInsecureRpc() const;
 
+    /**
+     * Sets (or clears) the callback function for receiving notifications that the root certs have
+     * changed.
+     *
+     * \param[in] callback Function to be called when a client notification is available.  May be
+     * null to clear an existing callback.
+     * \param[in] userData Optional value that will be passed back as a parameter of the callback
+     * function.
+     */
     void setClientNotificationCallback(ASDVGateway_ClientNotificationCallback callback,
                                        void* userData);
 
-    ::sdv::SdvStatus createRpcCredentials(std::optional<std::string> subjectAlternativeName,
-                                          std::optional<std::string> vmName,
-                                          ASDVGateway_RpcCredentials_t** outRpcCredentialsConfig);
+    /**
+     * Creates RPC credentials for a target service identified by its FQIN.
+     *
+     * \param[in] fqin The fully-qualified instance name of the target service.
+     * \return SdvResult containing a pointer to ASDVGateway_RpcCredentials_t (or nullptr if
+     * insecure RPC is used) on success, or an SdvStatus error.
+     */
+    ::sdv::SdvResult<ASDVGateway_RpcCredentials_t*> createRpcCredentials(
+            const sdv_comms::id::ServiceFqin& fqin);
 
+    /**
+     * Implementation of ASDVGateway_Client_deleteRpcCredentials.
+     *
+     * Deletes the memory backing the RPC credentials owned by the client. The 'rpcCredentials'
+     * pointer becomes invalid after this call.
+     *
+     * \param[in] rpcCredentials Pointer to object owned by the SDV Gateway client to delete.
+     */
     void deleteRpcCredentials(ASDVGateway_RpcCredentials_t* rpcCredentials);
 
 private:
@@ -67,6 +104,7 @@ private:
     static void onAuthoritiesChanged(std::weak_ptr<OnAuthoritiesChangedState> cbState,
                                      const std::string& authoritiesListPem);
 
+    bool mUseInsecureRpc = false;
     std::mutex mMutex;
     std::unordered_map<ASDVGateway_RpcCredentials_t*, std::unique_ptr<RpcCredentialsEntry>>
             mRpcCredentials;

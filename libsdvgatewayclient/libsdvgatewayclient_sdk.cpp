@@ -23,6 +23,7 @@
 #include "SubscriptionManager.h"
 #include "libsdvgatewayclient.h"
 
+#include <aidl/google/sdv/rpc/IRpcAgent.h>
 #include <android-base/logging.h>
 #include <android/binder_process.h>
 
@@ -31,7 +32,6 @@
 
 ASDVGateway_StatusCode_t ASDVGateway_Client::init(sdv_comms::SdvComms& sdvComms,
                                                   ASDVGateway_Status_t* outStatus) const {
-    mSdvComms = &sdvComms;
     mPubMgr =
             std::make_unique<android::sdv::gateway::client::PublicationManager>(sdvComms,
                                                                                 mPublicationIdSeq);
@@ -47,6 +47,24 @@ ASDVGateway_StatusCode_t ASDVGateway_Client::init(sdv_comms::SdvComms& sdvComms,
                                                                      outStatus);
     }
     mRpcCredentialsManager = std::move(credentialsManagerResult.value());
+
+    auto rpcAgentResult =
+            android::sdv::gateway::client::waitForService<aidl::google::sdv::rpc::IRpcAgent>();
+    if (!rpcAgentResult.has_value()) {
+        return android::sdv::gateway::client::fillStatusIfFirstError(rpcAgentResult.error(),
+                                                                     outStatus);
+    }
+
+    auto discoveryResult =
+            android::sdv::gateway::client::RpcDiscovery::Create(*mRpcCredentialsManager, sdvComms,
+                                                                std::move(rpcAgentResult.value()));
+    if (!discoveryResult.has_value()) {
+        return android::sdv::gateway::client::fillStatusIfFirstError(discoveryResult.error(),
+                                                                     outStatus);
+    }
+    mRpcDiscovery = std::move(discoveryResult.value());
+
+    mSdvComms = &sdvComms;
 
     return ASDVGateway_StatusCode_OK;
 }
@@ -198,22 +216,6 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_unregisterRpcServer(
         const ASDVGateway_Client* /*client*/,
         const ASDVGateway_UnregisterRpcServerParams* /*params*/,
         ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByName(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_FindRpcServerByNameParams_t* /*findRpcServerByNameParams*/,
-        ASDVGateway_SocketAddress_t* /*outSocketAddress*/,
-        ASDVGateway_RpcCredentials_t** /*outRpcCredentials*/, ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByNameWithFd(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_FindRpcServerByNameParams_t* /*findRpcServerByNameParams*/,
-        int32_t* /*outClientSocketFileDescriptor*/,
-        ASDVGateway_RpcCredentials_t** /*outRpcCredentials*/, ASDVGateway_Status_t* /*outStatus*/) {
     return ASDVGateway_StatusCode_UNIMPLEMENTED;
 }
 }
