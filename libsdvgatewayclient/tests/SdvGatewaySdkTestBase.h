@@ -16,10 +16,13 @@
 
 #pragma once
 
+#include "MockCertificateAuthority.h"
 #include "SdvGatewayClientSdkImpl.h"
 #include "StatusWithErrorMsg.h"
 #include "libsdvgatewayclient.h"
 
+#include <android/binder_manager.h>
+#include <fakeservicemanager/FakeServiceManager.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -44,6 +47,8 @@ protected:
     void TearDown() override;
 
     ::testing::NiceMock<sdv_comms::MockSdvComms> mMockSdvComms;
+    std::shared_ptr<::android::sdv::gateway::client::test::CertificateAuthority>
+            mCertificateAuthority;
     ASDVGateway_Client* mClient{nullptr};
 };
 

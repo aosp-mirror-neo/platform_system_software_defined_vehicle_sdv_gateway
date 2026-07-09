@@ -26,11 +26,49 @@
 #include <openssl/ec.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
+#include <openssl/sha.h>
 #include <openssl/x509v3.h>
 
 #include <memory>
 
 namespace android::sdv::gateway::client {
+
+std::array<uint8_t, 32> sha256(const uint8_t* inputBytes, size_t inputBytesCount) {
+    std::array<uint8_t, SHA256_DIGEST_LENGTH> result;
+    SHA256_CTX sha256;
+    SHA256_Init(&sha256);
+    SHA256_Update(&sha256, inputBytes, inputBytesCount);
+    SHA256_Final(result.data(), &sha256);
+    return result;
+}
+
+std::string base32DnsSec(const std::array<uint8_t, 32>& input) {
+    // The alphabet is the same as one used in Rust.
+    // https://doc.servo.org/data_encoding/constant.BASE32_DNSSEC.html
+    const std::string alphabet = "0123456789abcdefghijklmnopqrstuv";
+
+    std::string result;
+    int bitsLeft = 0;
+    uint32_t buffer = 0;
+
+    for (uint8_t c : input) {
+        buffer = (buffer << 8) | static_cast<uint8_t>(c);
+        bitsLeft += 8;
+
+        while (bitsLeft >= 5) {
+            int i = (buffer >> (bitsLeft - 5)) & 31;
+            result += alphabet[i];
+            bitsLeft -= 5;
+        }
+    }
+
+    if (bitsLeft > 0) {
+        int i = (buffer << (5 - bitsLeft)) & 31;
+        result += alphabet[i];
+    }
+
+    return result;
+}
 
 namespace {
 
