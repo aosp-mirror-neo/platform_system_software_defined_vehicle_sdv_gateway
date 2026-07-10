@@ -1,0 +1,406 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "SubscriptionManager.h"
+
+#include "Conversion.h"
+#include "SdvGatewayClientSdkImpl.h"
+
+#include <algorithm>
+#include <cstring>
+#include <vector>
+
+#include <sdv/sd_registration.hpp>
+
+namespace {
+template <size_t N>
+bool isNullTerminated(const char (&arr)[N]) {
+    return std::memchr(arr, '\0', N) != nullptr;
+}
+}  // namespace
+
+namespace android::sdv::gateway::client {
+
+namespace sd = sdv_comms::sd;
+namespace id = sdv_comms::id;
+namespace dt = sdv_comms::dt;
+
+SubscriptionManager::SubscriptionManager(sdv_comms::SdvComms& sdvComms,
+                                         std::atomic<int32_t>& publicationIdSeq) :
+      mSdvComms(sdvComms), mPublicationIdSeq(publicationIdSeq) {}
+
+SubscriptionManager::~SubscriptionManager() = default;
+
+ASDVGateway_StatusCode_t SubscriptionManager::subscribeToPublicationByName(
+        const ASDVGateway_SubscribeToPublicationByNameParams_t& subscribeParams,
+        const ASDVGateway_Subscriber_Options_t* options,
+        ASDVGateway_SubscriptionNotificationCallback notificationCallback,
+        void* notificationCallbackUserData,
+        ASDVGateway_PublicationMetadata_t& outPublicationMetadata,
+        ASDVGateway_Status_t* outStatus) {
+    auto undaResult = sd::UnitNameDiscoveryArgs::Create(subscribeParams.packageName,
+                                                        subscribeParams.serviceBundleName,
+                                                        subscribeParams.serviceUnitName,
+                                                        subscribeParams.sdvVmName);
+    if (!undaResult.has_value()) {
+        return fillStatusIfFirstError(undaResult.error(), outStatus);
+    }
+
+    auto listResult = mSdvComms.ListUnitsByName(undaResult.value());
+    if (!listResult.has_value()) {
+        return fillStatusIfFirstError(listResult.error(), outStatus);
+    }
+
+    const auto& units = listResult.value();
+    if (units.empty()) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_NOT_FOUND,
+                                      "Publication unit not found", outStatus);
+    }
+    if (units.size() > 1) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
+                                      "Multiple services found for " +
+                                              std::string(subscribeParams.serviceUnitName),
+                                      outStatus);
+    }
+    // Get the only matching unit
+    const auto& unitDef = units[0];
+
+    dt::Subscriber::CreateOptions sdkOptions;
+    if (options != nullptr) {
+        sdkOptions.fetch_last_message =
+                (options->flags & ASDVGATEWAY_SUBSCRIBER_OPTIONS_FLAG_FETCHLASTMESSAGE) != 0;
+    }
+
+    auto createResult = mSdvComms.CreateSubscriber(unitDef.unit_identifier, sdkOptions);
+    if (!createResult.has_value()) {
+        return fillStatusIfFirstError(createResult.error(), outStatus);
+    }
+
+    if (!createResult.value()) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL, "Failed to get subscriber",
+                                      outStatus);
+    }
+
+    auto subscriber = std::move(createResult.value());
+    auto sdkMetadata = subscriber->GetMetadata();
+    if (sdkMetadata.GetMessageSize() == 0) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
+                                      "Message size in publisher metadata is 0", outStatus);
+    }
+    outPublicationMetadata.messageSizeBytes = sdkMetadata.GetMessageSize();
+    outPublicationMetadata.messageCount = sdkMetadata.GetMessageCount();
+
+    int32_t id = ++mPublicationIdSeq;
+    outPublicationMetadata.publicationId = id;
+
+    auto entry = std::make_unique<SubscriptionEntry>();
+    entry->subscriber = std::move(subscriber);
+    entry->messageSizeBytes = sdkMetadata.GetMessageSize();
+    entry->messageCount = sdkMetadata.GetMessageCount();
+
+    {
+        std::unique_lock<std::shared_mutex> guard(mSubscriptionsLock);
+        mSubscriptions.emplace(id, std::move(entry));
+    }
+
+    if (notificationCallback != nullptr) {
+        auto status =
+                setNotificationCallbackForPublicationId(id, notificationCallback,
+                                                        notificationCallbackUserData, outStatus);
+        if (status != ASDVGateway_StatusCode_OK) {
+            std::unique_lock<std::shared_mutex> guard(mSubscriptionsLock);
+            mSubscriptions.erase(id);
+            return status;
+        }
+    }
+
+    return ASDVGateway_StatusCode_OK;
+}
+
+ASDVGateway_StatusCode_t SubscriptionManager::unsubscribeFromPublication(
+        int32_t publicationId, ASDVGateway_Status_t* outStatus) {
+    std::unique_lock<std::shared_mutex> guard(mSubscriptionsLock);
+    if (mSubscriptions.erase(publicationId) == 0) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_NOT_FOUND,
+                                      "Unknown publication id: " + std::to_string(publicationId),
+                                      outStatus);
+    }
+    return ASDVGateway_StatusCode_OK;
+}
+
+ASDVGateway_StatusCode_t SubscriptionManager::setNotificationCallbackForPublicationId(
+        int32_t /*publicationId*/,
+        ASDVGateway_SubscriptionNotificationCallback /*notificationCallback*/,
+        void* /*notificationCallbackUserData*/, ASDVGateway_Status_t* outStatus) {
+    return fillStatusIfFirstError(ASDVGateway_StatusCode_UNIMPLEMENTED,
+                                  "Notifications are not supported", outStatus);
+}
+
+ASDVGateway_StatusCode_t SubscriptionManager::availableToRead(int32_t srcPublicationId,
+                                                              uint32_t* outAvailableToRead,
+                                                              ASDVGateway_Status_t* outStatus) {
+    *outAvailableToRead = 0;
+
+    std::shared_lock<std::shared_mutex> guard(mSubscriptionsLock);
+    auto it = mSubscriptions.find(srcPublicationId);
+    if (it == mSubscriptions.end()) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_NOT_FOUND,
+                                      "Unknown publication id: " + std::to_string(srcPublicationId),
+                                      outStatus);
+    }
+
+    auto result = it->second->subscriber->AvailableToRead();
+    if (!result.has_value()) {
+        return fillStatusIfFirstError(result.error(), outStatus);
+    }
+
+    *outAvailableToRead = result.value();
+    return ASDVGateway_StatusCode_OK;
+}
+
+ASDVGateway_StatusCode_t SubscriptionManager::readMessages(
+        int32_t srcPublicationId, uint8_t* destMessagesBuffer, uint32_t destMessagesBufferMaxSize,
+        bool readLatest, uint32_t* outActualMessageCount, ASDVGateway_Status_t* outStatus) {
+    if (outActualMessageCount == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "outActualMessageCount is null", outStatus);
+    }
+    *outActualMessageCount = 0;
+
+    if (destMessagesBuffer == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "destMessagesBuffer is null", outStatus);
+    }
+
+    std::shared_lock<std::shared_mutex> guard(mSubscriptionsLock);
+    auto it = mSubscriptions.find(srcPublicationId);
+    if (it == mSubscriptions.end()) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_NOT_FOUND,
+                                      "Unknown publication id: " + std::to_string(srcPublicationId),
+                                      outStatus);
+    }
+
+    auto& entry = it->second;
+    uint32_t desiredMessageCount = destMessagesBufferMaxSize / entry->messageSizeBytes;
+    if (desiredMessageCount == 0) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "Destination buffer size too small to fit one message",
+                                      outStatus);
+    }
+
+    auto availableResult = entry->subscriber->AvailableToRead();
+    if (!availableResult.has_value()) {
+        return fillStatusIfFirstError(availableResult.error(), outStatus);
+    }
+
+    uint32_t availableMessageCount = availableResult.value();
+    if (availableMessageCount == 0) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_UNAVAILABLE,
+                                      "no messages available for read", outStatus);
+    }
+
+    if (readLatest && availableMessageCount > desiredMessageCount) {
+        // Skip the oldest messages
+        // TODO(b/534411666): Replace this throwaway reads with a call to ASDV_SkipMessages (or
+        // the appropriate SDK wrapper method) when available.
+
+        // Do multiple reads in a loop to avoid heap allocation on the read hot path.
+        uint32_t skipCount = availableMessageCount - desiredMessageCount;
+        while (skipCount > 0) {
+            auto toSkip = std::min(skipCount, desiredMessageCount);
+            auto skipResult = entry->subscriber->ReadMessages(destMessagesBuffer,
+                                                              toSkip * entry->messageSizeBytes);
+            if (!skipResult.has_value()) {
+                return fillStatusIfFirstError(skipResult.error(), outStatus);
+            }
+            skipCount -= skipResult.value();
+        }
+    }
+
+    uint32_t actualMessageCount = std::min(desiredMessageCount, availableMessageCount);
+    auto readResult = entry->subscriber->ReadMessages(destMessagesBuffer,
+                                                      actualMessageCount * entry->messageSizeBytes);
+    if (!readResult.has_value()) {
+        return fillStatusIfFirstError(readResult.error(), outStatus);
+    }
+
+    *outActualMessageCount = readResult.value();
+    return ASDVGateway_StatusCode_OK;
+}
+
+}  // namespace android::sdv::gateway::client
+
+// libsdvgatewayclient ASDVGateway_Client_ subscription function implementations
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_subscribeToPublicationByName(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_SubscribeToPublicationByNameParams_t* subscribeParams,
+        const ASDVGateway_Subscriber_Options_t* options,
+        ASDVGateway_SubscriptionNotificationCallback notificationCallback,
+        void* notificationCallbackUserData,
+        ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
+        ASDVGateway_Status_t* outStatus) {
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+
+    if (!client->isInitialized()) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                       "Cannot subscribe before initComms", outStatus);
+    }
+
+    if (subscribeParams == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                       "subscribeParams is null", outStatus);
+    }
+
+    if (!isNullTerminated(subscribeParams->sdvVmName) ||
+        !isNullTerminated(subscribeParams->packageName) ||
+        !isNullTerminated(subscribeParams->serviceBundleName) ||
+        !isNullTerminated(subscribeParams->serviceUnitName)) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                       "subscribeParams fields must be null-terminated", outStatus);
+    }
+
+    if (outPublicationMetadata == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                       "outPublicationMetadata is null", outStatus);
+    }
+
+    return client->getSubMgr()->subscribeToPublicationByName(*subscribeParams, options,
+                                                             notificationCallback,
+                                                             notificationCallbackUserData,
+                                                             *outPublicationMetadata, outStatus);
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_setNotificationCallbackForPublicationId(
+        const ASDVGateway_Client* client, const int32_t publicationId,
+        ASDVGateway_SubscriptionNotificationCallback notificationCallback,
+        void* notificationCallbackUserData, ASDVGateway_Status_t* outStatus) {
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+
+    if (!client->isInitialized()) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                       "Cannot set notification callback before initComms",
+                                       outStatus);
+    }
+
+    return client->getSubMgr()
+            ->setNotificationCallbackForPublicationId(publicationId, notificationCallback,
+                                                      notificationCallbackUserData, outStatus);
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_unsubscribeFromPublication(
+        const ASDVGateway_Client* client, int32_t publicationId, ASDVGateway_Status_t* outStatus) {
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+
+    if (!client->isInitialized()) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                       "Cannot unsubscribe before initComms", outStatus);
+    }
+
+    return client->getSubMgr()->unsubscribeFromPublication(publicationId, outStatus);
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_availableToRead(ASDVGateway_Client* client,
+                                                            int32_t srcPublicationId,
+                                                            uint32_t* outAvailableToRead,
+                                                            ASDVGateway_Status_t* outStatus) {
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+
+    if (!client->isInitialized()) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                       "Cannot query available to read before initComms",
+                                       outStatus);
+    }
+
+    if (outAvailableToRead == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                       "outAvailableToRead is null", outStatus);
+    }
+
+    return client->getSubMgr()->availableToRead(srcPublicationId, outAvailableToRead, outStatus);
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_readAvailableMessages(
+        ASDVGateway_Client* client, int32_t srcPublicationId, uint8_t* destMessagesBuffer,
+        uint32_t destMessagesBufferMaxSize, uint32_t* outActualMessageCount,
+        ASDVGateway_Status_t* outStatus) {
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+
+    if (!client->isInitialized()) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                       "Cannot read messages before initComms", outStatus);
+    }
+
+    return client->getSubMgr()->readMessages(srcPublicationId, destMessagesBuffer,
+                                             destMessagesBufferMaxSize, /*readLatest=*/false,
+                                             outActualMessageCount, outStatus);
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_readLatestAvailableMessages(
+        ASDVGateway_Client* client, int32_t srcPublicationId, uint8_t* destMessagesBuffer,
+        uint32_t destMessagesBufferMaxSize, uint32_t* outActualMessageCount,
+        ASDVGateway_Status_t* outStatus) {
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+
+    if (!client->isInitialized()) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                       "Cannot read latest messages before initComms", outStatus);
+    }
+
+    return client->getSubMgr()->readMessages(srcPublicationId, destMessagesBuffer,
+                                             destMessagesBufferMaxSize, /*readLatest=*/true,
+                                             outActualMessageCount, outStatus);
+}

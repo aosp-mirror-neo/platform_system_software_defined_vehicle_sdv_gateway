@@ -78,6 +78,8 @@ ASDVGateway_StatusCode_t fillStatusIfFirstError(ASDVGateway_StatusCode_t statusC
 ASDVGateway_StatusCode_t fillStatusIfFirstError(const ndk::ScopedAStatus& binderStatus,
                                                 ASDVGateway_Status_t* outStatus);
 
+void fillStatusWithOk(ASDVGateway_Status_t* outStatus);
+
 ASDVGateway_StatusCode_t fillServiceFqinFromAidl(
         const aidl::google::sdv::identity::ServiceFqin& aidlServiceFqin,
         ASDVGateway_ServiceFqin_t* outServiceFqin, ASDVGateway_Status_t* outStatus);

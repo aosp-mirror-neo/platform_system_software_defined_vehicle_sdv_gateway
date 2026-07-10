@@ -19,6 +19,7 @@
 #include "Conversion.h"
 #include "PublicationManager.h"
 #include "SdvGatewayClientSdkImpl.h"
+#include "SubscriptionManager.h"
 #include "libsdvgatewayclient.h"
 
 #include <android-base/logging.h>
@@ -27,47 +28,18 @@
 #include <atomic>
 #include <memory>
 
-struct ASDVGateway_Client {
-public:
-    ASDVGateway_Client() = default;
-
-    void init(sdv_comms::SdvComms& sdvComms) const {
-        mSdvComms = &sdvComms;
-        mPubMgr = std::make_unique<
-                android::sdv::gateway::client::PublicationManager>(sdvComms, mPublicationIdSeq);
-    }
-
-    bool isInitialized() const { return mSdvComms != nullptr; }
-
-    sdv_comms::SdvComms* getSdvComms() const { return mSdvComms; }
-    android::sdv::gateway::client::PublicationManager* getPubMgr() const { return mPubMgr.get(); }
-
-private:
-    // Most members are mutable because they can't be set until initComms is called (or need to be
-    // mutably referenced within initComms), and that function takes a const ASDVGateway_Client*.
-
-    mutable sdv_comms::SdvComms* mSdvComms = nullptr;
-
-    // ID sequence counter shared between publications and subscriptions to avoid collisions
-    mutable std::atomic<int32_t> mPublicationIdSeq{0};
-
-    mutable std::unique_ptr<android::sdv::gateway::client::PublicationManager> mPubMgr;
-};
+void ASDVGateway_Client::init(sdv_comms::SdvComms& sdvComms) const {
+    mSdvComms = &sdvComms;
+    mPubMgr =
+            std::make_unique<android::sdv::gateway::client::PublicationManager>(sdvComms,
+                                                                                mPublicationIdSeq);
+    mSubMgr =
+            std::make_unique<android::sdv::gateway::client::SubscriptionManager>(sdvComms,
+                                                                                 mPublicationIdSeq);
+}
 
 namespace android::sdv::gateway::client {
-
 namespace {
-
-void fillStatusWithOk(ASDVGateway_Status_t* outStatus) {
-    if (outStatus == nullptr) {
-        return;
-    }
-
-    outStatus->statusCode = ASDVGateway_StatusCode_OK;
-    if (outStatus->errorMessage != nullptr && outStatus->maxErrorMessageSize > 0) {
-        outStatus->errorMessage[0] = '\0';
-    }
-}
 
 std::atomic<bool> gIsClientCreated = false;
 
@@ -431,51 +403,6 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_destroyPublication(ASDVGateway_Clien
     }
 
     return client->getPubMgr()->destroyPublication(publicationId, outStatus);
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_subscribeToPublicationByName(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_SubscribeToPublicationByNameParams_t* /* subscribeParams */,
-        const ASDVGateway_Subscriber_Options_t* /*options*/,
-        ASDVGateway_SubscriptionNotificationCallback /*notificationCallback*/,
-        void* /*notificationCallbackUserData*/,
-        ASDVGateway_PublicationMetadata_t* /*outPublicationMetadata*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_setNotificationCallbackForPublicationId(
-        const ASDVGateway_Client* /*client*/, const int32_t /*publicationId*/,
-        ASDVGateway_SubscriptionNotificationCallback /*notificationCallback*/,
-        void* /*notificationCallbackUserData*/, ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_unsubscribeFromPublication(
-        const ASDVGateway_Client* /*client*/, int32_t /*publicationId*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_availableToRead(ASDVGateway_Client* /*client*/,
-                                                            int32_t /*srcPublicationId*/,
-                                                            uint32_t* /*outAvailableToRead*/,
-                                                            ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_readAvailableMessages(
-        ASDVGateway_Client* /*client*/, int32_t /*srcPublicationId*/,
-        uint8_t* /*destMessagesBuffer*/, uint32_t /*destMessagesBufferMaxSize*/,
-        uint32_t* /*outActualMessageCount*/, ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_readLatestAvailableMessages(
-        ASDVGateway_Client* /*client*/, int32_t /*srcPublicationId*/,
-        uint8_t* /*destMessagesBuffer*/, uint32_t /*destMessagesBufferMaxSize*/,
-        uint32_t* /*outActualMessageCount*/, ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
 }
 
 ASDVGateway_StatusCode_t ASDVGateway_Client_publishMessages(ASDVGateway_Client* client,

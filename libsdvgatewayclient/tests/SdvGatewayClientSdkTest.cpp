@@ -338,23 +338,6 @@ TEST_F(SdvGatewayClientSdkTest, AllOtherFunctionsReturnUnimplemented) {
                                                                               &status),
               ASDVGateway_StatusCode_UNIMPLEMENTED);
 
-    // 2. Publisher / Subscriber Functions
-    EXPECT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, nullptr, nullptr, nullptr,
-                                                              nullptr, nullptr, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_setNotificationCallbackForPublicationId(mClient, 0, nullptr,
-                                                                         nullptr, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_unsubscribeFromPublication(mClient, 0, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_availableToRead(mClient, 0, nullptr, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_readAvailableMessages(mClient, 0, nullptr, 0, nullptr, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_readLatestAvailableMessages(mClient, 0, nullptr, 0, nullptr,
-                                                             &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-
     // 3. RPC support
     EXPECT_EQ(ASDVGateway_Client_isRpcAvailable(mClient), false);
     EXPECT_EQ(ASDVGateway_Client_isProcessBoundToSdvRpcNetworkInterface(mClient), false);
