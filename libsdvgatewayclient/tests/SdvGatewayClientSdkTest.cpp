@@ -339,14 +339,6 @@ TEST_F(SdvGatewayClientSdkTest, AllOtherFunctionsReturnUnimplemented) {
               ASDVGateway_StatusCode_UNIMPLEMENTED);
 
     // 2. Publisher / Subscriber Functions
-    ASDVGateway_CreatePublicationParams_t createPublicationParams = {};
-    EXPECT_EQ(ASDVGateway_Client_createPublication(mClient, &createPublicationParams, nullptr,
-                                                   &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_createPublicationV2(mClient, nullptr, nullptr, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_destroyPublication(mClient, 0, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
     EXPECT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, nullptr, nullptr, nullptr,
                                                               nullptr, nullptr, &status),
               ASDVGateway_StatusCode_UNIMPLEMENTED);
@@ -361,8 +353,6 @@ TEST_F(SdvGatewayClientSdkTest, AllOtherFunctionsReturnUnimplemented) {
               ASDVGateway_StatusCode_UNIMPLEMENTED);
     EXPECT_EQ(ASDVGateway_Client_readLatestAvailableMessages(mClient, 0, nullptr, 0, nullptr,
                                                              &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_publishMessages(mClient, nullptr, 0, 0, &status),
               ASDVGateway_StatusCode_UNIMPLEMENTED);
 
     // 3. RPC support

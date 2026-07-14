@@ -354,4 +354,25 @@ ASDVGateway_StatusCode_t fillServiceUnitIdentifierFromAidl(
     return ASDVGateway_StatusCode_OK;
 }
 
+ASDVGateway_CreatePublicationParamsV2_t convertCreatePublicationParamsToV2(
+        const ASDVGateway_CreatePublicationParams_t* v1) {
+    ASDVGateway_CreatePublicationParamsV2_t v2 = {};
+
+    std::ranges::copy(v1->serviceUnitName, v2.serviceUnitName);
+
+    std::ranges::copy(v1->unitType.sdvPackageName, v2.unitType.sdvPackageName);
+    std::ranges::copy(v1->unitType.serviceBundleName, v2.unitType.serviceBundleName);
+    std::ranges::copy(v1->unitType.unitTypeName, v2.unitType.unitTypeName);
+
+    v2.publisherUnitMetadata.version = v1->publisherUnitMetadata.version;
+    v2.publisherUnitMetadata.messageSizeBytes = v1->publisherUnitMetadata.messageSizeBytes;
+    v2.publisherUnitMetadata.messageCount = v1->publisherUnitMetadata.messageCount;
+    // That's the only difference between V1 and V2: V1 does not have topicName.
+    std::ranges::fill(v2.publisherUnitMetadata.topicName, '\0');
+
+    v2.applicationMetadata = v1->applicationMetadata;
+
+    return v2;
+}
+
 }  // namespace android::sdv::gateway::client

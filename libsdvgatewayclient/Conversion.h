@@ -113,4 +113,7 @@ ASDVGateway_StatusCode_t fillServiceUnitIdentifierFromAidl(
         ASDVGateway_ServiceUnitIdentifier_t* outServiceUnitIdentifier,
         ASDVGateway_Status_t* outStatus);
 
+ASDVGateway_CreatePublicationParamsV2_t convertCreatePublicationParamsToV2(
+        const ASDVGateway_CreatePublicationParams_t* v1);
+
 }  // namespace android::sdv::gateway::client
