@@ -16,14 +16,37 @@
 
 #pragma once
 
+#include "PublicationManager.h"
+#include "SubscriptionManager.h"
 #include "libsdvgatewayclient.h"
 
+#include <atomic>
 #include <functional>
+#include <memory>
 
 #include <sdv/sdv_comms.hpp>
 #include <sdv/status.hpp>
 
 // SDK-based implementations of ASDVGateway_Client initialization and self-identity functions.
+
+struct ASDVGateway_Client {
+public:
+    ASDVGateway_Client() = default;
+
+    void init(sdv_comms::SdvComms& sdvComms) const;
+
+    bool isInitialized() const { return mSdvComms != nullptr; }
+
+    sdv_comms::SdvComms* getSdvComms() const { return mSdvComms; }
+    android::sdv::gateway::client::PublicationManager* getPubMgr() const { return mPubMgr.get(); }
+    android::sdv::gateway::client::SubscriptionManager* getSubMgr() const { return mSubMgr.get(); }
+
+private:
+    mutable sdv_comms::SdvComms* mSdvComms = nullptr;
+    mutable std::atomic<int32_t> mPublicationIdSeq{0};
+    mutable std::unique_ptr<android::sdv::gateway::client::PublicationManager> mPubMgr;
+    mutable std::unique_ptr<android::sdv::gateway::client::SubscriptionManager> mSubMgr;
+};
 
 namespace android::sdv::gateway::client {
 

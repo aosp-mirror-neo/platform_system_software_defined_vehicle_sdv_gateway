@@ -181,6 +181,16 @@ ASDVGateway_StatusCode_t fillStatusIfFirstError(const ScopedAStatus& binderStatu
     }
 }
 
+void fillStatusWithOk(ASDVGateway_Status_t* outStatus) {
+    if (!outStatus) {
+        return;
+    }
+    outStatus->statusCode = ASDVGateway_StatusCode_OK;
+    if (outStatus->errorMessage != nullptr && outStatus->maxErrorMessageSize > 0) {
+        outStatus->errorMessage[0] = '\0';
+    }
+}
+
 ASDVGateway_StatusCode_t fillServiceFqinFromAidl(
         const aidl::google::sdv::identity::ServiceFqin& aidlServiceFqin,
         ASDVGateway_ServiceFqin_t* outServiceFqin, ASDVGateway_Status_t* outStatus) {

@@ -41,17 +41,6 @@ namespace {
 using android::sdv::gateway::client::SdvGatewayClientImpl;
 using ndk::SpAIBinder;
 
-void fillStatusWithOk(ASDVGateway_Status_t* outStatus) {
-    if (outStatus == nullptr) {
-        return;
-    }
-
-    outStatus->statusCode = ASDVGateway_StatusCode_OK;
-    if (outStatus->errorMessage != nullptr && outStatus->maxErrorMessageSize > 0) {
-        outStatus->errorMessage[0] = '\0';
-    }
-}
-
 }  // namespace
 
 namespace {

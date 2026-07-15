@@ -59,6 +59,7 @@ cc_library {
         "libsdvgatewayclient_sdk.cpp",
         "PublicationManager.cpp",
         "SdvGatewayClientSdkImpl.cpp",
+        "SubscriptionManager.cpp",
     ],
     shared_libs: [
         "libsdv_comms_cpp",
@@ -141,6 +142,7 @@ cc_test {
         "tests/ConversionTest.cpp",
         "tests/PublicationManagerTest.cpp",
         "tests/SdvGatewayClientSdkTest.cpp",
+        "tests/SubscriptionManagerTest.cpp",
     ],
     data: [
         ":libsdv_comms_cpp",
