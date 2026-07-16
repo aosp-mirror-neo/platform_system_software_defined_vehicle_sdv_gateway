@@ -246,11 +246,12 @@ typedef enum ASDVGateway_ClientNotificationType : int32_t {
 } ASDVGateway_ClientNotificationType_t;
 
 /**
- * Callback for receiving notifications from Data Tunnel for subscriptions.
+ * Callback for receiving notifications of ASDVGateway_ClientNotificationType events.
  *
- * \param notificationType the pointer to a structure holding the arguments of the notification. The
- * underlying memory of the notification and of any pointer it holds is released after the callback
- * completes.
+ * NOTE: The callback function must avoid blocking or lengthy computation, as this will delay
+ * delivery of other notifications or other internal operations.
+ *
+ * \param notificationType the type of event that occurred.
  * \param userData optional value set by the user together with the callback.
  */
 typedef void (*ASDVGateway_ClientNotificationCallback)(
@@ -290,6 +291,9 @@ typedef struct ASDVGateway_SubscriptionNotificationData {
 
 /**
  * Callback for receiving notifications from Data Tunnel for subscriptions.
+ *
+ * NOTE: The callback function must avoid blocking or lengthy computation, as this will delay
+ * delivery of other notifications or other internal operations.
  *
  * \param notification the pointer to a structure holding the arguments of the notification. The
  * underlying memory of the notification and of any pointer it holds is released after the callback
@@ -970,6 +974,9 @@ ASDVGateway_StatusCode_t ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetad
 
 /**
  * ServiceUnitChangeListenerCallback is a listener callback function for service unit events.
+ *
+ * NOTE: The callback function must avoid blocking or lengthy computation, as this will delay
+ * delivery of other notifications or other internal operations.
  */
 typedef void (*ASDVGateway_ServiceUnitChangeListenerCallback)(
         const ASDVGateway_ServiceUnitChangeEventType eventType,

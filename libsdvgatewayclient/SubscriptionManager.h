@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "NotificationExecutor.h"
 #include "libsdvgatewayclient.h"
 
 #include <atomic>
@@ -30,7 +31,8 @@ namespace android::sdv::gateway::client {
 
 class SubscriptionManager {
 public:
-    SubscriptionManager(sdv_comms::SdvComms& sdvComms, std::atomic<int32_t>& publicationIdSeq);
+    SubscriptionManager(sdv_comms::SdvComms& sdvComms, std::atomic<int32_t>& publicationIdSeq,
+                        NotificationExecutor& notificationExecutor);
     ~SubscriptionManager();
 
     // Prevent copying and moving
@@ -67,14 +69,21 @@ private:
     struct SubscriptionEntry {
         std::unique_ptr<sdv_comms::dt::Subscriber> subscriber;
         uint32_t messageSizeBytes = 0;
-        uint32_t messageCount = 0;
+        ASDVGateway_SubscriptionNotificationData_t notificationData;
+        // We use recursive_mutex to avoid self-deadlock if an application tries to modify
+        // a subscription callback from within a callback execution.
+        std::recursive_mutex callbackLock;
+        ASDVGateway_SubscriptionNotificationCallback callback = nullptr;
+        void* callbackUserData = nullptr;
+        uint32_t minIntervalMs = 0;
     };
 
     sdv_comms::SdvComms& mSdvComms;
     std::atomic<int32_t>& mPublicationIdSeq;
+    NotificationExecutor& mNotificationExecutor;
 
     std::shared_mutex mSubscriptionsLock;
-    std::unordered_map<int32_t, std::unique_ptr<SubscriptionEntry>> mSubscriptions;
+    std::unordered_map<int32_t, std::shared_ptr<SubscriptionEntry>> mSubscriptions;
 };
 
 }  // namespace android::sdv::gateway::client

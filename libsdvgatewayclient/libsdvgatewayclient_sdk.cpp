@@ -33,9 +33,9 @@ void ASDVGateway_Client::init(sdv_comms::SdvComms& sdvComms) const {
     mPubMgr =
             std::make_unique<android::sdv::gateway::client::PublicationManager>(sdvComms,
                                                                                 mPublicationIdSeq);
-    mSubMgr =
-            std::make_unique<android::sdv::gateway::client::SubscriptionManager>(sdvComms,
-                                                                                 mPublicationIdSeq);
+    mSubMgr = std::make_unique<
+            android::sdv::gateway::client::SubscriptionManager>(sdvComms, mPublicationIdSeq,
+                                                                mNotificationExecutor);
 }
 
 namespace android::sdv::gateway::client {

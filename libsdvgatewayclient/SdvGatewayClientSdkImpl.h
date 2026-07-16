@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include "NotificationExecutor.h"
 #include "PublicationManager.h"
 #include "SubscriptionManager.h"
 #include "libsdvgatewayclient.h"
@@ -44,6 +45,9 @@ public:
 private:
     mutable sdv_comms::SdvComms* mSdvComms = nullptr;
     mutable std::atomic<int32_t> mPublicationIdSeq{0};
+    // NOTE: mNotificationExecutor must precede any components that depend on it in the field order,
+    // so that it is destroyed *after* them.
+    mutable android::sdv::gateway::client::NotificationExecutor mNotificationExecutor;
     mutable std::unique_ptr<android::sdv::gateway::client::PublicationManager> mPubMgr;
     mutable std::unique_ptr<android::sdv::gateway::client::SubscriptionManager> mSubMgr;
 };
