@@ -32,7 +32,7 @@ namespace android::sdv::gateway::client {
 class SubscriptionManager {
 public:
     SubscriptionManager(sdv_comms::SdvComms& sdvComms, std::atomic<int32_t>& publicationIdSeq,
-                        NotificationExecutor& notificationExecutor);
+                        std::shared_ptr<NotificationExecutor> notificationExecutor);
     ~SubscriptionManager();
 
     // Prevent copying and moving
@@ -80,7 +80,7 @@ private:
 
     sdv_comms::SdvComms& mSdvComms;
     std::atomic<int32_t>& mPublicationIdSeq;
-    NotificationExecutor& mNotificationExecutor;
+    std::shared_ptr<NotificationExecutor> mNotificationExecutor;
 
     std::shared_mutex mSubscriptionsLock;
     std::unordered_map<int32_t, std::shared_ptr<SubscriptionEntry>> mSubscriptions;

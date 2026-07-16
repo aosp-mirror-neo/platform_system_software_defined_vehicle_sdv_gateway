@@ -186,37 +186,6 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_createServiceFqin(
     return CreateServiceFqin(serviceFqin, serviceFqinSize, outServiceFqin, outStatus);
 }
 
-ASDVGateway_StatusCode_t ASDVGateway_Client_registerListenerForServiceUnitChangeByName(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_UnitNameDiscoveryArgs_t* /*unitName*/,
-        ASDVGateway_ServiceUnitChangeListenerCallback /*listenerCallback*/, void* /*userData*/,
-        ASDVGateway_ServiceUnitChangeByNameListenerHandle** /*outListenerHandle*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_unregisterListenerForServiceUnitChangeByName(
-        const ASDVGateway_Client* /*client*/,
-        ASDVGateway_ServiceUnitChangeByNameListenerHandle* /*listenerHandle*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_registerListenerForServiceUnitChangeByType(
-        const ASDVGateway_Client* /*client*/, const ASDVGateway_UnitType_t* /*unitType*/,
-        ASDVGateway_ServiceUnitChangeListenerCallback /*listenerCallback*/, void* /*userData*/,
-        ASDVGateway_ServiceUnitChangeByTypeListenerHandle** /*outListenerHandle*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_unregisterListenerForServiceUnitChangeByType(
-        const ASDVGateway_Client* /*client*/,
-        ASDVGateway_ServiceUnitChangeByTypeListenerHandle* /*listenerHandle*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
 ASDVGateway_StatusCode_t ASDVGateway_Client_rpcCredentials(
         const ASDVGateway_Client* /*client*/, ASDVGateway_RpcCredentials_t** /*outRpcCredentials*/,
         ASDVGateway_Status_t* /*outStatus*/) {
