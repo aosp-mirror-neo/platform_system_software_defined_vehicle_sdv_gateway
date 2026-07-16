@@ -175,3 +175,99 @@ ASDVGateway_StatusCode_t PublicationManager::publishMessages(const uint8_t* srcM
 }
 
 }  // namespace android::sdv::gateway::client
+
+// libsdvgatewayclient ASDVGateway_Client_ publication function implementations
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_createPublication(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_CreatePublicationParams_t* createPublicationParams,
+        ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
+        ASDVGateway_Status_t* outStatus) {
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+    if (createPublicationParams == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                       "createPublicationParams is null", outStatus);
+    }
+
+    if (!client->isInitialized()) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                       "Cannot create publication before initComms", outStatus);
+    }
+
+    ASDVGateway_CreatePublicationParamsV2_t createPublicationParamsV2 =
+            android::sdv::gateway::client::convertCreatePublicationParamsToV2(
+                    createPublicationParams);
+
+    return client->getPubMgr()->createPublicationV2(&createPublicationParamsV2,
+                                                    outPublicationMetadata, outStatus);
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_createPublicationV2(
+        const ASDVGateway_Client* client,
+        const ASDVGateway_CreatePublicationParamsV2_t* createPublicationParams,
+        ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
+        ASDVGateway_Status_t* outStatus) {
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+
+    if (!client->isInitialized()) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                       "Cannot create publication before initComms", outStatus);
+    }
+
+    return client->getPubMgr()->createPublicationV2(createPublicationParams, outPublicationMetadata,
+                                                    outStatus);
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_destroyPublication(ASDVGateway_Client* client,
+                                                               int32_t publicationId,
+                                                               ASDVGateway_Status_t* outStatus) {
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+
+    if (!client->isInitialized()) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                       "Cannot destroy publication before initComms", outStatus);
+    }
+
+    return client->getPubMgr()->destroyPublication(publicationId, outStatus);
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_publishMessages(ASDVGateway_Client* client,
+                                                            const uint8_t* srcMessagesBuffer,
+                                                            uint32_t srcMessagesBufferSize,
+                                                            int32_t destPublicationId,
+                                                            ASDVGateway_Status_t* outStatus) {
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+
+    if (!client->isInitialized()) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                       "Cannot publish messages before initComms", outStatus);
+    }
+
+    return client->getPubMgr()->publishMessages(srcMessagesBuffer, srcMessagesBufferSize,
+                                                destPublicationId, outStatus);
+}

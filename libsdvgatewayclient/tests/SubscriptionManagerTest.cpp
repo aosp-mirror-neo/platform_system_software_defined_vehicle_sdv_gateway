@@ -63,6 +63,75 @@ protected:
         OverrideGetSdvCommsFnForTesting(nullptr);
     }
 
+    sdv_comms::dt::MockSubscriber* createAndStubMockSubscriber(
+            const std::string& publisherUnitName = "my-publisher",
+            const std::string& vmName = "my-vm",
+            const std::string& packageName = "test.package.name",
+            const std::string& bundleName = "TestBundle", int32_t messageSize = kMessageSizeBytes,
+            int32_t messageCount = kMessageCount) {
+        auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
+        auto* mockSubscriberPtr = mockSubscriber.get();
+
+        auto pubMetadataResult = sdv_comms::sd::PublisherUnitMetadata::Create();
+        EXPECT_TRUE(pubMetadataResult.IsValid());
+        EXPECT_TRUE(pubMetadataResult.SetMessageSize(messageSize).isOk());
+        EXPECT_TRUE(pubMetadataResult.SetMessageCount(messageCount).isOk());
+
+        EXPECT_CALL(*mockSubscriberPtr, GetMetadata()).WillRepeatedly(Return(pubMetadataResult));
+
+        auto serviceFqin =
+                sdv_comms::id::ServiceFqin::Create(vmName, packageName, bundleName, "default")
+                        .value();
+        auto serviceId = sdv_comms::id::ServiceIdentity::Create(42, serviceFqin, {}).value();
+        auto unitId = sdv_comms::id::UnitIdentifier::Create(serviceId, publisherUnitName).value();
+
+        std::vector<sdv_comms::sd::ServiceUnitDefinition> units = {
+                {
+                        .unit_identifier = unitId,
+                        .unit_type =
+                                sdv_comms::sd::UnitType::Create(packageName, bundleName, "MyType")
+                                        .value(),
+                        .location = sdv_comms::sd::ServiceUnitDefinition::RelativeLocation::
+                                LocalSdvInstance,
+                },
+        };
+
+        EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
+        EXPECT_CALL(mMockSdvComms, CreateSubscriber(Eq(unitId), _))
+                .WillOnce([sub = std::move(mockSubscriber)](const sdv_comms::id::UnitIdentifier&,
+                                                            sdv_comms::dt::Subscriber::
+                                                                    CreateOptions) mutable {
+                    return ::sdv::SdvResult<std::unique_ptr<sdv_comms::dt::Subscriber>>(
+                            std::move(sub));
+                });
+
+        return mockSubscriberPtr;
+    }
+
+    struct SubscriptionSetup {
+        sdv_comms::dt::MockSubscriber* mockSubscriberPtr = nullptr;
+        int32_t publicationId = 0;
+    };
+
+    SubscriptionSetup subscribeTestHelper(
+            ASDVGateway_SubscriptionNotificationCallback notificationCallback = nullptr,
+            void* userData = nullptr, const ASDVGateway_Subscriber_Options_t* options = nullptr) {
+        auto* mockSubscriberPtr = createAndStubMockSubscriber();
+        ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
+                .sdvVmName = "my-vm",
+                .packageName = "test.package.name",
+                .serviceBundleName = "TestBundle",
+                .serviceUnitName = "my-publisher",
+        };
+        ASDVGateway_PublicationMetadata_t outMetadata{};
+        StatusWithErrorMsg status;
+        EXPECT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams,
+                                                                  options, notificationCallback,
+                                                                  userData, &outMetadata, &status),
+                  ASDVGateway_StatusCode_OK);
+        return {mockSubscriberPtr, outMetadata.publicationId};
+    }
+
     NiceMock<sdv_comms::MockSdvComms> mMockSdvComms;
     ASDVGateway_Client* mClient{nullptr};
 
@@ -132,7 +201,7 @@ TEST_F(SubscriptionManagerTest, SubscribeToPublicationByNameSucceeds) {
     EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
 }
 
-TEST_F(SubscriptionManagerTest, SubscribeToPublicationByNameWithCallbackReturnsUnimplemented) {
+TEST_F(SubscriptionManagerTest, SubscribeToPublicationByNameWithCallbackSucceeds) {
     StatusWithErrorMsg status;
 
     auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
@@ -164,6 +233,11 @@ TEST_F(SubscriptionManagerTest, SubscribeToPublicationByNameWithCallbackReturnsU
     };
 
     EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
+
+    sdv_comms::dt::Subscriber::NotificationCallback capturedCallback;
+    EXPECT_CALL(*mockSubscriberPtr, SetNotificationHandler(_, Eq(100u)))
+            .WillOnce(DoAll(SaveArg<0>(&capturedCallback),
+                            Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk))));
 
     EXPECT_CALL(mMockSdvComms, CreateSubscriber(Eq(unitId), _))
             .WillOnce([&](const sdv_comms::id::UnitIdentifier&,
@@ -179,74 +253,56 @@ TEST_F(SubscriptionManagerTest, SubscribeToPublicationByNameWithCallbackReturnsU
             .serviceUnitName = "my-publisher",
     };
 
-    auto dummyCallback = [](const ASDVGateway_SubscriptionNotificationData_t*, void*) {};
+    ASDVGateway_Subscriber_Options_t options = {
+            .flags = ASDVGATEWAY_SUBSCRIBER_OPTIONS_FLAG_NONE,
+            .minIntervalMs = 100,
+    };
 
-    EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
+    struct CallbackData {
+        std::mutex mutex;
+        std::condition_variable cv;
+        bool triggered = false;
+        int32_t publicationId = 0;
+    } callbackData;
+
+    auto notificationCallback = [](const ASDVGateway_SubscriptionNotificationData_t* event,
+                                   void* userData) {
+        auto* data = static_cast<CallbackData*>(userData);
+        std::lock_guard<std::mutex> lock(data->mutex);
+        data->triggered = true;
+        data->publicationId = event->publication.publicationId;
+        data->cv.notify_one();
+    };
 
     ASDVGateway_PublicationMetadata_t outMetadata;
-    EXPECT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
-                                                              dummyCallback, nullptr, &outMetadata,
-                                                              &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
+    EXPECT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, &options,
+                                                              notificationCallback, &callbackData,
+                                                              &outMetadata, &status),
+              ASDVGateway_StatusCode_OK)
+            << "Error message: " << status.errorMessage;
+
+    ASSERT_TRUE(capturedCallback);
+    capturedCallback(sdv_comms::dt::Subscriber::NotificationType::DataAvailable);
+
+    {
+        std::unique_lock<std::mutex> lock(callbackData.mutex);
+        callbackData.cv.wait(lock, [&]() { return callbackData.triggered; });
+    }
+
+    EXPECT_TRUE(callbackData.triggered);
+    EXPECT_EQ(callbackData.publicationId, outMetadata.publicationId);
+
+    EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
 }
 
 TEST_F(SubscriptionManagerTest, AvailableToReadSucceeds) {
     StatusWithErrorMsg status;
-
-    auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
-    auto* mockSubscriberPtr = mockSubscriber.get();
-
-    auto pubMetadataResult = sdv_comms::sd::PublisherUnitMetadata::Create();
-    ASSERT_TRUE(pubMetadataResult.IsValid());
-    ASSERT_TRUE(pubMetadataResult.SetMessageSize(kMessageSizeBytes).isOk());
-    ASSERT_TRUE(pubMetadataResult.SetMessageCount(kMessageCount).isOk());
-
-    EXPECT_CALL(*mockSubscriberPtr, GetMetadata()).WillRepeatedly(Return(pubMetadataResult));
-
-    // Stub discovery call
-    auto serviceFqin = sdv_comms::id::ServiceFqin::Create("my-vm", "test.package.name",
-                                                          "TestBundle", "default")
-                               .value();
-    auto serviceId = sdv_comms::id::ServiceIdentity::Create(42, serviceFqin, {}).value();
-    auto unitId = sdv_comms::id::UnitIdentifier::Create(serviceId, "my-publisher").value();
-
-    std::vector<sdv_comms::sd::ServiceUnitDefinition> units = {
-            {
-                    .unit_identifier = unitId,
-                    .unit_type = sdv_comms::sd::UnitType::Create("test.package.name", "TestBundle",
-                                                                 "MyType")
-                                         .value(),
-                    .location = sdv_comms::sd::ServiceUnitDefinition::RelativeLocation::
-                            LocalSdvInstance,
-            },
-    };
-
-    EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
-    EXPECT_CALL(mMockSdvComms, CreateSubscriber(_, _))
-            .WillOnce([&](const sdv_comms::id::UnitIdentifier&,
-                          sdv_comms::dt::Subscriber::CreateOptions) {
-                return ::sdv::SdvResult<std::unique_ptr<sdv_comms::dt::Subscriber>>(
-                        std::move(mockSubscriber));
-            });
-
-    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
-            .sdvVmName = "my-vm",
-            .packageName = "test.package.name",
-            .serviceBundleName = "TestBundle",
-            .serviceUnitName = "my-publisher",
-    };
-
-    ASDVGateway_PublicationMetadata_t outMetadata;
-    ASSERT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
-                                                              nullptr, nullptr, &outMetadata,
-                                                              &status),
-              ASDVGateway_StatusCode_OK);
+    auto [mockSubscriberPtr, publicationId] = subscribeTestHelper();
 
     EXPECT_CALL(*mockSubscriberPtr, AvailableToRead()).WillOnce(Return(5u));
 
     uint32_t outAvailable = 0;
-    EXPECT_EQ(ASDVGateway_Client_availableToRead(mClient, outMetadata.publicationId, &outAvailable,
-                                                 &status),
+    EXPECT_EQ(ASDVGateway_Client_availableToRead(mClient, publicationId, &outAvailable, &status),
               ASDVGateway_StatusCode_OK);
     EXPECT_EQ(outAvailable, 5u);
 
@@ -255,55 +311,7 @@ TEST_F(SubscriptionManagerTest, AvailableToReadSucceeds) {
 
 TEST_F(SubscriptionManagerTest, ReadAvailableMessagesReadsUpToCapacity) {
     StatusWithErrorMsg status;
-
-    auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
-    auto* mockSubscriberPtr = mockSubscriber.get();
-
-    auto pubMetadataResult = sdv_comms::sd::PublisherUnitMetadata::Create();
-    ASSERT_TRUE(pubMetadataResult.IsValid());
-    ASSERT_TRUE(pubMetadataResult.SetMessageSize(kMessageSizeBytes).isOk());
-    ASSERT_TRUE(pubMetadataResult.SetMessageCount(kMessageCount).isOk());
-
-    EXPECT_CALL(*mockSubscriberPtr, GetMetadata()).WillRepeatedly(Return(pubMetadataResult));
-
-    // Stub discovery call
-    auto serviceFqin = sdv_comms::id::ServiceFqin::Create("my-vm", "test.package.name",
-                                                          "TestBundle", "default")
-                               .value();
-    auto serviceId = sdv_comms::id::ServiceIdentity::Create(42, serviceFqin, {}).value();
-    auto unitId = sdv_comms::id::UnitIdentifier::Create(serviceId, "my-publisher").value();
-
-    std::vector<sdv_comms::sd::ServiceUnitDefinition> units = {
-            {
-                    .unit_identifier = unitId,
-                    .unit_type = sdv_comms::sd::UnitType::Create("test.package.name", "TestBundle",
-                                                                 "MyType")
-                                         .value(),
-                    .location = sdv_comms::sd::ServiceUnitDefinition::RelativeLocation::
-                            LocalSdvInstance,
-            },
-    };
-
-    EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
-    EXPECT_CALL(mMockSdvComms, CreateSubscriber(_, _))
-            .WillOnce([&](const sdv_comms::id::UnitIdentifier&,
-                          sdv_comms::dt::Subscriber::CreateOptions) {
-                return ::sdv::SdvResult<std::unique_ptr<sdv_comms::dt::Subscriber>>(
-                        std::move(mockSubscriber));
-            });
-
-    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
-            .sdvVmName = "my-vm",
-            .packageName = "test.package.name",
-            .serviceBundleName = "TestBundle",
-            .serviceUnitName = "my-publisher",
-    };
-
-    ASDVGateway_PublicationMetadata_t outMetadata;
-    ASSERT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
-                                                              nullptr, nullptr, &outMetadata,
-                                                              &status),
-              ASDVGateway_StatusCode_OK);
+    auto [mockSubscriberPtr, publicationId] = subscribeTestHelper();
 
     // Available messages: 5
     // Buffer capacity: fits 2 messages (2 * kMessageSizeBytes)
@@ -313,9 +321,9 @@ TEST_F(SubscriptionManagerTest, ReadAvailableMessagesReadsUpToCapacity) {
 
     std::vector<uint8_t> buffer(2 * kMessageSizeBytes);
     uint32_t outActualMessageCount = 0;
-    EXPECT_EQ(ASDVGateway_Client_readAvailableMessages(mClient, outMetadata.publicationId,
-                                                       buffer.data(), buffer.size(),
-                                                       &outActualMessageCount, &status),
+    EXPECT_EQ(ASDVGateway_Client_readAvailableMessages(mClient, publicationId, buffer.data(),
+                                                       buffer.size(), &outActualMessageCount,
+                                                       &status),
               ASDVGateway_StatusCode_OK);
     EXPECT_EQ(outActualMessageCount, 2u);
 
@@ -692,55 +700,7 @@ TEST_F(SubscriptionManagerTest, AvailableToReadFailsWhenNotFound) {
 
 TEST_F(SubscriptionManagerTest, AvailableToReadFailsWhenSdkFails) {
     StatusWithErrorMsg status;
-
-    auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
-    auto* mockSubscriberPtr = mockSubscriber.get();
-
-    auto pubMetadataResult = sdv_comms::sd::PublisherUnitMetadata::Create();
-    ASSERT_TRUE(pubMetadataResult.IsValid());
-    ASSERT_TRUE(pubMetadataResult.SetMessageSize(kMessageSizeBytes).isOk());
-    ASSERT_TRUE(pubMetadataResult.SetMessageCount(kMessageCount).isOk());
-
-    EXPECT_CALL(*mockSubscriberPtr, GetMetadata()).WillRepeatedly(Return(pubMetadataResult));
-
-    // Stub discovery call
-    auto serviceFqin = sdv_comms::id::ServiceFqin::Create("my-vm", "test.package.name",
-                                                          "TestBundle", "default")
-                               .value();
-    auto serviceId = sdv_comms::id::ServiceIdentity::Create(42, serviceFqin, {}).value();
-    auto unitId = sdv_comms::id::UnitIdentifier::Create(serviceId, "my-publisher").value();
-
-    std::vector<sdv_comms::sd::ServiceUnitDefinition> units = {
-            {
-                    .unit_identifier = unitId,
-                    .unit_type = sdv_comms::sd::UnitType::Create("test.package.name", "TestBundle",
-                                                                 "MyType")
-                                         .value(),
-                    .location = sdv_comms::sd::ServiceUnitDefinition::RelativeLocation::
-                            LocalSdvInstance,
-            },
-    };
-
-    EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
-    EXPECT_CALL(mMockSdvComms, CreateSubscriber(_, _))
-            .WillOnce([&](const sdv_comms::id::UnitIdentifier&,
-                          sdv_comms::dt::Subscriber::CreateOptions) {
-                return ::sdv::SdvResult<std::unique_ptr<sdv_comms::dt::Subscriber>>(
-                        std::move(mockSubscriber));
-            });
-
-    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
-            .sdvVmName = "my-vm",
-            .packageName = "test.package.name",
-            .serviceBundleName = "TestBundle",
-            .serviceUnitName = "my-publisher",
-    };
-
-    ASDVGateway_PublicationMetadata_t outMetadata;
-    ASSERT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
-                                                              nullptr, nullptr, &outMetadata,
-                                                              &status),
-              ASDVGateway_StatusCode_OK);
+    auto [mockSubscriberPtr, publicationId] = subscribeTestHelper();
 
     // Mock AvailableToRead returns error
     EXPECT_CALL(*mockSubscriberPtr, AvailableToRead())
@@ -748,8 +708,7 @@ TEST_F(SubscriptionManagerTest, AvailableToReadFailsWhenSdkFails) {
                     ::sdv::SdvStatus(::sdv::SdvStatusCode::kInternal, "SDK mock error"))));
 
     uint32_t outAvailable = 0;
-    EXPECT_EQ(ASDVGateway_Client_availableToRead(mClient, outMetadata.publicationId, &outAvailable,
-                                                 &status),
+    EXPECT_EQ(ASDVGateway_Client_availableToRead(mClient, publicationId, &outAvailable, &status),
               ASDVGateway_StatusCode_INTERNAL);
 
     EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
@@ -782,62 +741,13 @@ TEST_F(SubscriptionManagerTest, ReadAvailableMessagesFailsWhenNotFound) {
 
 TEST_F(SubscriptionManagerTest, ReadAvailableMessagesFailsWhenBufferTooSmall) {
     StatusWithErrorMsg status;
-
-    auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
-    auto* mockSubscriberPtr = mockSubscriber.get();
-
-    auto pubMetadataResult = sdv_comms::sd::PublisherUnitMetadata::Create();
-    ASSERT_TRUE(pubMetadataResult.IsValid());
-    ASSERT_TRUE(pubMetadataResult.SetMessageSize(kMessageSizeBytes).isOk());
-    ASSERT_TRUE(pubMetadataResult.SetMessageCount(kMessageCount).isOk());
-
-    EXPECT_CALL(*mockSubscriberPtr, GetMetadata()).WillRepeatedly(Return(pubMetadataResult));
-
-    // Stub discovery call
-    auto serviceFqin = sdv_comms::id::ServiceFqin::Create("my-vm", "test.package.name",
-                                                          "TestBundle", "default")
-                               .value();
-    auto serviceId = sdv_comms::id::ServiceIdentity::Create(42, serviceFqin, {}).value();
-    auto unitId = sdv_comms::id::UnitIdentifier::Create(serviceId, "my-publisher").value();
-
-    std::vector<sdv_comms::sd::ServiceUnitDefinition> units = {
-            {
-                    .unit_identifier = unitId,
-                    .unit_type = sdv_comms::sd::UnitType::Create("test.package.name", "TestBundle",
-                                                                 "MyType")
-                                         .value(),
-                    .location = sdv_comms::sd::ServiceUnitDefinition::RelativeLocation::
-                            LocalSdvInstance,
-            },
-    };
-
-    EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
-    EXPECT_CALL(mMockSdvComms, CreateSubscriber(_, _))
-            .WillOnce([&](const sdv_comms::id::UnitIdentifier&,
-                          sdv_comms::dt::Subscriber::CreateOptions) {
-                return ::sdv::SdvResult<std::unique_ptr<sdv_comms::dt::Subscriber>>(
-                        std::move(mockSubscriber));
-            });
-
-    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
-            .sdvVmName = "my-vm",
-            .packageName = "test.package.name",
-            .serviceBundleName = "TestBundle",
-            .serviceUnitName = "my-publisher",
-    };
-
-    ASDVGateway_PublicationMetadata_t outMetadata;
-    ASSERT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
-                                                              nullptr, nullptr, &outMetadata,
-                                                              &status),
-              ASDVGateway_StatusCode_OK);
+    auto [mockSubscriberPtr, publicationId] = subscribeTestHelper();
 
     // Buffer is smaller than kMessageSizeBytes (e.g. kMessageSizeBytes - 1)
     std::vector<uint8_t> buffer(kMessageSizeBytes - 1);
     uint32_t outCount = 0;
-    EXPECT_EQ(ASDVGateway_Client_readAvailableMessages(mClient, outMetadata.publicationId,
-                                                       buffer.data(), buffer.size(), &outCount,
-                                                       &status),
+    EXPECT_EQ(ASDVGateway_Client_readAvailableMessages(mClient, publicationId, buffer.data(),
+                                                       buffer.size(), &outCount, &status),
               ASDVGateway_StatusCode_INVALID_ARGUMENT);
 
     EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
@@ -845,64 +755,15 @@ TEST_F(SubscriptionManagerTest, ReadAvailableMessagesFailsWhenBufferTooSmall) {
 
 TEST_F(SubscriptionManagerTest, ReadAvailableMessagesFailsWhenNoMessagesAvailable) {
     StatusWithErrorMsg status;
-
-    auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
-    auto* mockSubscriberPtr = mockSubscriber.get();
-
-    auto pubMetadataResult = sdv_comms::sd::PublisherUnitMetadata::Create();
-    ASSERT_TRUE(pubMetadataResult.IsValid());
-    ASSERT_TRUE(pubMetadataResult.SetMessageSize(kMessageSizeBytes).isOk());
-    ASSERT_TRUE(pubMetadataResult.SetMessageCount(kMessageCount).isOk());
-
-    EXPECT_CALL(*mockSubscriberPtr, GetMetadata()).WillRepeatedly(Return(pubMetadataResult));
-
-    // Stub discovery call
-    auto serviceFqin = sdv_comms::id::ServiceFqin::Create("my-vm", "test.package.name",
-                                                          "TestBundle", "default")
-                               .value();
-    auto serviceId = sdv_comms::id::ServiceIdentity::Create(42, serviceFqin, {}).value();
-    auto unitId = sdv_comms::id::UnitIdentifier::Create(serviceId, "my-publisher").value();
-
-    std::vector<sdv_comms::sd::ServiceUnitDefinition> units = {
-            {
-                    .unit_identifier = unitId,
-                    .unit_type = sdv_comms::sd::UnitType::Create("test.package.name", "TestBundle",
-                                                                 "MyType")
-                                         .value(),
-                    .location = sdv_comms::sd::ServiceUnitDefinition::RelativeLocation::
-                            LocalSdvInstance,
-            },
-    };
-
-    EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
-    EXPECT_CALL(mMockSdvComms, CreateSubscriber(_, _))
-            .WillOnce([&](const sdv_comms::id::UnitIdentifier&,
-                          sdv_comms::dt::Subscriber::CreateOptions) {
-                return ::sdv::SdvResult<std::unique_ptr<sdv_comms::dt::Subscriber>>(
-                        std::move(mockSubscriber));
-            });
-
-    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
-            .sdvVmName = "my-vm",
-            .packageName = "test.package.name",
-            .serviceBundleName = "TestBundle",
-            .serviceUnitName = "my-publisher",
-    };
-
-    ASDVGateway_PublicationMetadata_t outMetadata;
-    ASSERT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
-                                                              nullptr, nullptr, &outMetadata,
-                                                              &status),
-              ASDVGateway_StatusCode_OK);
+    auto [mockSubscriberPtr, publicationId] = subscribeTestHelper();
 
     // Available messages: 0
     EXPECT_CALL(*mockSubscriberPtr, AvailableToRead()).WillOnce(Return(0u));
 
     std::vector<uint8_t> buffer(kMessageSizeBytes);
     uint32_t outCount = 0;
-    EXPECT_EQ(ASDVGateway_Client_readAvailableMessages(mClient, outMetadata.publicationId,
-                                                       buffer.data(), buffer.size(), &outCount,
-                                                       &status),
+    EXPECT_EQ(ASDVGateway_Client_readAvailableMessages(mClient, publicationId, buffer.data(),
+                                                       buffer.size(), &outCount, &status),
               ASDVGateway_StatusCode_UNAVAILABLE);
 
     EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
@@ -910,55 +771,7 @@ TEST_F(SubscriptionManagerTest, ReadAvailableMessagesFailsWhenNoMessagesAvailabl
 
 TEST_F(SubscriptionManagerTest, ReadAvailableMessagesFailsWhenSdkReadFails) {
     StatusWithErrorMsg status;
-
-    auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
-    auto* mockSubscriberPtr = mockSubscriber.get();
-
-    auto pubMetadataResult = sdv_comms::sd::PublisherUnitMetadata::Create();
-    ASSERT_TRUE(pubMetadataResult.IsValid());
-    ASSERT_TRUE(pubMetadataResult.SetMessageSize(kMessageSizeBytes).isOk());
-    ASSERT_TRUE(pubMetadataResult.SetMessageCount(kMessageCount).isOk());
-
-    EXPECT_CALL(*mockSubscriberPtr, GetMetadata()).WillRepeatedly(Return(pubMetadataResult));
-
-    // Stub discovery call
-    auto serviceFqin = sdv_comms::id::ServiceFqin::Create("my-vm", "test.package.name",
-                                                          "TestBundle", "default")
-                               .value();
-    auto serviceId = sdv_comms::id::ServiceIdentity::Create(42, serviceFqin, {}).value();
-    auto unitId = sdv_comms::id::UnitIdentifier::Create(serviceId, "my-publisher").value();
-
-    std::vector<sdv_comms::sd::ServiceUnitDefinition> units = {
-            {
-                    .unit_identifier = unitId,
-                    .unit_type = sdv_comms::sd::UnitType::Create("test.package.name", "TestBundle",
-                                                                 "MyType")
-                                         .value(),
-                    .location = sdv_comms::sd::ServiceUnitDefinition::RelativeLocation::
-                            LocalSdvInstance,
-            },
-    };
-
-    EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
-    EXPECT_CALL(mMockSdvComms, CreateSubscriber(_, _))
-            .WillOnce([&](const sdv_comms::id::UnitIdentifier&,
-                          sdv_comms::dt::Subscriber::CreateOptions) {
-                return ::sdv::SdvResult<std::unique_ptr<sdv_comms::dt::Subscriber>>(
-                        std::move(mockSubscriber));
-            });
-
-    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
-            .sdvVmName = "my-vm",
-            .packageName = "test.package.name",
-            .serviceBundleName = "TestBundle",
-            .serviceUnitName = "my-publisher",
-    };
-
-    ASDVGateway_PublicationMetadata_t outMetadata;
-    ASSERT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
-                                                              nullptr, nullptr, &outMetadata,
-                                                              &status),
-              ASDVGateway_StatusCode_OK);
+    auto [mockSubscriberPtr, publicationId] = subscribeTestHelper();
 
     // Available messages: 1
     // SDK ReadMessages fails
@@ -969,10 +782,467 @@ TEST_F(SubscriptionManagerTest, ReadAvailableMessagesFailsWhenSdkReadFails) {
 
     std::vector<uint8_t> buffer(kMessageSizeBytes);
     uint32_t outCount = 0;
-    EXPECT_EQ(ASDVGateway_Client_readAvailableMessages(mClient, outMetadata.publicationId,
-                                                       buffer.data(), buffer.size(), &outCount,
-                                                       &status),
+    EXPECT_EQ(ASDVGateway_Client_readAvailableMessages(mClient, publicationId, buffer.data(),
+                                                       buffer.size(), &outCount, &status),
               ASDVGateway_StatusCode_INTERNAL);
+
+    EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
+}
+
+TEST_F(SubscriptionManagerTest, SetNotificationCallbackFromWithinCallbackSucceeds) {
+    StatusWithErrorMsg status;
+    auto* mockSubscriberPtr = createAndStubMockSubscriber();
+
+    sdv_comms::dt::Subscriber::NotificationCallback capturedCallback;
+    EXPECT_CALL(*mockSubscriberPtr, SetNotificationHandler(_, Eq(0u)))
+            .WillOnce(DoAll(SaveArg<0>(&capturedCallback),
+                            Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk))));
+    EXPECT_CALL(*mockSubscriberPtr, ClearNotificationHandler())
+            .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
+
+    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
+            .sdvVmName = "my-vm",
+            .packageName = "test.package.name",
+            .serviceBundleName = "TestBundle",
+            .serviceUnitName = "my-publisher",
+    };
+
+    struct CallbackData {
+        ASDVGateway_Client* client = nullptr;
+        int32_t publicationId = 0;
+        std::mutex mutex;
+        std::condition_variable cv;
+        bool triggered = false;
+        ASDVGateway_StatusCode_t setCallbackResult = ASDVGateway_StatusCode_INTERNAL;
+    } callbackData;
+    callbackData.client = mClient;
+
+    auto notificationCallback = [](const ASDVGateway_SubscriptionNotificationData_t*,
+                                   void* userData) {
+        auto* data = static_cast<CallbackData*>(userData);
+        StatusWithErrorMsg innerStatus;
+        // Modify callback from within the callback invocation itself
+        data->setCallbackResult =
+                ASDVGateway_Client_setNotificationCallbackForPublicationId(data->client,
+                                                                           data->publicationId,
+                                                                           nullptr, nullptr,
+                                                                           &innerStatus);
+
+        std::lock_guard<std::mutex> lock(data->mutex);
+        data->triggered = true;
+        data->cv.notify_one();
+    };
+
+    ASDVGateway_PublicationMetadata_t outMetadata;
+    EXPECT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
+                                                              notificationCallback, &callbackData,
+                                                              &outMetadata, &status),
+              ASDVGateway_StatusCode_OK)
+            << "Error message: " << status.errorMessage;
+
+    callbackData.publicationId = outMetadata.publicationId;
+
+    ASSERT_TRUE(capturedCallback);
+    capturedCallback(sdv_comms::dt::Subscriber::NotificationType::DataAvailable);
+
+    {
+        std::unique_lock<std::mutex> lock(callbackData.mutex);
+        callbackData.cv.wait(lock, [&]() { return callbackData.triggered; });
+    }
+
+    EXPECT_TRUE(callbackData.triggered);
+    EXPECT_EQ(callbackData.setCallbackResult, ASDVGateway_StatusCode_OK);
+
+    EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
+}
+
+TEST_F(SubscriptionManagerTest, DestructorClearsNotificationHandlersForActiveSubscriptions) {
+    StatusWithErrorMsg status;
+
+    auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
+    auto* mockSubscriberPtr = mockSubscriber.get();
+
+    auto pubMetadataResult = sdv_comms::sd::PublisherUnitMetadata::Create();
+    ASSERT_TRUE(pubMetadataResult.IsValid());
+    ASSERT_TRUE(pubMetadataResult.SetMessageSize(kMessageSizeBytes).isOk());
+    ASSERT_TRUE(pubMetadataResult.SetMessageCount(kMessageCount).isOk());
+
+    EXPECT_CALL(*mockSubscriberPtr, GetMetadata()).WillRepeatedly(Return(pubMetadataResult));
+
+    auto serviceFqin = sdv_comms::id::ServiceFqin::Create("my-vm", "test.package.name",
+                                                          "TestBundle", "default")
+                               .value();
+    auto serviceId = sdv_comms::id::ServiceIdentity::Create(42, serviceFqin, {}).value();
+    auto unitId = sdv_comms::id::UnitIdentifier::Create(serviceId, "my-publisher").value();
+
+    std::vector<sdv_comms::sd::ServiceUnitDefinition> units = {
+            {
+                    .unit_identifier = unitId,
+                    .unit_type = sdv_comms::sd::UnitType::Create("test.package.name", "TestBundle",
+                                                                 "MyType")
+                                         .value(),
+                    .location = sdv_comms::sd::ServiceUnitDefinition::RelativeLocation::
+                            LocalSdvInstance,
+            },
+    };
+
+    EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
+    EXPECT_CALL(*mockSubscriberPtr, SetNotificationHandler(_, _))
+            .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
+
+    // Verify ClearNotificationHandler is called when SubscriptionManager is destroyed
+    EXPECT_CALL(*mockSubscriberPtr, ClearNotificationHandler())
+            .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
+
+    EXPECT_CALL(mMockSdvComms, CreateSubscriber(Eq(unitId), _))
+            .WillOnce([&](const sdv_comms::id::UnitIdentifier&,
+                          sdv_comms::dt::Subscriber::CreateOptions) {
+                return ::sdv::SdvResult<std::unique_ptr<sdv_comms::dt::Subscriber>>(
+                        std::move(mockSubscriber));
+            });
+
+    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
+            .sdvVmName = "my-vm",
+            .packageName = "test.package.name",
+            .serviceBundleName = "TestBundle",
+            .serviceUnitName = "my-publisher",
+    };
+
+    auto notificationCallback = [](const ASDVGateway_SubscriptionNotificationData_t*, void*) {};
+
+    ASDVGateway_PublicationMetadata_t outMetadata;
+    ASSERT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
+                                                              notificationCallback, nullptr,
+                                                              &outMetadata, &status),
+              ASDVGateway_StatusCode_OK);
+
+    // Deleting the client invokes ~SubscriptionManager(), which must clear active notification
+    // handlers
+    EXPECT_EQ(ASDVGateway_Client_delete(mClient, &status), ASDVGateway_StatusCode_OK);
+    mClient = nullptr;
+
+    EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
+}
+
+TEST_F(SubscriptionManagerTest, SetNotificationCallbackToNullClearsHandlerOnSubscriber) {
+    StatusWithErrorMsg status;
+
+    auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
+    auto* mockSubscriberPtr = mockSubscriber.get();
+
+    auto pubMetadataResult = sdv_comms::sd::PublisherUnitMetadata::Create();
+    ASSERT_TRUE(pubMetadataResult.IsValid());
+    ASSERT_TRUE(pubMetadataResult.SetMessageSize(kMessageSizeBytes).isOk());
+    ASSERT_TRUE(pubMetadataResult.SetMessageCount(kMessageCount).isOk());
+
+    EXPECT_CALL(*mockSubscriberPtr, GetMetadata()).WillRepeatedly(Return(pubMetadataResult));
+
+    auto serviceFqin = sdv_comms::id::ServiceFqin::Create("my-vm", "test.package.name",
+                                                          "TestBundle", "default")
+                               .value();
+    auto serviceId = sdv_comms::id::ServiceIdentity::Create(42, serviceFqin, {}).value();
+    auto unitId = sdv_comms::id::UnitIdentifier::Create(serviceId, "my-publisher").value();
+
+    std::vector<sdv_comms::sd::ServiceUnitDefinition> units = {
+            {
+                    .unit_identifier = unitId,
+                    .unit_type = sdv_comms::sd::UnitType::Create("test.package.name", "TestBundle",
+                                                                 "MyType")
+                                         .value(),
+                    .location = sdv_comms::sd::ServiceUnitDefinition::RelativeLocation::
+                            LocalSdvInstance,
+            },
+    };
+
+    EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
+    EXPECT_CALL(*mockSubscriberPtr, SetNotificationHandler(_, _))
+            .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
+
+    EXPECT_CALL(mMockSdvComms, CreateSubscriber(Eq(unitId), _))
+            .WillOnce([&](const sdv_comms::id::UnitIdentifier&,
+                          sdv_comms::dt::Subscriber::CreateOptions) {
+                return ::sdv::SdvResult<std::unique_ptr<sdv_comms::dt::Subscriber>>(
+                        std::move(mockSubscriber));
+            });
+
+    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
+            .sdvVmName = "my-vm",
+            .packageName = "test.package.name",
+            .serviceBundleName = "TestBundle",
+            .serviceUnitName = "my-publisher",
+    };
+
+    auto notificationCallback = [](const ASDVGateway_SubscriptionNotificationData_t*, void*) {};
+
+    ASDVGateway_PublicationMetadata_t outMetadata;
+    ASSERT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
+                                                              notificationCallback, nullptr,
+                                                              &outMetadata, &status),
+              ASDVGateway_StatusCode_OK);
+
+    // Verify calling setNotificationCallbackForPublicationId with null calls
+    // ClearNotificationHandler
+    EXPECT_CALL(*mockSubscriberPtr, ClearNotificationHandler())
+            .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
+
+    EXPECT_EQ(ASDVGateway_Client_setNotificationCallbackForPublicationId(mClient,
+                                                                         outMetadata.publicationId,
+                                                                         nullptr, nullptr, &status),
+              ASDVGateway_StatusCode_OK);
+
+    EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
+}
+
+TEST_F(SubscriptionManagerTest, SetNotificationCallbackForPublicationIdSucceeds) {
+    StatusWithErrorMsg status;
+
+    auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
+    auto* mockSubscriberPtr = mockSubscriber.get();
+
+    auto pubMetadataResult = sdv_comms::sd::PublisherUnitMetadata::Create();
+    ASSERT_TRUE(pubMetadataResult.IsValid());
+    ASSERT_TRUE(pubMetadataResult.SetMessageSize(kMessageSizeBytes).isOk());
+    ASSERT_TRUE(pubMetadataResult.SetMessageCount(kMessageCount).isOk());
+
+    EXPECT_CALL(*mockSubscriberPtr, GetMetadata()).WillRepeatedly(Return(pubMetadataResult));
+
+    auto serviceFqin = sdv_comms::id::ServiceFqin::Create("my-vm", "test.package.name",
+                                                          "TestBundle", "default")
+                               .value();
+    auto serviceId = sdv_comms::id::ServiceIdentity::Create(42, serviceFqin, {}).value();
+    auto unitId = sdv_comms::id::UnitIdentifier::Create(serviceId, "my-publisher").value();
+
+    std::vector<sdv_comms::sd::ServiceUnitDefinition> units = {
+            {
+                    .unit_identifier = unitId,
+                    .unit_type = sdv_comms::sd::UnitType::Create("test.package.name", "TestBundle",
+                                                                 "MyType")
+                                         .value(),
+                    .location = sdv_comms::sd::ServiceUnitDefinition::RelativeLocation::
+                            LocalSdvInstance,
+            },
+    };
+
+    EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
+
+    EXPECT_CALL(mMockSdvComms, CreateSubscriber(Eq(unitId), _))
+            .WillOnce([&](const sdv_comms::id::UnitIdentifier&,
+                          sdv_comms::dt::Subscriber::CreateOptions) {
+                return ::sdv::SdvResult<std::unique_ptr<sdv_comms::dt::Subscriber>>(
+                        std::move(mockSubscriber));
+            });
+
+    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
+            .sdvVmName = "my-vm",
+            .packageName = "test.package.name",
+            .serviceBundleName = "TestBundle",
+            .serviceUnitName = "my-publisher",
+    };
+
+    ASDVGateway_PublicationMetadata_t outMetadata;
+    // Subscribe without callback initially
+    ASSERT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
+                                                              nullptr, nullptr, &outMetadata,
+                                                              &status),
+              ASDVGateway_StatusCode_OK);
+
+    // Now set notification callback using setNotificationCallbackForPublicationId
+    sdv_comms::dt::Subscriber::NotificationCallback capturedCallback;
+    EXPECT_CALL(*mockSubscriberPtr, SetNotificationHandler(_, Eq(0u)))
+            .WillOnce(DoAll(SaveArg<0>(&capturedCallback),
+                            Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk))));
+
+    struct CallbackData {
+        std::mutex mutex;
+        std::condition_variable cv;
+        bool triggered = false;
+        int32_t publicationId = 0;
+    } callbackData;
+
+    auto notificationCallback = [](const ASDVGateway_SubscriptionNotificationData_t* event,
+                                   void* userData) {
+        auto* data = static_cast<CallbackData*>(userData);
+        std::lock_guard<std::mutex> lock(data->mutex);
+        data->triggered = true;
+        data->publicationId = event->publication.publicationId;
+        data->cv.notify_one();
+    };
+
+    EXPECT_EQ(ASDVGateway_Client_setNotificationCallbackForPublicationId(mClient,
+                                                                         outMetadata.publicationId,
+                                                                         notificationCallback,
+                                                                         &callbackData, &status),
+              ASDVGateway_StatusCode_OK);
+
+    ASSERT_TRUE(capturedCallback);
+    capturedCallback(sdv_comms::dt::Subscriber::NotificationType::DataAvailable);
+
+    {
+        std::unique_lock<std::mutex> lock(callbackData.mutex);
+        callbackData.cv.wait(lock, [&]() { return callbackData.triggered; });
+    }
+
+    EXPECT_TRUE(callbackData.triggered);
+    EXPECT_EQ(callbackData.publicationId, outMetadata.publicationId);
+
+    EXPECT_CALL(*mockSubscriberPtr, ClearNotificationHandler())
+            .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
+
+    EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
+}
+
+TEST_F(SubscriptionManagerTest, ReplaceNotificationCallbackSucceeds) {
+    StatusWithErrorMsg status;
+
+    auto mockSubscriber = std::make_unique<sdv_comms::dt::MockSubscriber>();
+    auto* mockSubscriberPtr = mockSubscriber.get();
+
+    auto pubMetadataResult = sdv_comms::sd::PublisherUnitMetadata::Create();
+    ASSERT_TRUE(pubMetadataResult.IsValid());
+    ASSERT_TRUE(pubMetadataResult.SetMessageSize(kMessageSizeBytes).isOk());
+    ASSERT_TRUE(pubMetadataResult.SetMessageCount(kMessageCount).isOk());
+
+    EXPECT_CALL(*mockSubscriberPtr, GetMetadata()).WillRepeatedly(Return(pubMetadataResult));
+
+    auto serviceFqin = sdv_comms::id::ServiceFqin::Create("my-vm", "test.package.name",
+                                                          "TestBundle", "default")
+                               .value();
+    auto serviceId = sdv_comms::id::ServiceIdentity::Create(42, serviceFqin, {}).value();
+    auto unitId = sdv_comms::id::UnitIdentifier::Create(serviceId, "my-publisher").value();
+
+    std::vector<sdv_comms::sd::ServiceUnitDefinition> units = {
+            {
+                    .unit_identifier = unitId,
+                    .unit_type = sdv_comms::sd::UnitType::Create("test.package.name", "TestBundle",
+                                                                 "MyType")
+                                         .value(),
+                    .location = sdv_comms::sd::ServiceUnitDefinition::RelativeLocation::
+                            LocalSdvInstance,
+            },
+    };
+
+    EXPECT_CALL(mMockSdvComms, ListUnitsByName(_)).WillOnce(Return(units));
+
+    EXPECT_CALL(mMockSdvComms, CreateSubscriber(Eq(unitId), _))
+            .WillOnce([&](const sdv_comms::id::UnitIdentifier&,
+                          sdv_comms::dt::Subscriber::CreateOptions) {
+                return ::sdv::SdvResult<std::unique_ptr<sdv_comms::dt::Subscriber>>(
+                        std::move(mockSubscriber));
+            });
+
+    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
+            .sdvVmName = "my-vm",
+            .packageName = "test.package.name",
+            .serviceBundleName = "TestBundle",
+            .serviceUnitName = "my-publisher",
+    };
+
+    auto initialCallback = [](const ASDVGateway_SubscriptionNotificationData_t*, void*) {};
+
+    sdv_comms::dt::Subscriber::NotificationCallback capturedCallback;
+    EXPECT_CALL(*mockSubscriberPtr, SetNotificationHandler(_, _))
+            .Times(1)
+            .WillOnce(DoAll(SaveArg<0>(&capturedCallback),
+                            Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk))));
+
+    ASDVGateway_PublicationMetadata_t outMetadata;
+    ASSERT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
+                                                              initialCallback, nullptr,
+                                                              &outMetadata, &status),
+              ASDVGateway_StatusCode_OK);
+
+    // Replace initialCallback with replacementCallback
+
+    struct CallbackData {
+        std::mutex mutex;
+        std::condition_variable cv;
+        bool replacementTriggered = false;
+    } callbackData;
+
+    auto replacementCallback = [](const ASDVGateway_SubscriptionNotificationData_t*,
+                                  void* userData) {
+        auto* data = static_cast<CallbackData*>(userData);
+        std::lock_guard<std::mutex> lock(data->mutex);
+        data->replacementTriggered = true;
+        data->cv.notify_one();
+    };
+
+    EXPECT_EQ(ASDVGateway_Client_setNotificationCallbackForPublicationId(mClient,
+                                                                         outMetadata.publicationId,
+                                                                         replacementCallback,
+                                                                         &callbackData, &status),
+              ASDVGateway_StatusCode_OK);
+
+    ASSERT_TRUE(capturedCallback);
+    capturedCallback(sdv_comms::dt::Subscriber::NotificationType::DataAvailable);
+
+    {
+        std::unique_lock<std::mutex> lock(callbackData.mutex);
+        callbackData.cv.wait(lock, [&]() { return callbackData.replacementTriggered; });
+    }
+
+    EXPECT_TRUE(callbackData.replacementTriggered);
+
+    EXPECT_CALL(*mockSubscriberPtr, ClearNotificationHandler())
+            .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
+
+    EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
+}
+
+TEST_F(SubscriptionManagerTest, PublicationDestroyedNotificationSucceeds) {
+    StatusWithErrorMsg status;
+    auto* mockSubscriberPtr = createAndStubMockSubscriber();
+
+    sdv_comms::dt::Subscriber::NotificationCallback capturedCallback;
+    EXPECT_CALL(*mockSubscriberPtr, SetNotificationHandler(_, Eq(0u)))
+            .WillOnce(DoAll(SaveArg<0>(&capturedCallback),
+                            Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk))));
+
+    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
+            .sdvVmName = "my-vm",
+            .packageName = "test.package.name",
+            .serviceBundleName = "TestBundle",
+            .serviceUnitName = "my-publisher",
+    };
+
+    struct CallbackData {
+        std::mutex mutex;
+        std::condition_variable cv;
+        bool triggered = false;
+        ASDVGateway_SubscriptionNotificationType_t receivedNotificationType =
+                ASDVGateway_SubscriptionNotificationType_DataAvailable;
+    } callbackData;
+
+    auto notificationCallback = [](const ASDVGateway_SubscriptionNotificationData_t* notification,
+                                   void* userData) {
+        auto* data = static_cast<CallbackData*>(userData);
+        std::lock_guard<std::mutex> lock(data->mutex);
+        data->triggered = true;
+        data->receivedNotificationType = notification->notificationType;
+        data->cv.notify_one();
+    };
+
+    ASDVGateway_PublicationMetadata_t outMetadata;
+    EXPECT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
+                                                              notificationCallback, &callbackData,
+                                                              &outMetadata, &status),
+              ASDVGateway_StatusCode_OK);
+
+    ASSERT_TRUE(capturedCallback);
+    // Simulating SDK reporting publication destruction by passing std::nullopt to callback
+    capturedCallback(std::nullopt);
+
+    {
+        std::unique_lock<std::mutex> lock(callbackData.mutex);
+        callbackData.cv.wait(lock, [&]() { return callbackData.triggered; });
+    }
+
+    EXPECT_TRUE(callbackData.triggered);
+    EXPECT_EQ(callbackData.receivedNotificationType,
+              ASDVGateway_SubscriptionNotificationType_PublicationDestroyed);
+
+    EXPECT_CALL(*mockSubscriberPtr, ClearNotificationHandler())
+            .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
 
     EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
 }

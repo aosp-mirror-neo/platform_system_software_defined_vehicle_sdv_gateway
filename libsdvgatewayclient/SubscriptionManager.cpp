@@ -19,6 +19,8 @@
 #include "Conversion.h"
 #include "SdvGatewayClientSdkImpl.h"
 
+#include <android-base/logging.h>
+
 #include <algorithm>
 #include <cstring>
 #include <vector>
@@ -39,10 +41,39 @@ namespace id = sdv_comms::id;
 namespace dt = sdv_comms::dt;
 
 SubscriptionManager::SubscriptionManager(sdv_comms::SdvComms& sdvComms,
-                                         std::atomic<int32_t>& publicationIdSeq) :
-      mSdvComms(sdvComms), mPublicationIdSeq(publicationIdSeq) {}
+                                         std::atomic<int32_t>& publicationIdSeq,
+                                         NotificationExecutor& notificationExecutor) :
+      mSdvComms(sdvComms),
+      mPublicationIdSeq(publicationIdSeq),
+      mNotificationExecutor(notificationExecutor) {}
 
-SubscriptionManager::~SubscriptionManager() = default;
+SubscriptionManager::~SubscriptionManager() {
+    // Disable all callbacks so that no subscription notification lambdas (which capture a
+    // reference to the executor) are fired after the SubscriptionManager is destroyed,
+    // after which the executor may also be destroyed.
+    //
+    // Simply clearing mSubscriptions here might not work because it's not guaranteed to
+    // immediately destroy all the SubscriptionEntrys due to shared_ptr management.
+
+    // Move subscriptions out of member and release lock before iterating over and locking
+    // individual subscription entries to avoid possible deadlock.
+    std::unique_lock<std::shared_mutex> guard(mSubscriptionsLock);
+    auto subscriptions = std::exchange(mSubscriptions, {});
+    guard.unlock();
+
+    for (auto& [pubId, subEntry] : subscriptions) {
+        std::unique_lock<std::recursive_mutex> guard(subEntry->callbackLock);
+        if (subEntry->callback) {
+            auto status = subEntry->subscriber->ClearNotificationHandler();
+            if (!status.isOk()) {
+                LOG(ERROR) << "Error clearing subscription notification handler on shutdown: "
+                           << status;
+            }
+            subEntry->callback = nullptr;
+            subEntry->callbackUserData = nullptr;
+        }
+    }
+}
 
 ASDVGateway_StatusCode_t SubscriptionManager::subscribeToPublicationByName(
         const ASDVGateway_SubscribeToPublicationByNameParams_t& subscribeParams,
@@ -106,14 +137,23 @@ ASDVGateway_StatusCode_t SubscriptionManager::subscribeToPublicationByName(
     int32_t id = ++mPublicationIdSeq;
     outPublicationMetadata.publicationId = id;
 
-    auto entry = std::make_unique<SubscriptionEntry>();
+    auto entry = std::make_shared<SubscriptionEntry>();
     entry->subscriber = std::move(subscriber);
     entry->messageSizeBytes = sdkMetadata.GetMessageSize();
-    entry->messageCount = sdkMetadata.GetMessageCount();
+    entry->notificationData = {
+            .notificationType = ASDVGateway_SubscriptionNotificationType_DataAvailable,
+            .publication =
+                    {
+                            .publicationId = id,
+                            .messageSizeBytes = sdkMetadata.GetMessageSize(),
+                            .messageCount = sdkMetadata.GetMessageCount(),
+                    },
+    };
+    entry->minIntervalMs = (options != nullptr) ? options->minIntervalMs : 0;
 
     {
         std::unique_lock<std::shared_mutex> guard(mSubscriptionsLock);
-        mSubscriptions.emplace(id, std::move(entry));
+        mSubscriptions.emplace(id, entry);
     }
 
     if (notificationCallback != nullptr) {
@@ -132,21 +172,116 @@ ASDVGateway_StatusCode_t SubscriptionManager::subscribeToPublicationByName(
 
 ASDVGateway_StatusCode_t SubscriptionManager::unsubscribeFromPublication(
         int32_t publicationId, ASDVGateway_Status_t* outStatus) {
-    std::unique_lock<std::shared_mutex> guard(mSubscriptionsLock);
-    if (mSubscriptions.erase(publicationId) == 0) {
+    std::unique_lock<std::shared_mutex> subsGuard(mSubscriptionsLock);
+    auto node = mSubscriptions.extract(publicationId);
+    subsGuard.unlock();
+
+    if (node.empty()) {
         return fillStatusIfFirstError(ASDVGateway_StatusCode_NOT_FOUND,
                                       "Unknown publication id: " + std::to_string(publicationId),
                                       outStatus);
     }
+    auto& subEntry = node.mapped();
+
+    // We clear the callback to ensure that after this function returns no further events will
+    // be delivered for the subscription.
+    std::unique_lock<std::recursive_mutex> callbackGuard(subEntry->callbackLock);
+    if (subEntry->callback) {
+        auto status = subEntry->subscriber->ClearNotificationHandler();
+        if (!status.isOk()) {
+            LOG(ERROR) << "Error clearing notification handler on unsubscribe: " << status;
+        }
+        subEntry->callback = nullptr;
+        subEntry->callbackUserData = nullptr;
+    }
+
     return ASDVGateway_StatusCode_OK;
 }
 
 ASDVGateway_StatusCode_t SubscriptionManager::setNotificationCallbackForPublicationId(
-        int32_t /*publicationId*/,
-        ASDVGateway_SubscriptionNotificationCallback /*notificationCallback*/,
-        void* /*notificationCallbackUserData*/, ASDVGateway_Status_t* outStatus) {
-    return fillStatusIfFirstError(ASDVGateway_StatusCode_UNIMPLEMENTED,
-                                  "Notifications are not supported", outStatus);
+        int32_t publicationId, ASDVGateway_SubscriptionNotificationCallback notificationCallback,
+        void* notificationCallbackUserData, ASDVGateway_Status_t* outStatus) {
+    std::shared_lock<std::shared_mutex> subsGuard(mSubscriptionsLock);
+    auto it = mSubscriptions.find(publicationId);
+    if (it == mSubscriptions.end()) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_NOT_FOUND,
+                                      "Unknown publication id: " + std::to_string(publicationId),
+                                      outStatus);
+    }
+    std::shared_ptr<SubscriptionEntry> subEntry = it->second;
+    subsGuard.unlock();
+
+    std::unique_lock<std::recursive_mutex> callbackGuard(subEntry->callbackLock);
+
+    if (notificationCallback == nullptr) {
+        if (subEntry->callback) {
+            auto status = subEntry->subscriber->ClearNotificationHandler();
+            if (!status.isOk()) {
+                return fillStatusIfFirstError(status, outStatus);
+            }
+            subEntry->callback = nullptr;
+            subEntry->callbackUserData = nullptr;
+        }
+        return ASDVGateway_StatusCode_OK;
+    }
+
+    // Only need to SetNotificationHandler with the SDK when there wasn't an existing callback.
+    // We do this rather than calling SetNotificationHandler every time because otherwise we'd
+    // get a callback invocation with std::nullopt when the callback was dropped, which we wouldn't
+    // be able to distinguish from a callback drop due to publication destruction.
+    if (!subEntry->callback) {
+        std::weak_ptr<SubscriptionEntry> subEntryWeak(subEntry);
+        auto& executor = mNotificationExecutor;
+        auto status = subEntry->subscriber->SetNotificationHandler(
+                // Safe to capture executor by reference because executor is guaranteed to outlive
+                // SubscriptionManager, and we clear all notification handlers before destroying
+                // SubscriptionManager.
+                [&executor, subEntryWeak](std::optional<dt::Subscriber::NotificationType> type) {
+                    // An exception for a publication always means that it has been destroyed.  The
+                    // C-API implementation simply drops the registered callback when it receives an
+                    // exception (without firing the callback with an exception event), but dropping
+                    // the callback results in us getting std::nullopt here.
+                    auto notificationType = type.has_value()
+                            ? ASDVGateway_SubscriptionNotificationType_DataAvailable
+                            : ASDVGateway_SubscriptionNotificationType_PublicationDestroyed;
+
+                    executor.enqueue([subEntryWeak, notificationType]() {
+                        auto subEntry = subEntryWeak.lock();
+                        if (!subEntry) {
+                            return;
+                        }
+
+                        std::unique_lock<std::recursive_mutex> callbackGuard(
+                                subEntry->callbackLock);
+                        if (subEntry->callback == nullptr) {
+                            return;
+                        }
+
+                        subEntry->notificationData.notificationType = notificationType;
+
+                        // NOTE: We hold the entry lock while firing the callback; if we didn't,
+                        // then we couldn't guarantee that no further notifications would be sent to
+                        // it after a call to setNotificationCallbackForPublicationId to clear or
+                        // replace it returns.  This would make it very hard to avoid a race between
+                        // a callback invocation that was already scheduled at the time the callback
+                        // was cleared and the client code's (likely) destruction of the userdata.
+                        //
+                        // We use std::recursive_mutex for callbackLock so that modifying or
+                        // clearing the callback for a subscription within the callback itself does
+                        // not self-deadlock.
+                        subEntry->callback(&subEntry->notificationData, subEntry->callbackUserData);
+                    });
+                    return ::sdv::SdvStatusCode::kOk;
+                },
+                subEntry->minIntervalMs);
+        if (!status.isOk()) {
+            return fillStatusIfFirstError(status, outStatus);
+        }
+    }
+    subEntry->callback = notificationCallback;
+    subEntry->callbackUserData = notificationCallbackUserData;
+
+    return ASDVGateway_StatusCode_OK;
 }
 
 ASDVGateway_StatusCode_t SubscriptionManager::availableToRead(int32_t srcPublicationId,

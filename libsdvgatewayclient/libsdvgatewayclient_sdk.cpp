@@ -33,9 +33,9 @@ void ASDVGateway_Client::init(sdv_comms::SdvComms& sdvComms) const {
     mPubMgr =
             std::make_unique<android::sdv::gateway::client::PublicationManager>(sdvComms,
                                                                                 mPublicationIdSeq);
-    mSubMgr =
-            std::make_unique<android::sdv::gateway::client::SubscriptionManager>(sdvComms,
-                                                                                 mPublicationIdSeq);
+    mSubMgr = std::make_unique<
+            android::sdv::gateway::client::SubscriptionManager>(sdvComms, mPublicationIdSeq,
+                                                                mNotificationExecutor);
 }
 
 namespace android::sdv::gateway::client {
@@ -186,72 +186,6 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_createServiceFqin(
     return CreateServiceFqin(serviceFqin, serviceFqinSize, outServiceFqin, outStatus);
 }
 
-ASDVGateway_StatusCode_t ASDVGateway_ServiceUnitDefinition_getServiceUnitIdentifier(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_ServiceUnitDefinition* /*serviceUnitDefinition*/,
-        ASDVGateway_ServiceUnitIdentifier_t* /*outServiceUnitIdentifier*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_ServiceUnitDefinition_getUnitType(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_ServiceUnitDefinition* /*serviceUnitDefinition*/,
-        ASDVGateway_UnitType_t* /*outUnitType*/, ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-bool ASDVGateway_ServiceUnitDefinition_hasServerUnitMetadata(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_ServiceUnitDefinition* /*serviceUnitDefinition*/) {
-    return false;
-}
-
-bool ASDVGateway_ServiceUnitDefinition_hasPublisherUnitMetadata(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_ServiceUnitDefinition* /*serviceUnitDefinition*/) {
-    return false;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_ServiceUnitDefinition_getValueHolderSizeBytes(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_ServiceUnitDefinition* /*serviceUnitDefinition*/,
-        uint32_t* /*outValueHolderSize*/, ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_ServiceUnitDefinition_getValueHolderBuffer(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_ServiceUnitDefinition* /*serviceUnitDefinition*/,
-        uint32_t /*maxValueHolderBufferSize*/, uint8_t* /*outValueHolder*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_ServiceUnitDefinition_getServerUnitMetadata(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_ServiceUnitDefinition* /*serviceUnitDefinition*/,
-        ASDVGateway_ServerUnitMetadata_t* /*outServerUnitMetadata*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadata(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_ServiceUnitDefinition* /*serviceUnitDefinition*/,
-        ASDVGateway_PublisherUnitMetadata_t* /*outPublisherUnitMetadata*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_ServiceUnitDefinition_getPublisherUnitMetadataV2(
-        const ASDVGateway_Client* /*client*/,
-        const ASDVGateway_ServiceUnitDefinition* /*serviceUnitDefinition*/,
-        ASDVGateway_PublisherUnitMetadataV2_t* /*outPublisherUnitMetadata*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
 ASDVGateway_StatusCode_t ASDVGateway_Client_fetchServiceUnitsByType(
         const ASDVGateway_Client* /*client*/, const ASDVGateway_UnitType_t* /*unitType*/,
         ASDVGateway_FetchServiceUnitsCallback /*callback*/, void* /*userData*/,
@@ -339,90 +273,6 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_findRpcServerByNameWithFd(
         int32_t* /*outClientSocketFileDescriptor*/,
         ASDVGateway_RpcCredentials_t** /*outRpcCredentials*/, ASDVGateway_Status_t* /*outStatus*/) {
     return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_createPublication(
-        const ASDVGateway_Client* client,
-        const ASDVGateway_CreatePublicationParams_t* createPublicationParams,
-        ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
-        ASDVGateway_Status_t* outStatus) {
-    fillStatusWithOk(outStatus);
-    if (client == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
-                                      outStatus);
-    }
-    if (createPublicationParams == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
-                                      "createPublicationParams is null", outStatus);
-    }
-
-    if (!client->isInitialized()) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
-                                      "Cannot create publication before initComms", outStatus);
-    }
-
-    ASDVGateway_CreatePublicationParamsV2_t createPublicationParamsV2 =
-            convertCreatePublicationParamsToV2(createPublicationParams);
-
-    return client->getPubMgr()->createPublicationV2(&createPublicationParamsV2,
-                                                    outPublicationMetadata, outStatus);
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_createPublicationV2(
-        const ASDVGateway_Client* client,
-        const ASDVGateway_CreatePublicationParamsV2_t* createPublicationParams,
-        ASDVGateway_PublicationMetadata_t* outPublicationMetadata,
-        ASDVGateway_Status_t* outStatus) {
-    fillStatusWithOk(outStatus);
-    if (client == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
-                                      outStatus);
-    }
-
-    if (!client->isInitialized()) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
-                                      "Cannot create publication before initComms", outStatus);
-    }
-
-    return client->getPubMgr()->createPublicationV2(createPublicationParams, outPublicationMetadata,
-                                                    outStatus);
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_destroyPublication(ASDVGateway_Client* client,
-                                                               int32_t publicationId,
-                                                               ASDVGateway_Status_t* outStatus) {
-    fillStatusWithOk(outStatus);
-    if (client == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
-                                      outStatus);
-    }
-
-    if (!client->isInitialized()) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
-                                      "Cannot destroy publication before initComms", outStatus);
-    }
-
-    return client->getPubMgr()->destroyPublication(publicationId, outStatus);
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_publishMessages(ASDVGateway_Client* client,
-                                                            const uint8_t* srcMessagesBuffer,
-                                                            uint32_t srcMessagesBufferSize,
-                                                            int32_t destPublicationId,
-                                                            ASDVGateway_Status_t* outStatus) {
-    fillStatusWithOk(outStatus);
-    if (client == nullptr) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
-                                      outStatus);
-    }
-
-    if (!client->isInitialized()) {
-        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
-                                      "Cannot publish messages before initComms", outStatus);
-    }
-
-    return client->getPubMgr()->publishMessages(srcMessagesBuffer, srcMessagesBufferSize,
-                                                destPublicationId, outStatus);
 }
 }
 

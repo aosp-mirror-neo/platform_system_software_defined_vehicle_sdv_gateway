@@ -57,8 +57,10 @@ cc_library {
     srcs: [
         "Conversion.cpp",
         "libsdvgatewayclient_sdk.cpp",
+        "NotificationExecutor.cpp",
         "PublicationManager.cpp",
         "SdvGatewayClientSdkImpl.cpp",
+        "ServiceUnitDefinition.cpp",
         "SubscriptionManager.cpp",
     ],
     shared_libs: [
@@ -140,8 +142,10 @@ cc_test {
     ],
     srcs: [
         "tests/ConversionTest.cpp",
+        "tests/NotificationExecutorTest.cpp",
         "tests/PublicationManagerTest.cpp",
         "tests/SdvGatewayClientSdkTest.cpp",
+        "tests/ServiceUnitDefinitionTest.cpp",
         "tests/SubscriptionManagerTest.cpp",
     ],
     data: [
