@@ -1078,6 +1078,14 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_unregisterListenerForServiceUnitChan
         ASDVGateway_ServiceUnitChangeByNameListenerHandle* listenerHandle,
         ASDVGateway_Status_t* outStatus);
 
+/**
+ * Callback for receiving results from ASDVGateway_Client_fetchServiceUnits* functions.
+ *
+ * \param serviceUnitDefinition opaque pointer to the service unit definition for one result.
+ * Its lifetime is not guaranteed to last beyond the callback function's execution, and the
+ * pointer should not be stored elsewhere by the callback and accessed after it returns.
+ * \param userData optional value set by the user together with the callback.
+ */
 typedef void (*ASDVGateway_FetchServiceUnitsCallback)(
         const ASDVGateway_ServiceUnitDefinition* serviceUnitDefinition, void* userData);
 

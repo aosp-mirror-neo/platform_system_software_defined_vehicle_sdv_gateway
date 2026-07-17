@@ -317,12 +317,6 @@ TEST_F(SdvGatewayClientSdkTest, AllOtherFunctionsReturnUnimplemented) {
     StatusWithErrorMsg status;
 
     // 1. Service Discovery Functions
-    EXPECT_EQ(ASDVGateway_Client_fetchServiceUnitsByType(mClient, nullptr, nullptr, nullptr,
-                                                         &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_fetchServiceUnitsByName(mClient, nullptr, nullptr, nullptr,
-                                                         &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
     EXPECT_EQ(ASDVGateway_Client_registerListenerForServiceUnitChangeByName(mClient, nullptr,
                                                                             nullptr, nullptr,
                                                                             nullptr, &status),
