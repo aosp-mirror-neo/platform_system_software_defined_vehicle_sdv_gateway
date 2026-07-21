@@ -66,17 +66,7 @@ public:
                                           ASDVGateway_Status_t* outStatus);
 
 private:
-    struct SubscriptionEntry {
-        std::unique_ptr<sdv_comms::dt::Subscriber> subscriber;
-        uint32_t messageSizeBytes = 0;
-        ASDVGateway_SubscriptionNotificationData_t notificationData;
-        // We use recursive_mutex to avoid self-deadlock if an application tries to modify
-        // a subscription callback from within a callback execution.
-        std::recursive_mutex callbackLock;
-        ASDVGateway_SubscriptionNotificationCallback callback = nullptr;
-        void* callbackUserData = nullptr;
-        uint32_t minIntervalMs = 0;
-    };
+    struct SubscriptionEntry;
 
     sdv_comms::SdvComms& mSdvComms;
     std::atomic<int32_t>& mPublicationIdSeq;
