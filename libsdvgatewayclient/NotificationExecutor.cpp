@@ -20,12 +20,13 @@
 
 namespace android::sdv::gateway::client {
 
-NotificationExecutor::NotificationExecutor() : mWorker(&NotificationExecutor::run, this) {}
+NotificationExecutor::NotificationExecutor() : mWorker([this](std::stop_token st) { run(st); }) {}
 
 NotificationExecutor::~NotificationExecutor() {
-    mShouldShutDown = true;
-    mCv.notify_all();
-    // Implicit join to mWorker on destruction
+    if (mWorker.joinable()) {
+        mWorker.request_stop();
+        mWorker.join();
+    }
 }
 
 void NotificationExecutor::enqueue(std::function<void()> task) {
@@ -34,7 +35,7 @@ void NotificationExecutor::enqueue(std::function<void()> task) {
         return;
     }
     std::unique_lock<std::mutex> guard(mMutex);
-    if (mShouldShutDown) {
+    if (mWorker.get_stop_token().stop_requested()) {
         guard.unlock();
         LOG(ERROR) << "NotificationExecutor::enqueue called after destructor started!";
         return;
@@ -44,11 +45,12 @@ void NotificationExecutor::enqueue(std::function<void()> task) {
     mCv.notify_one();
 }
 
-void NotificationExecutor::run() {
-    while (!mShouldShutDown) {
+void NotificationExecutor::run(std::stop_token stoken) {
+    while (!stoken.stop_requested()) {
         std::unique_lock<std::mutex> guard(mMutex);
-        mCv.wait(guard, [this]() { return mShouldShutDown || !mTasks.empty(); });
-        if (mShouldShutDown) {
+        mCv.wait(guard, stoken,
+                 [this, &stoken]() { return stoken.stop_requested() || !mTasks.empty(); });
+        if (stoken.stop_requested()) {
             break;
         }
         auto task = std::move(mTasks.front());
