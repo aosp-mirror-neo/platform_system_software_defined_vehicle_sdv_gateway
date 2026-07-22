@@ -40,17 +40,17 @@ namespace sd = sdv_comms::sd;
 namespace id = sdv_comms::id;
 namespace dt = sdv_comms::dt;
 
-SubscriptionManager::SubscriptionManager(sdv_comms::SdvComms& sdvComms,
-                                         std::atomic<int32_t>& publicationIdSeq,
-                                         NotificationExecutor& notificationExecutor) :
+SubscriptionManager::SubscriptionManager(
+        sdv_comms::SdvComms& sdvComms, std::atomic<int32_t>& publicationIdSeq,
+        std::shared_ptr<NotificationExecutor> notificationExecutor) :
       mSdvComms(sdvComms),
       mPublicationIdSeq(publicationIdSeq),
-      mNotificationExecutor(notificationExecutor) {}
+      mNotificationExecutor(std::move(notificationExecutor)) {}
 
 SubscriptionManager::~SubscriptionManager() {
-    // Disable all callbacks so that no subscription notification lambdas (which capture a
-    // reference to the executor) are fired after the SubscriptionManager is destroyed,
-    // after which the executor may also be destroyed.
+    // Disable all callbacks so that no subscription notification callbacks are fired
+    // after the SubscriptionManager is destroyed, and it's safe for the application
+    // to destroy any userData that might have been referenced by those callbacks.
     //
     // Simply clearing mSubscriptions here might not work because it's not guaranteed to
     // immediately destroy all the SubscriptionEntrys due to shared_ptr management.
@@ -231,12 +231,9 @@ ASDVGateway_StatusCode_t SubscriptionManager::setNotificationCallbackForPublicat
     // be able to distinguish from a callback drop due to publication destruction.
     if (!subEntry->callback) {
         std::weak_ptr<SubscriptionEntry> subEntryWeak(subEntry);
-        auto& executor = mNotificationExecutor;
+        auto executor = mNotificationExecutor;
         auto status = subEntry->subscriber->SetNotificationHandler(
-                // Safe to capture executor by reference because executor is guaranteed to outlive
-                // SubscriptionManager, and we clear all notification handlers before destroying
-                // SubscriptionManager.
-                [&executor, subEntryWeak](std::optional<dt::Subscriber::NotificationType> type) {
+                [executor, subEntryWeak](std::optional<dt::Subscriber::NotificationType> type) {
                     // An exception for a publication always means that it has been destroyed.  The
                     // C-API implementation simply drops the registered callback when it receives an
                     // exception (without firing the callback with an exception event), but dropping
@@ -245,7 +242,7 @@ ASDVGateway_StatusCode_t SubscriptionManager::setNotificationCallbackForPublicat
                             ? ASDVGateway_SubscriptionNotificationType_DataAvailable
                             : ASDVGateway_SubscriptionNotificationType_PublicationDestroyed;
 
-                    executor.enqueue([subEntryWeak, notificationType]() {
+                    executor->enqueue([subEntryWeak, notificationType]() {
                         auto subEntry = subEntryWeak.lock();
                         if (!subEntry) {
                             return;

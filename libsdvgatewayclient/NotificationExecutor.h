@@ -48,12 +48,11 @@ public:
     void enqueue(std::function<void()> task);
 
 private:
-    void run();
+    void run(std::stop_token stoken);
 
     std::mutex mMutex;
-    std::condition_variable mCv;
+    std::condition_variable_any mCv;
     std::queue<std::function<void()>> mTasks;
-    std::atomic<bool> mShouldShutDown = false;
     std::jthread mWorker;
 };
 

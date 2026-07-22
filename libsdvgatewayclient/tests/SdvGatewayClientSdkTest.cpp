@@ -316,23 +316,7 @@ TEST_F(SdvGatewayClientSdkTest, CreateServiceFqinFailsWhenFqinIsInvalid) {
 TEST_F(SdvGatewayClientSdkTest, AllOtherFunctionsReturnUnimplemented) {
     StatusWithErrorMsg status;
 
-    // 1. Service Discovery Functions
-    EXPECT_EQ(ASDVGateway_Client_registerListenerForServiceUnitChangeByName(mClient, nullptr,
-                                                                            nullptr, nullptr,
-                                                                            nullptr, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_unregisterListenerForServiceUnitChangeByName(mClient, nullptr,
-                                                                              &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_registerListenerForServiceUnitChangeByType(mClient, nullptr,
-                                                                            nullptr, nullptr,
-                                                                            nullptr, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_unregisterListenerForServiceUnitChangeByType(mClient, nullptr,
-                                                                              &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-
-    // 3. RPC support
+    // RPC support
     EXPECT_EQ(ASDVGateway_Client_isRpcAvailable(mClient), false);
     EXPECT_EQ(ASDVGateway_Client_isProcessBoundToSdvRpcNetworkInterface(mClient), false);
     EXPECT_EQ(ASDVGateway_Client_bindProcessToSdvRpcNetworkInterface(mClient, &status),

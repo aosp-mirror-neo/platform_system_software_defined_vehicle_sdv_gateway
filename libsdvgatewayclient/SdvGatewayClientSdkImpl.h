@@ -32,7 +32,9 @@
 
 struct ASDVGateway_Client {
 public:
-    ASDVGateway_Client() = default;
+    ASDVGateway_Client() :
+          mNotificationExecutor(
+                  std::make_shared<android::sdv::gateway::client::NotificationExecutor>()) {}
 
     void init(sdv_comms::SdvComms& sdvComms) const;
 
@@ -41,13 +43,15 @@ public:
     sdv_comms::SdvComms* getSdvComms() const { return mSdvComms; }
     android::sdv::gateway::client::PublicationManager* getPubMgr() const { return mPubMgr.get(); }
     android::sdv::gateway::client::SubscriptionManager* getSubMgr() const { return mSubMgr.get(); }
+    std::shared_ptr<android::sdv::gateway::client::NotificationExecutor> getNotificationExecutor()
+            const {
+        return mNotificationExecutor;
+    }
 
 private:
     mutable sdv_comms::SdvComms* mSdvComms = nullptr;
     mutable std::atomic<int32_t> mPublicationIdSeq{0};
-    // NOTE: mNotificationExecutor must precede any components that depend on it in the field order,
-    // so that it is destroyed *after* them.
-    mutable android::sdv::gateway::client::NotificationExecutor mNotificationExecutor;
+    std::shared_ptr<android::sdv::gateway::client::NotificationExecutor> mNotificationExecutor;
     mutable std::unique_ptr<android::sdv::gateway::client::PublicationManager> mPubMgr;
     mutable std::unique_ptr<android::sdv::gateway::client::SubscriptionManager> mSubMgr;
 };

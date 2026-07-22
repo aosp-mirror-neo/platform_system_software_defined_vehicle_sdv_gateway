@@ -1021,6 +1021,13 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_registerListenerForServiceUnitChange
 /**
  * Unregisters a listener for service unit change events by unit type.
  *
+ * It is guaranteed that after this returns that there will be no further callback executions,
+ * and none are currently in progress, with one exception:
+ *
+ * If this unregistration function is called *from within* an execution of the callback -- in
+ * that case this function will succeed and return control to the currently-executing callback,
+ * but no subsequent callback execution will be started.
+ *
  * \param[in] client opaque pointer to a client object.
  * \param[in] listenerHandle handle returned by a previous call to
  * 'ASDVGateway_Client_registerListenerForServiceUnitChangeByType'.
@@ -1064,6 +1071,13 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_registerListenerForServiceUnitChange
 
 /**
  * Unregisters a listener for service unit change events by name.
+ *
+ * It is guaranteed that after this returns that there will be no further callback executions,
+ * and none are currently in progress, with one exception:
+ *
+ * If this unregistration function is called *from within* an execution of the callback -- in
+ * that case this function will succeed and return control to the currently-executing callback,
+ * but no subsequent callback execution will be started.
  *
  * \param[in] client opaque pointer to a client object.
  * \param[in] listenerHandle handle returned by a previous call to
