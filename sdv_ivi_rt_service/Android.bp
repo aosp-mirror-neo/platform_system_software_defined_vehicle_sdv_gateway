@@ -23,7 +23,7 @@ rust_defaults {
     rustlibs: [
         "android.frameworks.automotive.power-V1-rust",
         "google.sdv.identity-V2-rust",
-        "google.sdv.identity.internal-V1-rust",
+        "google.sdv.identity.internal-rust",
         "google.sdv.packagemanagerproxy-V1-rust",
         "google.sdv.privileged.gatewaynetworking-V2-rust",
         "libanyhow",
