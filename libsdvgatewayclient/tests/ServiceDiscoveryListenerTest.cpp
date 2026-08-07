@@ -15,6 +15,7 @@
  */
 
 #include "SdvGatewayClientSdkImpl.h"
+#include "SdvGatewaySdkTestBase.h"
 #include "ServiceUnitDefinition.h"
 #include "StatusWithErrorMsg.h"
 #include "libsdvgatewayclient.h"
@@ -47,38 +48,7 @@ public:
     MOCK_METHOD(void, Stop, (), (override));
 };
 
-class ServiceDiscoveryListenerTest : public ::testing::Test {
-protected:
-    void SetUp() override {
-        OverrideGetSdvCommsFnForTesting([this](const sdv_comms::id::ServiceFqin&) {
-            return ::sdv::SdvResult<std::reference_wrapper<sdv_comms::SdvComms>>(mMockSdvComms);
-        });
-
-        StatusWithErrorMsg status;
-        ASSERT_EQ(ASDVGateway_Client_new(&mClient, &status), ASDVGateway_StatusCode_OK);
-        ASSERT_NE(mClient, nullptr);
-
-        constexpr ASDVGateway_InitCommsParams_t kLocalInitCommsParams = {
-                .packageName = "test.package.name",
-                .serviceBundleName = "TestBundle",
-                .serviceInstanceName = "default",
-        };
-        ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &kLocalInitCommsParams, &status),
-                  ASDVGateway_StatusCode_OK);
-    }
-
-    void TearDown() override {
-        if (mClient != nullptr) {
-            StatusWithErrorMsg status;
-            EXPECT_EQ(ASDVGateway_Client_delete(mClient, &status), ASDVGateway_StatusCode_OK);
-            mClient = nullptr;
-        }
-        OverrideGetSdvCommsFnForTesting(nullptr);
-    }
-
-    ::sdv_comms::MockSdvComms mMockSdvComms;
-    ASDVGateway_Client* mClient = nullptr;
-};
+class ServiceDiscoveryListenerTest : public SdvGatewaySdkInitTestBase {};
 
 TEST_F(ServiceDiscoveryListenerTest, RegisterAndUnregisterByTypeSucceeds) {
     auto mockListener = std::make_unique<NiceMock<MockServiceUnitChangeListener>>();
