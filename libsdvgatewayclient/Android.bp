@@ -148,6 +148,7 @@ cc_test {
         "tests/NotificationExecutorTest.cpp",
         "tests/PublicationManagerTest.cpp",
         "tests/SdvGatewayClientSdkTest.cpp",
+        "tests/SdvGatewaySdkTestBase.cpp",
         "tests/ServiceDiscoveryListenerTest.cpp",
         "tests/ServiceDiscoveryLookupTest.cpp",
         "tests/ServiceUnitDefinitionTest.cpp",

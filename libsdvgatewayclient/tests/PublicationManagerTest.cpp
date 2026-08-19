@@ -16,6 +16,7 @@
 
 #include "PublicationManager.h"
 #include "SdvGatewayClientSdkImpl.h"
+#include "SdvGatewaySdkTestBase.h"
 #include "StatusWithErrorMsg.h"
 
 #include <gmock/gmock.h>
@@ -31,38 +32,8 @@ using ::testing::_;
 using ::testing::NiceMock;
 using ::testing::Return;
 
-class PublicationManagerTest : public ::testing::Test {
+class PublicationManagerTest : public SdvGatewaySdkInitTestBase {
 protected:
-    void SetUp() override {
-        OverrideGetSdvCommsFnForTesting([this](const sdv_comms::id::ServiceFqin&) {
-            return ::sdv::SdvResult<std::reference_wrapper<sdv_comms::SdvComms>>(mMockSdvComms);
-        });
-
-        StatusWithErrorMsg status;
-        ASSERT_EQ(ASDVGateway_Client_new(&mClient, &status), ASDVGateway_StatusCode_OK);
-        ASSERT_NE(mClient, nullptr);
-
-        constexpr ASDVGateway_InitCommsParams_t kLocalInitCommsParams = {
-                .packageName = "test.package.name",
-                .serviceBundleName = "TestBundle",
-                .serviceInstanceName = "default",
-        };
-        ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &kLocalInitCommsParams, &status),
-                  ASDVGateway_StatusCode_OK);
-    }
-
-    void TearDown() override {
-        if (mClient != nullptr) {
-            StatusWithErrorMsg status;
-            EXPECT_EQ(ASDVGateway_Client_delete(mClient, &status), ASDVGateway_StatusCode_OK);
-            mClient = nullptr;
-        }
-        OverrideGetSdvCommsFnForTesting(nullptr);
-    }
-
-    NiceMock<sdv_comms::MockSdvComms> mMockSdvComms;
-    ASDVGateway_Client* mClient{nullptr};
-
     static constexpr int32_t kMessageSizeBytes = 64;
     static constexpr int32_t kMessageCount = 16;
 };

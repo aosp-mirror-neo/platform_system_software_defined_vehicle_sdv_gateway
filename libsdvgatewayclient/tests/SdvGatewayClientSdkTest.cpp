@@ -15,6 +15,7 @@
  */
 
 #include "SdvGatewayClientSdkImpl.h"
+#include "SdvGatewaySdkTestBase.h"
 #include "StatusWithErrorMsg.h"
 #include "libsdvgatewayclient.h"
 
@@ -43,56 +44,39 @@ void OverrideGetSdvCommsFnForTesting(GetSdvCommsFn fn);
 
 namespace test {
 
-constexpr ASDVGateway_InitCommsParams_t kInitCommsParams = {
-        .packageName = "test.package.name",
-        .serviceBundleName = "TestBundle",
-        .serviceInstanceName = "default",
-};
-
 using ::testing::NiceMock;
 using ::testing::Return;
 
-class SdvGatewayClientSdkTest : public ::testing::Test {
+class SdvGatewayClientSdkTest : public SdvGatewaySdkTestBase {
 protected:
     void SetUp() override {
-        OverrideGetSdvCommsFnForTesting([this](const sdv_comms::id::ServiceFqin& fqin) {
-            return mMockGetSdvCommsFn.Call(fqin);
-        });
+        SdvGatewaySdkTestBase::SetUp();
 
         ON_CALL(mMockGetSdvCommsFn, Call(::testing::_))
                 .WillByDefault(Return(::sdv::SdvResult<std::reference_wrapper<sdv_comms::SdvComms>>(
                         mMockSdvComms)));
 
-        StatusWithErrorMsg status;
-        ASSERT_EQ(ASDVGateway_Client_new(&mClient, &status), ASDVGateway_StatusCode_OK);
-        ASSERT_NE(mClient, nullptr);
+        OverrideGetSdvCommsFnForTesting([this](const sdv_comms::id::ServiceFqin& fqin) {
+            return mMockGetSdvCommsFn.Call(fqin);
+        });
     }
 
-    void TearDown() override {
-        if (mClient != nullptr) {
-            StatusWithErrorMsg status;
-            EXPECT_EQ(ASDVGateway_Client_delete(mClient, &status), ASDVGateway_StatusCode_OK);
-            mClient = nullptr;
-        }
-        OverrideGetSdvCommsFnForTesting(nullptr);
-    }
+    void TearDown() override { SdvGatewaySdkTestBase::TearDown(); }
 
-    NiceMock<sdv_comms::MockSdvComms> mMockSdvComms;
     ::testing::MockFunction<::sdv::SdvResult<std::reference_wrapper<sdv_comms::SdvComms>>(
             const sdv_comms::id::ServiceFqin&)>
             mMockGetSdvCommsFn;
-    ASDVGateway_Client* mClient{nullptr};
 };
 
 TEST_F(SdvGatewayClientSdkTest, InitCommsSucceeds) {
     StatusWithErrorMsg status;
-    ASDVGateway_InitCommsParams_t initCommsParams = kInitCommsParams;
+    ASDVGateway_InitCommsParams_t initCommsParams = kSdkInitCommsParams;
 
     EXPECT_CALL(mMockGetSdvCommsFn, Call(::testing::_))
             .WillOnce([this](const sdv_comms::id::ServiceFqin& fqin) {
-                EXPECT_EQ(fqin.sdv_package_name(), kInitCommsParams.packageName);
-                EXPECT_EQ(fqin.service_bundle_name(), kInitCommsParams.serviceBundleName);
-                EXPECT_EQ(fqin.service_instance_name(), kInitCommsParams.serviceInstanceName);
+                EXPECT_EQ(fqin.sdv_package_name(), kSdkInitCommsParams.packageName);
+                EXPECT_EQ(fqin.service_bundle_name(), kSdkInitCommsParams.serviceBundleName);
+                EXPECT_EQ(fqin.service_instance_name(), kSdkInitCommsParams.serviceInstanceName);
                 return ::sdv::SdvResult<std::reference_wrapper<sdv_comms::SdvComms>>(mMockSdvComms);
             });
 
@@ -110,7 +94,7 @@ TEST_F(SdvGatewayClientSdkTest, InitCommsFailsWhenParamsIsNull) {
 
 TEST_F(SdvGatewayClientSdkTest, InitCommsFailsWhenPackageNameTooLong) {
     StatusWithErrorMsg status;
-    ASDVGateway_InitCommsParams_t params = kInitCommsParams;
+    ASDVGateway_InitCommsParams_t params = kSdkInitCommsParams;
     // Fill package name with non-null characters to make it not null-terminated
     memset(params.packageName, 'a', sizeof(params.packageName));
 
@@ -121,7 +105,7 @@ TEST_F(SdvGatewayClientSdkTest, InitCommsFailsWhenPackageNameTooLong) {
 
 TEST_F(SdvGatewayClientSdkTest, InitCommsFailsWhenGetSdvCommsFails) {
     StatusWithErrorMsg status;
-    ASDVGateway_InitCommsParams_t initCommsParams = kInitCommsParams;
+    ASDVGateway_InitCommsParams_t initCommsParams = kSdkInitCommsParams;
 
     // Set factory to return an error
     EXPECT_CALL(mMockGetSdvCommsFn, Call(::testing::_))
@@ -135,7 +119,7 @@ TEST_F(SdvGatewayClientSdkTest, InitCommsFailsWhenGetSdvCommsFails) {
 
 TEST_F(SdvGatewayClientSdkTest, InitCommsFailsWhenAlreadyInitialized) {
     StatusWithErrorMsg status;
-    ASDVGateway_InitCommsParams_t initCommsParams = kInitCommsParams;
+    ASDVGateway_InitCommsParams_t initCommsParams = kSdkInitCommsParams;
 
     ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &initCommsParams, &status),
               ASDVGateway_StatusCode_OK);
@@ -147,14 +131,14 @@ TEST_F(SdvGatewayClientSdkTest, InitCommsFailsWhenAlreadyInitialized) {
 
 TEST_F(SdvGatewayClientSdkTest, GetOwnServiceFqinSucceeds) {
     StatusWithErrorMsg status;
-    ASDVGateway_InitCommsParams_t initCommsParams = kInitCommsParams;
+    ASDVGateway_InitCommsParams_t initCommsParams = kSdkInitCommsParams;
 
     ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &initCommsParams, &status),
               ASDVGateway_StatusCode_OK);
 
-    auto fqin = sdv_comms::id::ServiceFqin::Create("myvm", kInitCommsParams.packageName,
-                                                   kInitCommsParams.serviceBundleName,
-                                                   kInitCommsParams.serviceInstanceName)
+    auto fqin = sdv_comms::id::ServiceFqin::Create("myvm", kSdkInitCommsParams.packageName,
+                                                   kSdkInitCommsParams.serviceBundleName,
+                                                   kSdkInitCommsParams.serviceInstanceName)
                         .value();
     sdv_comms::id::ServicePublicKey pubKey;
     auto identity = sdv_comms::id::ServiceIdentity::Create(12345, fqin, pubKey).value();
@@ -167,14 +151,14 @@ TEST_F(SdvGatewayClientSdkTest, GetOwnServiceFqinSucceeds) {
               ASDVGateway_StatusCode_OK);
 
     EXPECT_STREQ(outFqin.sdvVmName, "myvm");
-    EXPECT_STREQ(outFqin.packageName, kInitCommsParams.packageName);
-    EXPECT_STREQ(outFqin.serviceBundleName, kInitCommsParams.serviceBundleName);
-    EXPECT_STREQ(outFqin.serviceInstanceName, kInitCommsParams.serviceInstanceName);
+    EXPECT_STREQ(outFqin.packageName, kSdkInitCommsParams.packageName);
+    EXPECT_STREQ(outFqin.serviceBundleName, kSdkInitCommsParams.serviceBundleName);
+    EXPECT_STREQ(outFqin.serviceInstanceName, kSdkInitCommsParams.serviceInstanceName);
 }
 
 TEST_F(SdvGatewayClientSdkTest, GetOwnServiceFqinFailsWhenOutServiceFqinIsNull) {
     StatusWithErrorMsg status;
-    ASDVGateway_InitCommsParams_t initCommsParams = kInitCommsParams;
+    ASDVGateway_InitCommsParams_t initCommsParams = kSdkInitCommsParams;
 
     ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &initCommsParams, &status),
               ASDVGateway_StatusCode_OK);
@@ -186,7 +170,7 @@ TEST_F(SdvGatewayClientSdkTest, GetOwnServiceFqinFailsWhenOutServiceFqinIsNull) 
 
 TEST_F(SdvGatewayClientSdkTest, GetOwnServiceFqinFailsWhenGetSelfIdentityFails) {
     StatusWithErrorMsg status;
-    ASDVGateway_InitCommsParams_t initCommsParams = kInitCommsParams;
+    ASDVGateway_InitCommsParams_t initCommsParams = kSdkInitCommsParams;
 
     ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &initCommsParams, &status),
               ASDVGateway_StatusCode_OK);
@@ -203,14 +187,14 @@ TEST_F(SdvGatewayClientSdkTest, GetOwnServiceFqinFailsWhenGetSelfIdentityFails) 
 
 TEST_F(SdvGatewayClientSdkTest, GetOwnServiceFqinAsStringSucceeds) {
     StatusWithErrorMsg status;
-    ASDVGateway_InitCommsParams_t initCommsParams = kInitCommsParams;
+    ASDVGateway_InitCommsParams_t initCommsParams = kSdkInitCommsParams;
 
     ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &initCommsParams, &status),
               ASDVGateway_StatusCode_OK);
 
-    auto fqin = sdv_comms::id::ServiceFqin::Create("myvm", kInitCommsParams.packageName,
-                                                   kInitCommsParams.serviceBundleName,
-                                                   kInitCommsParams.serviceInstanceName)
+    auto fqin = sdv_comms::id::ServiceFqin::Create("myvm", kSdkInitCommsParams.packageName,
+                                                   kSdkInitCommsParams.serviceBundleName,
+                                                   kSdkInitCommsParams.serviceInstanceName)
                         .value();
     sdv_comms::id::ServicePublicKey pubKey;
     auto identity = sdv_comms::id::ServiceIdentity::Create(12345, fqin, pubKey).value();
@@ -228,7 +212,7 @@ TEST_F(SdvGatewayClientSdkTest, GetOwnServiceFqinAsStringSucceeds) {
 
 TEST_F(SdvGatewayClientSdkTest, GetOwnServiceFqinAsStringFailsWhenGetSelfIdentityFails) {
     StatusWithErrorMsg status;
-    ASDVGateway_InitCommsParams_t initCommsParams = kInitCommsParams;
+    ASDVGateway_InitCommsParams_t initCommsParams = kSdkInitCommsParams;
 
     ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &initCommsParams, &status),
               ASDVGateway_StatusCode_OK);
@@ -246,14 +230,14 @@ TEST_F(SdvGatewayClientSdkTest, GetOwnServiceFqinAsStringFailsWhenGetSelfIdentit
 
 TEST_F(SdvGatewayClientSdkTest, GetOwnServiceFqinAsStringFailsWhenBufferTooSmall) {
     StatusWithErrorMsg status;
-    ASDVGateway_InitCommsParams_t initCommsParams = kInitCommsParams;
+    ASDVGateway_InitCommsParams_t initCommsParams = kSdkInitCommsParams;
 
     ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &initCommsParams, &status),
               ASDVGateway_StatusCode_OK);
 
-    auto fqin = sdv_comms::id::ServiceFqin::Create("myvm", kInitCommsParams.packageName,
-                                                   kInitCommsParams.serviceBundleName,
-                                                   kInitCommsParams.serviceInstanceName)
+    auto fqin = sdv_comms::id::ServiceFqin::Create("myvm", kSdkInitCommsParams.packageName,
+                                                   kSdkInitCommsParams.serviceBundleName,
+                                                   kSdkInitCommsParams.serviceInstanceName)
                         .value();
     sdv_comms::id::ServicePublicKey pubKey;
     auto identity = sdv_comms::id::ServiceIdentity::Create(12345, fqin, pubKey).value();
