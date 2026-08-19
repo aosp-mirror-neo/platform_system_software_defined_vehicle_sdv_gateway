@@ -40,6 +40,20 @@ namespace sd = sdv_comms::sd;
 namespace id = sdv_comms::id;
 namespace dt = sdv_comms::dt;
 
+struct SubscriptionManager::SubscriptionEntry {
+    std::unique_ptr<sdv_comms::dt::Subscriber> subscriber;
+    uint32_t messageSizeBytes = 0;
+    ASDVGateway_SubscriptionNotificationData_t notificationData = {};
+    // We use recursive_mutex to avoid self-deadlock if an application tries to modify
+    // a subscription callback from within a callback execution.
+    std::recursive_mutex callbackLock;
+    ASDVGateway_SubscriptionNotificationCallback callback = nullptr;
+    void* callbackUserData = nullptr;
+    uint32_t minIntervalMs = 0;
+    std::atomic<bool> hasPendingDataAvailable = false;
+    std::atomic<bool> hasPendingPubDestroyed = false;
+};
+
 SubscriptionManager::SubscriptionManager(
         sdv_comms::SdvComms& sdvComms, std::atomic<int32_t>& publicationIdSeq,
         std::shared_ptr<NotificationExecutor> notificationExecutor) :
@@ -234,27 +248,56 @@ ASDVGateway_StatusCode_t SubscriptionManager::setNotificationCallbackForPublicat
         auto executor = mNotificationExecutor;
         auto status = subEntry->subscriber->SetNotificationHandler(
                 [executor, subEntryWeak](std::optional<dt::Subscriber::NotificationType> type) {
+                    auto subEntry = subEntryWeak.lock();
+                    if (!subEntry) {
+                        return ::sdv::SdvStatusCode::kOk;
+                    }
+
+                    // Atomically set the event flag and check whether it was already set.
+                    //
                     // An exception for a publication always means that it has been destroyed.  The
                     // C-API implementation simply drops the registered callback when it receives an
                     // exception (without firing the callback with an exception event), but dropping
                     // the callback results in us getting std::nullopt here.
-                    auto notificationType = type.has_value()
-                            ? ASDVGateway_SubscriptionNotificationType_DataAvailable
-                            : ASDVGateway_SubscriptionNotificationType_PublicationDestroyed;
+                    bool hasPendingTask = type.has_value()
+                            ? subEntry->hasPendingDataAvailable.exchange(true)
+                            : subEntry->hasPendingPubDestroyed.exchange(true);
 
-                    executor->enqueue([subEntryWeak, notificationType]() {
+                    // If the flag was already true then we definitely already have an unstarted
+                    // task enqueued in the executor and don't need to enqueue another.
+                    //
+                    // If the flag was false then there might still be a task enqueued for another
+                    // notification type, and the task we'll enqueue here will be redundant since
+                    // the already-enqueued task will process both events.  We can't avoid this by
+                    // checking both flags here as we'd risk dropped tasks due to a race between two
+                    // simultaneous events of different types setting different flags.
+                    //
+                    // But redundant tasks are a resource cost not a functional error, and in any
+                    // case they should be rare since pub destroyed messages are rare.
+                    if (hasPendingTask) {
+                        return ::sdv::SdvStatusCode::kOk;
+                    }
+
+                    executor->enqueue([subEntryWeak]() {
                         auto subEntry = subEntryWeak.lock();
                         if (!subEntry) {
                             return;
                         }
 
-                        std::unique_lock<std::recursive_mutex> callbackGuard(
-                                subEntry->callbackLock);
-                        if (subEntry->callback == nullptr) {
+                        // Check and clear the flags first.  This means we'll get redundant enqueues
+                        // when an event arrives after the flag is cleared but before the callback
+                        // runs.  But if we cleared them after running callbacks we'd risk dropped
+                        // events.
+                        //
+                        // Doing this before any possible early returns also ensures we don't leave
+                        // them in a stuck `true` state and never enqueue another task.
+                        bool sendDataAvailable = subEntry->hasPendingDataAvailable.exchange(false);
+                        bool sendPubDestroyed = subEntry->hasPendingPubDestroyed.exchange(false);
+
+                        // This was a redundant task so there's nothing to do.
+                        if (!sendDataAvailable && !sendPubDestroyed) {
                             return;
                         }
-
-                        subEntry->notificationData.notificationType = notificationType;
 
                         // NOTE: We hold the entry lock while firing the callback; if we didn't,
                         // then we couldn't guarantee that no further notifications would be sent to
@@ -266,7 +309,33 @@ ASDVGateway_StatusCode_t SubscriptionManager::setNotificationCallbackForPublicat
                         // We use std::recursive_mutex for callbackLock so that modifying or
                         // clearing the callback for a subscription within the callback itself does
                         // not self-deadlock.
-                        subEntry->callback(&subEntry->notificationData, subEntry->callbackUserData);
+                        std::unique_lock<std::recursive_mutex> callbackGuard(
+                                subEntry->callbackLock);
+                        if (subEntry->callback == nullptr) {
+                            return;
+                        }
+
+                        // We send data available first since pub destroyed should always be the
+                        // final event for a subscription.
+
+                        if (sendDataAvailable) {
+                            subEntry->notificationData.notificationType =
+                                    ASDVGateway_SubscriptionNotificationType_DataAvailable;
+                            subEntry->callback(&subEntry->notificationData,
+                                               subEntry->callbackUserData);
+                            // Re-check the callback pointer since it could have been cleared from
+                            // within the invocation.
+                            if (subEntry->callback == nullptr) {
+                                return;
+                            }
+                        }
+
+                        if (sendPubDestroyed) {
+                            subEntry->notificationData.notificationType =
+                                    ASDVGateway_SubscriptionNotificationType_PublicationDestroyed;
+                            subEntry->callback(&subEntry->notificationData,
+                                               subEntry->callbackUserData);
+                        }
                     });
                     return ::sdv::SdvStatusCode::kOk;
                 },

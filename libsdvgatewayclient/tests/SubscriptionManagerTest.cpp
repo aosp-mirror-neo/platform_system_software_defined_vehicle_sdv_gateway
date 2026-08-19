@@ -22,6 +22,11 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <future>
+#include <thread>
+#include <vector>
+
 #include <sdv/mock_sdv_comms.hpp>
 #include <sdv/sdv_comms.hpp>
 
@@ -1214,6 +1219,250 @@ TEST_F(SubscriptionManagerTest, PublicationDestroyedNotificationSucceeds) {
 
     EXPECT_CALL(*mockSubscriberPtr, ClearNotificationHandler())
             .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
+
+    EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
+}
+
+TEST_F(SubscriptionManagerTest, NotificationDeduplicationSucceeds) {
+    StatusWithErrorMsg status;
+    auto* mockSubscriberPtr = createAndStubMockSubscriber();
+
+    sdv_comms::dt::Subscriber::NotificationCallback capturedCallback;
+    EXPECT_CALL(*mockSubscriberPtr, SetNotificationHandler(_, Eq(0u)))
+            .WillOnce(DoAll(SaveArg<0>(&capturedCallback),
+                            Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk))));
+
+    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
+            .sdvVmName = "my-vm",
+            .packageName = "test.package.name",
+            .serviceBundleName = "TestBundle",
+            .serviceUnitName = "my-publisher",
+    };
+
+    struct CallbackData {
+        std::mutex mutex;
+        std::condition_variable cv;
+        int callCount = 0;
+        ASDVGateway_SubscriptionNotificationType_t lastNotificationType =
+                ASDVGateway_SubscriptionNotificationType_PublicationDestroyed;
+    } callbackData;
+
+    auto notificationCallback = [](const ASDVGateway_SubscriptionNotificationData_t* notification,
+                                   void* userData) {
+        auto* data = static_cast<CallbackData*>(userData);
+        std::lock_guard<std::mutex> lock(data->mutex);
+        data->callCount++;
+        data->lastNotificationType = notification->notificationType;
+        data->cv.notify_one();
+    };
+
+    ASDVGateway_PublicationMetadata_t outMetadata;
+    EXPECT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
+                                                              notificationCallback, &callbackData,
+                                                              &outMetadata, &status),
+              ASDVGateway_StatusCode_OK);
+
+    ASSERT_TRUE(capturedCallback);
+
+    // Pause the NotificationExecutor by enqueuing a task that waits on a promise.
+    std::promise<void> unblockExecutorPromise;
+    std::shared_future<void> unblockExecutorFuture = unblockExecutorPromise.get_future().share();
+    auto executor = mClient->getNotificationExecutor();
+    executor->enqueue([unblockExecutorFuture]() { unblockExecutorFuture.wait(); });
+
+    // Send multiple DataAvailable notifications while executor is paused.
+    for (int i = 0; i < 5; ++i) {
+        capturedCallback(sdv_comms::dt::Subscriber::NotificationType::DataAvailable);
+    }
+
+    // Enqueue a sentinel task after notifications to ensure all prior tasks have executed.
+    std::promise<void> sentinelPromise;
+    auto sentinelFuture = sentinelPromise.get_future();
+    executor->enqueue([&sentinelPromise]() { sentinelPromise.set_value(); });
+
+    // Unblock executor so it processes the enqueued notification tasks and the sentinel.
+    unblockExecutorPromise.set_value();
+
+    // Wait for the sentinel task to finish execution.
+    sentinelFuture.get();
+
+    {
+        std::lock_guard<std::mutex> lock(callbackData.mutex);
+        EXPECT_EQ(callbackData.callCount, 1);
+        EXPECT_EQ(callbackData.lastNotificationType,
+                  ASDVGateway_SubscriptionNotificationType_DataAvailable);
+    }
+
+    EXPECT_CALL(*mockSubscriberPtr, ClearNotificationHandler())
+            .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
+
+    EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
+}
+
+TEST_F(SubscriptionManagerTest, NotificationDeduplicationMultipleTypesSucceeds) {
+    StatusWithErrorMsg status;
+    auto* mockSubscriberPtr = createAndStubMockSubscriber();
+
+    sdv_comms::dt::Subscriber::NotificationCallback capturedCallback;
+    EXPECT_CALL(*mockSubscriberPtr, SetNotificationHandler(_, Eq(0u)))
+            .WillOnce(DoAll(SaveArg<0>(&capturedCallback),
+                            Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk))));
+
+    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
+            .sdvVmName = "my-vm",
+            .packageName = "test.package.name",
+            .serviceBundleName = "TestBundle",
+            .serviceUnitName = "my-publisher",
+    };
+
+    struct CallbackData {
+        std::mutex mutex;
+        int callCount = 0;
+        std::vector<ASDVGateway_SubscriptionNotificationType_t> receivedTypes;
+    } callbackData;
+
+    auto notificationCallback = [](const ASDVGateway_SubscriptionNotificationData_t* notification,
+                                   void* userData) {
+        auto* data = static_cast<CallbackData*>(userData);
+        std::lock_guard<std::mutex> lock(data->mutex);
+        data->callCount++;
+        data->receivedTypes.push_back(notification->notificationType);
+    };
+
+    ASDVGateway_PublicationMetadata_t outMetadata;
+    EXPECT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
+                                                              notificationCallback, &callbackData,
+                                                              &outMetadata, &status),
+              ASDVGateway_StatusCode_OK);
+
+    ASSERT_TRUE(capturedCallback);
+
+    // Pause the NotificationExecutor by enqueuing a task that waits on a promise.
+    std::promise<void> unblockExecutorPromise;
+    std::shared_future<void> unblockExecutorFuture = unblockExecutorPromise.get_future().share();
+    auto executor = mClient->getNotificationExecutor();
+    executor->enqueue([unblockExecutorFuture]() { unblockExecutorFuture.wait(); });
+
+    // Send interleaved multiple DataAvailable and PublicationDestroyed notifications
+    capturedCallback(sdv_comms::dt::Subscriber::NotificationType::DataAvailable);
+    capturedCallback(sdv_comms::dt::Subscriber::NotificationType::DataAvailable);
+    capturedCallback(std::nullopt);  // PublicationDestroyed
+    capturedCallback(std::nullopt);  // PublicationDestroyed
+    capturedCallback(sdv_comms::dt::Subscriber::NotificationType::DataAvailable);
+
+    // Enqueue a sentinel task after notifications to ensure all prior tasks finish executing.
+    std::promise<void> sentinelPromise;
+    auto sentinelFuture = sentinelPromise.get_future();
+    executor->enqueue([&sentinelPromise]() { sentinelPromise.set_value(); });
+
+    // Unblock executor so it processes the enqueued notification tasks and the sentinel.
+    unblockExecutorPromise.set_value();
+
+    // Wait for the sentinel task to finish execution.
+    sentinelFuture.get();
+
+    {
+        std::lock_guard<std::mutex> lock(callbackData.mutex);
+        EXPECT_EQ(callbackData.callCount, 2);
+        ASSERT_EQ(callbackData.receivedTypes.size(), 2u);
+        EXPECT_EQ(callbackData.receivedTypes[0],
+                  ASDVGateway_SubscriptionNotificationType_DataAvailable);
+        EXPECT_EQ(callbackData.receivedTypes[1],
+                  ASDVGateway_SubscriptionNotificationType_PublicationDestroyed);
+    }
+
+    EXPECT_CALL(*mockSubscriberPtr, ClearNotificationHandler())
+            .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
+
+    EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
+}
+
+TEST_F(SubscriptionManagerTest,
+       ClearCallbackDuringDataAvailableWithPendingPublicationDestroyedSucceeds) {
+    StatusWithErrorMsg status;
+    auto* mockSubscriberPtr = createAndStubMockSubscriber();
+
+    sdv_comms::dt::Subscriber::NotificationCallback capturedCallback;
+    EXPECT_CALL(*mockSubscriberPtr, SetNotificationHandler(_, Eq(0u)))
+            .WillOnce(DoAll(SaveArg<0>(&capturedCallback),
+                            Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk))));
+    EXPECT_CALL(*mockSubscriberPtr, ClearNotificationHandler())
+            .WillOnce(Return(::sdv::SdvStatus(::sdv::SdvStatusCode::kOk)));
+
+    ASDVGateway_SubscribeToPublicationByNameParams_t subscribeParams = {
+            .sdvVmName = "my-vm",
+            .packageName = "test.package.name",
+            .serviceBundleName = "TestBundle",
+            .serviceUnitName = "my-publisher",
+    };
+
+    struct CallbackData {
+        ASDVGateway_Client* client = nullptr;
+        int32_t publicationId = 0;
+        std::mutex mutex;
+        int callCount = 0;
+        std::vector<ASDVGateway_SubscriptionNotificationType_t> receivedTypes;
+        ASDVGateway_StatusCode_t setCallbackResult = ASDVGateway_StatusCode_INTERNAL;
+    } callbackData;
+    callbackData.client = mClient;
+
+    auto notificationCallback = [](const ASDVGateway_SubscriptionNotificationData_t* notification,
+                                   void* userData) {
+        auto* data = static_cast<CallbackData*>(userData);
+        StatusWithErrorMsg innerStatus;
+        if (notification->notificationType ==
+            ASDVGateway_SubscriptionNotificationType_DataAvailable) {
+            data->setCallbackResult =
+                    ASDVGateway_Client_setNotificationCallbackForPublicationId(data->client,
+                                                                               data->publicationId,
+                                                                               nullptr, nullptr,
+                                                                               &innerStatus);
+        }
+
+        std::lock_guard<std::mutex> lock(data->mutex);
+        data->callCount++;
+        data->receivedTypes.push_back(notification->notificationType);
+    };
+
+    ASDVGateway_PublicationMetadata_t outMetadata;
+    EXPECT_EQ(ASDVGateway_Client_subscribeToPublicationByName(mClient, &subscribeParams, nullptr,
+                                                              notificationCallback, &callbackData,
+                                                              &outMetadata, &status),
+              ASDVGateway_StatusCode_OK);
+
+    callbackData.publicationId = outMetadata.publicationId;
+
+    ASSERT_TRUE(capturedCallback);
+
+    // Pause the NotificationExecutor by enqueuing a task that waits on a promise.
+    std::promise<void> unblockExecutorPromise;
+    std::shared_future<void> unblockExecutorFuture = unblockExecutorPromise.get_future().share();
+    auto executor = mClient->getNotificationExecutor();
+    executor->enqueue([unblockExecutorFuture]() { unblockExecutorFuture.wait(); });
+
+    // Send both DataAvailable and PublicationDestroyed notifications while executor is paused.
+    capturedCallback(sdv_comms::dt::Subscriber::NotificationType::DataAvailable);
+    capturedCallback(std::nullopt);  // PublicationDestroyed
+
+    // Enqueue a sentinel task after notifications to ensure all prior tasks finish executing.
+    std::promise<void> sentinelPromise;
+    auto sentinelFuture = sentinelPromise.get_future();
+    executor->enqueue([&sentinelPromise]() { sentinelPromise.set_value(); });
+
+    // Unblock executor so it processes the enqueued notification tasks and the sentinel.
+    unblockExecutorPromise.set_value();
+
+    // Wait for the sentinel task to finish execution.
+    sentinelFuture.get();
+
+    {
+        std::lock_guard<std::mutex> lock(callbackData.mutex);
+        EXPECT_EQ(callbackData.setCallbackResult, ASDVGateway_StatusCode_OK);
+        EXPECT_EQ(callbackData.callCount, 1);
+        ASSERT_EQ(callbackData.receivedTypes.size(), 1u);
+        EXPECT_EQ(callbackData.receivedTypes[0],
+                  ASDVGateway_SubscriptionNotificationType_DataAvailable);
+    }
 
     EXPECT_CALL(*mockSubscriberPtr, Die()).Times(1);
 }
