@@ -235,3 +235,41 @@ ASDVGateway_StatusCode_t GetOwnServiceFqinAsString(const sdv_comms::SdvComms& sd
 }
 
 }  // namespace android::sdv::gateway::client
+
+extern "C" {
+
+bool ASDVGateway_Client_isRpcAvailable(const ASDVGateway_Client* client) {
+    // Duplicate pre-SDK implementation that returns true whenever client is non-null.
+    return client != nullptr;
+}
+
+bool ASDVGateway_Client_isProcessBoundToSdvRpcNetworkInterface(const ASDVGateway_Client* client) {
+    // Duplicate pre-SDK implementation that returns true whenever client is non-null.
+    return client != nullptr;
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_bindProcessToSdvRpcNetworkInterface(
+        const ASDVGateway_Client* client, ASDVGateway_Status_t* outStatus) {
+    // Duplicate pre-SDK implementation that "succeeds" whenever client is non-null.
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+    return ASDVGateway_StatusCode_OK;
+}
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_unbindProcessFromSdvRpcNetworkInterface(
+        const ASDVGateway_Client* client, ASDVGateway_Status_t* outStatus) {
+    // Duplicate pre-SDK implementation that "succeeds" whenever client is non-null.
+    android::sdv::gateway::client::fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return android::sdv::gateway::client::
+                fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                       outStatus);
+    }
+    return ASDVGateway_StatusCode_OK;
+}
+
+}  // extern "C"

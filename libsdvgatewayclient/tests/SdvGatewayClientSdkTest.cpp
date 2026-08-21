@@ -83,6 +83,13 @@ TEST_F(SdvGatewayClientSdkTest, InitCommsSucceeds) {
     EXPECT_EQ(ASDVGateway_Client_initComms(mClient, &initCommsParams, &status),
               ASDVGateway_StatusCode_OK)
             << "Error message: " << status.errorMessage;
+
+    EXPECT_TRUE(ASDVGateway_Client_isRpcAvailable(mClient));
+    EXPECT_TRUE(ASDVGateway_Client_isProcessBoundToSdvRpcNetworkInterface(mClient));
+    EXPECT_EQ(ASDVGateway_Client_bindProcessToSdvRpcNetworkInterface(mClient, &status),
+              ASDVGateway_StatusCode_OK);
+    EXPECT_EQ(ASDVGateway_Client_unbindProcessFromSdvRpcNetworkInterface(mClient, &status),
+              ASDVGateway_StatusCode_OK);
 }
 
 TEST_F(SdvGatewayClientSdkTest, InitCommsFailsWhenParamsIsNull) {
@@ -297,16 +304,31 @@ TEST_F(SdvGatewayClientSdkTest, CreateServiceFqinFailsWhenFqinIsInvalid) {
               ASDVGateway_StatusCode_INVALID_ARGUMENT);
 }
 
+TEST_F(SdvGatewayClientSdkTest, IsRpcAvailableReturnsFalseWhenClientIsNull) {
+    EXPECT_FALSE(ASDVGateway_Client_isRpcAvailable(nullptr));
+}
+
+TEST_F(SdvGatewayClientSdkTest,
+       IsProcessBoundToSdvRpcNetworkInterfaceReturnsFalseWhenClientIsNull) {
+    EXPECT_FALSE(ASDVGateway_Client_isProcessBoundToSdvRpcNetworkInterface(nullptr));
+}
+
+TEST_F(SdvGatewayClientSdkTest, BindProcessToSdvRpcNetworkInterfaceFailsWhenClientIsNull) {
+    StatusWithErrorMsg status;
+    EXPECT_EQ(ASDVGateway_Client_bindProcessToSdvRpcNetworkInterface(nullptr, &status),
+              ASDVGateway_StatusCode_INVALID_ARGUMENT);
+}
+
+TEST_F(SdvGatewayClientSdkTest, UnbindProcessFromSdvRpcNetworkInterfaceFailsWhenClientIsNull) {
+    StatusWithErrorMsg status;
+    EXPECT_EQ(ASDVGateway_Client_unbindProcessFromSdvRpcNetworkInterface(nullptr, &status),
+              ASDVGateway_StatusCode_INVALID_ARGUMENT);
+}
+
 TEST_F(SdvGatewayClientSdkTest, AllOtherFunctionsReturnUnimplemented) {
     StatusWithErrorMsg status;
 
     // RPC support
-    EXPECT_EQ(ASDVGateway_Client_isRpcAvailable(mClient), false);
-    EXPECT_EQ(ASDVGateway_Client_isProcessBoundToSdvRpcNetworkInterface(mClient), false);
-    EXPECT_EQ(ASDVGateway_Client_bindProcessToSdvRpcNetworkInterface(mClient, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_unbindProcessFromSdvRpcNetworkInterface(mClient, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
     EXPECT_EQ(ASDVGateway_Client_verifyRpcClientAuthorization(mClient, nullptr, 0, nullptr, 0,
                                                               nullptr, 0, &status),
               ASDVGateway_StatusCode_UNIMPLEMENTED);

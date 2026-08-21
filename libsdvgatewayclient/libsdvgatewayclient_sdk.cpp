@@ -147,25 +147,6 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_getOwnServiceFqinAsString(
                                      outFqinAsString, outStatus);
 }
 
-bool ASDVGateway_Client_isRpcAvailable(const ASDVGateway_Client* /*client*/) {
-    return false;
-}
-
-bool ASDVGateway_Client_isProcessBoundToSdvRpcNetworkInterface(
-        const ASDVGateway_Client* /*client*/) {
-    return false;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_bindProcessToSdvRpcNetworkInterface(
-        const ASDVGateway_Client* /*client*/, ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-ASDVGateway_StatusCode_t ASDVGateway_Client_unbindProcessFromSdvRpcNetworkInterface(
-        const ASDVGateway_Client* /*client*/, ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
 ASDVGateway_StatusCode_t ASDVGateway_Client_verifyRpcClientAuthorization(
         const ASDVGateway_Client* /*client*/, const char* /*clientSubjectAlternativeName*/,
         uint32_t /*clientSubjectAlternativeNameSize*/, const char* /*clientFqinHeader*/,
