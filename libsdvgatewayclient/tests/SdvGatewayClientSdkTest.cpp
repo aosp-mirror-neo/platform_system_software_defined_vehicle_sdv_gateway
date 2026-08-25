@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
+#include "MockCertificateAuthority.h"
 #include "SdvGatewayClientSdkImpl.h"
 #include "SdvGatewaySdkTestBase.h"
 #include "StatusWithErrorMsg.h"
 #include "libsdvgatewayclient.h"
 
 #include <android-base/expected.h>
+#include <android/binder_manager.h>
 #include <android/binder_process.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>

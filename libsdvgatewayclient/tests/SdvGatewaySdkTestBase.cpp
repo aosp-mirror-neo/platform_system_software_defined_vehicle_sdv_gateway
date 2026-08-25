@@ -23,7 +23,38 @@
 
 namespace android::sdv::gateway::client::test {
 
+namespace {
+
+android::sp<FakeServiceManager> fakeServiceManager() {
+    static android::sp<FakeServiceManager>* instance = []() {
+        auto sm = android::sp<FakeServiceManager>::make();
+        android::setDefaultServiceManager(sm);
+
+        ABinderProcess_setThreadPoolMaxThreadCount(1);
+        ABinderProcess_startThreadPool();
+        return new android::sp<FakeServiceManager>(sm);
+    }();
+    return *instance;
+}
+
+}  // namespace
+
 void SdvGatewaySdkTestBase::SetUp() {
+    fakeServiceManager()->clear();
+
+    mCertificateAuthority =
+            ndk::SharedRefBase::make<::android::sdv::gateway::client::test::CertificateAuthority>();
+    ON_CALL(*mCertificateAuthority, removeAuthoritiesListener(::testing::_))
+            .WillByDefault([](const std::shared_ptr<aidl::google::sdv::ca::IAuthoritiesListener>&) {
+                return ndk::ScopedAStatus::ok();
+            });
+    ON_CALL(*mCertificateAuthority, isEnabled(::testing::_)).WillByDefault([](bool* outIsEnabled) {
+        if (outIsEnabled) *outIsEnabled = false;
+        return ndk::ScopedAStatus::ok();
+    });
+    AServiceManager_addService(mCertificateAuthority->asBinder().get(),
+                               "google.sdv.ca.ICertificateAuthority/default");
+
     auto fqin = sdv_comms::id::ServiceFqin::Create("vm1", kSdkInitCommsParams.packageName,
                                                    kSdkInitCommsParams.serviceBundleName,
                                                    kSdkInitCommsParams.serviceInstanceName)
@@ -51,6 +82,8 @@ void SdvGatewaySdkTestBase::TearDown() {
         mClient = nullptr;
     }
     OverrideGetSdvCommsFnForTesting(nullptr);
+    fakeServiceManager()->clear();
+    mCertificateAuthority.reset();
 }
 
 void SdvGatewaySdkInitTestBase::SetUp() {
@@ -58,7 +91,8 @@ void SdvGatewaySdkInitTestBase::SetUp() {
 
     StatusWithErrorMsg status;
     ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &kSdkInitCommsParams, &status),
-              ASDVGateway_StatusCode_OK);
+              ASDVGateway_StatusCode_OK)
+            << "Init comms failed.  Error: " << status.errorMessage;
 }
 
 }  // namespace android::sdv::gateway::client::test

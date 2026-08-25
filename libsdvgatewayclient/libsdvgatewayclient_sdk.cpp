@@ -17,6 +17,7 @@
 #define LOG_TAG "libsdvgatewayclient_sdk"
 
 #include "Conversion.h"
+#include "NotificationExecutor.h"
 #include "PublicationManager.h"
 #include "SdvGatewayClientSdkImpl.h"
 #include "SubscriptionManager.h"
@@ -28,7 +29,8 @@
 #include <atomic>
 #include <memory>
 
-void ASDVGateway_Client::init(sdv_comms::SdvComms& sdvComms) const {
+ASDVGateway_StatusCode_t ASDVGateway_Client::init(sdv_comms::SdvComms& sdvComms,
+                                                  ASDVGateway_Status_t* outStatus) const {
     mSdvComms = &sdvComms;
     mPubMgr =
             std::make_unique<android::sdv::gateway::client::PublicationManager>(sdvComms,
@@ -36,6 +38,17 @@ void ASDVGateway_Client::init(sdv_comms::SdvComms& sdvComms) const {
     mSubMgr = std::make_unique<
             android::sdv::gateway::client::SubscriptionManager>(sdvComms, mPublicationIdSeq,
                                                                 mNotificationExecutor);
+    auto credentialsManagerResult =
+            android::sdv::gateway::client::RpcCredentialsManager::Create(mNotificationExecutor,
+                                                                         sdvComms);
+    if (!credentialsManagerResult.has_value()) {
+        return android::sdv::gateway::client::fillStatusIfFirstError(credentialsManagerResult
+                                                                             .error(),
+                                                                     outStatus);
+    }
+    mRpcCredentialsManager = std::move(credentialsManagerResult.value());
+
+    return ASDVGateway_StatusCode_OK;
 }
 
 namespace android::sdv::gateway::client {
@@ -79,17 +92,6 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_delete(ASDVGateway_Client* client,
     return ASDVGateway_StatusCode_OK;
 }
 
-ASDVGateway_StatusCode_t ASDVGateway_Client_setClientNotificationCallback(
-        const ASDVGateway_Client* /*client*/, ASDVGateway_ClientNotificationCallback /*callback*/,
-        void* /*userData*/, ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
-void ASDVGateway_Client_deleteRpcCredentials(ASDVGateway_Client* /*client*/,
-                                             ASDVGateway_RpcCredentials_t* /*rpcCredentials*/) {
-    // Intentionally empty.
-}
-
 ASDVGateway_StatusCode_t ASDVGateway_Client_initComms(
         const ASDVGateway_Client* client, const ASDVGateway_InitCommsParams_t* initCommsParams,
         ASDVGateway_Status_t* outStatus) {
@@ -105,11 +107,16 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_initComms(
     }
 
     sdv_comms::SdvComms* sdvComms = nullptr;
-    auto status = InitComms(initCommsParams, &sdvComms, outStatus);
-    if (status == ASDVGateway_StatusCode_OK && sdvComms != nullptr) {
-        client->init(*sdvComms);
+    ASDVGateway_StatusCode_t initStatus = InitComms(initCommsParams, &sdvComms, outStatus);
+    if (initStatus != ASDVGateway_StatusCode_OK) {
+        return initStatus;
     }
-    return status;
+    if (sdvComms == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                      "Comms could not be initialized", outStatus);
+    }
+
+    return client->init(*sdvComms, outStatus);
 }
 
 ASDVGateway_StatusCode_t ASDVGateway_Client_getOwnServiceFqin(

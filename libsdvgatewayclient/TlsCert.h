@@ -18,6 +18,8 @@
 
 #include "libsdvgatewayclient.h"
 
+#include <array>
+#include <cstdint>
 #include <string>
 
 namespace android::sdv::gateway::client {
@@ -30,5 +32,9 @@ struct PrivKeyAndTlsCertRequest {
 ASDVGateway_StatusCode_t generatePrivKeyAndTlsCertRequest(
         const std::string& subjectAlternativeName,
         PrivKeyAndTlsCertRequest* outPrivKeyAndTlsCertRequest, ASDVGateway_Status_t* outStatus);
+
+std::array<uint8_t, 32> sha256(const uint8_t* inputBytes, size_t inputBytesCount);
+
+std::string base32DnsSec(const std::array<uint8_t, 32>& input);
 
 }  // namespace android::sdv::gateway::client

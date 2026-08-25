@@ -18,12 +18,17 @@
 
 #include "NotificationExecutor.h"
 #include "PublicationManager.h"
+#include "RpcCredentialsManager.h"
 #include "SubscriptionManager.h"
 #include "libsdvgatewayclient.h"
+
+#include <android/binder_auto_utils.h>
+#include <android/binder_manager.h>
 
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <string>
 
 #include <sdv/sdv_comms.hpp>
 #include <sdv/status.hpp>
@@ -36,13 +41,17 @@ public:
           mNotificationExecutor(
                   std::make_shared<android::sdv::gateway::client::NotificationExecutor>()) {}
 
-    void init(sdv_comms::SdvComms& sdvComms) const;
+    ASDVGateway_StatusCode_t init(sdv_comms::SdvComms& sdvComms,
+                                  ASDVGateway_Status_t* outStatus = nullptr) const;
 
     bool isInitialized() const { return mSdvComms != nullptr; }
 
     sdv_comms::SdvComms* getSdvComms() const { return mSdvComms; }
     android::sdv::gateway::client::PublicationManager* getPubMgr() const { return mPubMgr.get(); }
     android::sdv::gateway::client::SubscriptionManager* getSubMgr() const { return mSubMgr.get(); }
+    android::sdv::gateway::client::RpcCredentialsManager* getRpcCredentialsManager() const {
+        return mRpcCredentialsManager.get();
+    }
     std::shared_ptr<android::sdv::gateway::client::NotificationExecutor> getNotificationExecutor()
             const {
         return mNotificationExecutor;
@@ -54,9 +63,37 @@ private:
     std::shared_ptr<android::sdv::gateway::client::NotificationExecutor> mNotificationExecutor;
     mutable std::unique_ptr<android::sdv::gateway::client::PublicationManager> mPubMgr;
     mutable std::unique_ptr<android::sdv::gateway::client::SubscriptionManager> mSubMgr;
+    mutable std::unique_ptr<android::sdv::gateway::client::RpcCredentialsManager>
+            mRpcCredentialsManager;
 };
 
 namespace android::sdv::gateway::client {
+
+template <typename ServiceType>
+::sdv::SdvResult<std::shared_ptr<ServiceType>> waitForService(
+        const std::string& instance = "default") {
+    std::string serviceName;
+    if (instance.find('/') != std::string::npos) {
+        serviceName = instance;
+    } else {
+        serviceName = std::string(ServiceType::descriptor) + "/" + instance;
+    }
+    if (!AServiceManager_isDeclared(serviceName.c_str())) {
+        return android::base::unexpected(::sdv::SdvStatus(::sdv::SdvStatusCode::kFailedPrecondition,
+                                                          serviceName + " not declared"));
+    }
+    ndk::SpAIBinder serviceBinder(AServiceManager_waitForService(serviceName.c_str()));
+    if (serviceBinder.get() == nullptr) {
+        return android::base::unexpected(::sdv::SdvStatus(::sdv::SdvStatusCode::kUnavailable,
+                                                          serviceName + " not available"));
+    }
+    auto service = ServiceType::fromBinder(serviceBinder);
+    if (service == nullptr) {
+        return android::base::unexpected(::sdv::SdvStatus(::sdv::SdvStatusCode::kUnavailable,
+                                                          serviceName + " not available"));
+    }
+    return service;
+}
 
 // NOTE: This function will eventually move to the Conversion module; putting it there now
 // would require adding a new dependency to libsdvgatewayclient (on libsdv_status) that we

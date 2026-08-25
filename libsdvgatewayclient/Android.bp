@@ -55,16 +55,19 @@ cc_library {
         "libsdvgatewayclient@cc_defaults",
     ],
     srcs: [
+        "AuthoritiesListenerImpl.cpp",
         "Conversion.cpp",
         "libsdvgatewayclient_sdk.cpp",
         "NotificationExecutor.cpp",
         "PublicationManager.cpp",
+        "RpcCredentialsManager.cpp",
         "SdvGatewayClientSdkImpl.cpp",
         "ServiceDiscoveryCommon.cpp",
         "ServiceDiscoveryListener.cpp",
         "ServiceDiscoveryLookup.cpp",
         "ServiceUnitDefinition.cpp",
         "SubscriptionManager.cpp",
+        "TlsCert.cpp",
     ],
     shared_libs: [
         "libsdv_comms_cpp",
@@ -103,13 +106,19 @@ cc_defaults {
 cc_defaults {
     name: "sdv_ivi_core_services_unit_sdk_test@cc_defaults",
     static_libs: [
+        "libfakeservicemanager",
         "libgmock",
         "libsdvgatewayclient_sdk",
         "sdv_comms_cpp_sdk_mocks",
     ],
     shared_libs: [
+        "libgrpc++",
+        "libbinder",
+        "libutils",
+        "google.sdv.gateway-V3-ndk",
         "libsdv_comms_cpp",
     ],
+    data: [":google.sdv.gateway-V3-ndk"],
 }
 
 cc_test {
@@ -147,6 +156,7 @@ cc_test {
         "tests/ConversionTest.cpp",
         "tests/NotificationExecutorTest.cpp",
         "tests/PublicationManagerTest.cpp",
+        "tests/RpcCredentialsManagerTest.cpp",
         "tests/SdvGatewayClientSdkTest.cpp",
         "tests/SdvGatewaySdkTestBase.cpp",
         "tests/ServiceDiscoveryListenerTest.cpp",
