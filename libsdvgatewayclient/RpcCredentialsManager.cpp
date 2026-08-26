@@ -264,6 +264,11 @@ void RpcCredentialsManager::deleteRpcCredentials(ASDVGateway_RpcCredentials_t* r
     mRpcCredentials.erase(rpcCredentials);
 }
 
+size_t RpcCredentialsManager::getCredentialsCount() const {
+    std::lock_guard guard(mMutex);
+    return mRpcCredentials.size();
+}
+
 void RpcCredentialsManager::onAuthoritiesChanged(
         std::weak_ptr<OnAuthoritiesChangedState> cbStateWeak,
         const std::string& authoritiesListPem) {
@@ -300,6 +305,40 @@ void RpcCredentialsManager::onAuthoritiesChanged(
 }
 
 extern "C" {
+
+ASDVGateway_StatusCode_t ASDVGateway_Client_rpcCredentials(
+        const ASDVGateway_Client* client, ASDVGateway_RpcCredentials_t** outRpcCredentials,
+        ASDVGateway_Status_t* outStatus) {
+    fillStatusWithOk(outStatus);
+    if (client == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT, "client is null",
+                                      outStatus);
+    }
+    if (!client->isInitialized()) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_FAILED_PRECONDITION,
+                                      "Comms is not initialized", outStatus);
+    }
+    if (outRpcCredentials == nullptr) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INVALID_ARGUMENT,
+                                      "outRpcCredentials is null", outStatus);
+    }
+
+    auto selfIdentityResult = client->getSdvComms()->GetSelfIdentity();
+    if (!selfIdentityResult.has_value()) {
+        return fillStatusIfFirstError(ASDVGateway_StatusCode_INTERNAL,
+                                      "Unable to get self identity", outStatus);
+    }
+
+    auto credsResult =
+            client->getRpcCredentialsManager()->createRpcCredentials(selfIdentityResult->fqin());
+    if (!credsResult) {
+        return fillStatusIfFirstError(credsResult.error(), outStatus);
+    }
+
+    *outRpcCredentials = *credsResult;
+
+    return ASDVGateway_StatusCode_OK;
+}
 
 ASDVGateway_StatusCode_t ASDVGateway_Client_setClientNotificationCallback(
         const ASDVGateway_Client* client, ASDVGateway_ClientNotificationCallback callback,

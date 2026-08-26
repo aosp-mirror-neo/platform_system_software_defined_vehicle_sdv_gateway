@@ -192,12 +192,6 @@ ASDVGateway_StatusCode_t ASDVGateway_Client_createServiceFqin(
     return CreateServiceFqin(serviceFqin, serviceFqinSize, outServiceFqin, outStatus);
 }
 
-ASDVGateway_StatusCode_t ASDVGateway_Client_rpcCredentials(
-        const ASDVGateway_Client* /*client*/, ASDVGateway_RpcCredentials_t** /*outRpcCredentials*/,
-        ASDVGateway_Status_t* /*outStatus*/) {
-    return ASDVGateway_StatusCode_UNIMPLEMENTED;
-}
-
 ASDVGateway_StatusCode_t ASDVGateway_Client_registerRpcServer(
         const ASDVGateway_Client* /*client*/,
         const ASDVGateway_RegisterRpcServerParams_t* /*registerRpcServerParams*/,

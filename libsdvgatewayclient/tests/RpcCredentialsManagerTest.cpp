@@ -196,6 +196,8 @@ TEST_F(RpcCredentialsManagerTest, CreateRpcCredentialsSucceedsSecure) {
     ASSERT_TRUE(managerResult.has_value());
     auto manager = std::move(managerResult.value());
 
+    EXPECT_EQ(manager->getCredentialsCount(), 0);
+
     auto fqin =
             sdv_comms::id::ServiceFqin::Create("customvm", "test.package", "TestBundle", "default")
                     .value();
@@ -203,6 +205,7 @@ TEST_F(RpcCredentialsManagerTest, CreateRpcCredentialsSucceedsSecure) {
     ASSERT_TRUE(credsResult.has_value());
     auto* rpcCredentials = credsResult.value();
     ASSERT_NE(rpcCredentials, nullptr);
+    EXPECT_EQ(manager->getCredentialsCount(), 1);
 
     std::string serviceFqinStr = "customvm:test.package.TestBundle/default";
     auto digest =
@@ -215,7 +218,130 @@ TEST_F(RpcCredentialsManagerTest, CreateRpcCredentialsSucceedsSecure) {
     EXPECT_STREQ(rpcCredentials->certChainPem, "cert-chain-pem");
     EXPECT_NE(rpcCredentials->privateKeyPem, nullptr);
 
+    // Passing an unknown credentials pointer should not delete anything
+    ASDVGateway_RpcCredentials_t unknownCredentials{};
+    manager->deleteRpcCredentials(&unknownCredentials);
+    EXPECT_EQ(manager->getCredentialsCount(), 1);
+
+    // Deleting nullptr should not change count
+    manager->deleteRpcCredentials(nullptr);
+    EXPECT_EQ(manager->getCredentialsCount(), 1);
+
     manager->deleteRpcCredentials(rpcCredentials);
+    EXPECT_EQ(manager->getCredentialsCount(), 0);
+}
+
+TEST_F(RpcCredentialsManagerTest, RpcCredentialsShouldSucceedInsecure) {
+    StatusWithErrorMsg status;
+    ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &kSdkInitCommsParams, &status),
+              ASDVGateway_StatusCode_OK)
+            << "Init comms failed: " << status.errorMessage;
+
+    ASDVGateway_RpcCredentials_t* rpcCredentials = nullptr;
+    EXPECT_EQ(ASDVGateway_Client_rpcCredentials(mClient, &rpcCredentials, &status),
+              ASDVGateway_StatusCode_OK)
+            << "Error: " << status.errorMessage;
+    EXPECT_EQ(rpcCredentials, nullptr);
+}
+
+TEST_F(RpcCredentialsManagerTest, RpcCredentialsShouldSucceedSecure) {
+    EXPECT_CALL(*mCertificateAuthority, isEnabled(::testing::_)).WillOnce([](bool* outIsEnabled) {
+        *outIsEnabled = true;
+        return ndk::ScopedAStatus::ok();
+    });
+
+    EXPECT_CALL(*mCertificateAuthority, addAuthoritiesListener(::testing::_))
+            .WillOnce([](const std::shared_ptr<aidl::google::sdv::ca::IAuthoritiesListener>&
+                                 listener) {
+                std::thread([listener]() {
+                    listener->onAuthoritiesChanged("root-certs-pem");
+                }).detach();
+                return ndk::ScopedAStatus::ok();
+            });
+
+    EXPECT_CALL(*mCertificateAuthority, requestCertification(::testing::_, ::testing::_))
+            .WillOnce([](const std::string&, std::string* outCertChain) {
+                *outCertChain = "cert-chain-pem";
+                return ndk::ScopedAStatus::ok();
+            });
+
+    StatusWithErrorMsg status;
+    ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &kSdkInitCommsParams, &status),
+              ASDVGateway_StatusCode_OK)
+            << "Init comms failed: " << status.errorMessage;
+
+    auto* credentialsManager = mClient->getRpcCredentialsManager();
+    ASSERT_NE(credentialsManager, nullptr);
+    EXPECT_EQ(credentialsManager->getCredentialsCount(), 0);
+
+    ASDVGateway_RpcCredentials_t* rpcCredentials = nullptr;
+    EXPECT_EQ(ASDVGateway_Client_rpcCredentials(mClient, &rpcCredentials, &status),
+              ASDVGateway_StatusCode_OK)
+            << "Error: " << status.errorMessage;
+    ASSERT_NE(rpcCredentials, nullptr);
+    EXPECT_EQ(credentialsManager->getCredentialsCount(), 1);
+
+    std::string serviceFqinStr = "vm1:test.package.name.TestBundle/default";
+    auto digest =
+            sha256(reinterpret_cast<const uint8_t*>(serviceFqinStr.data()), serviceFqinStr.size());
+    std::string expectedSan = base32DnsSec(digest);
+
+    EXPECT_STREQ(rpcCredentials->subjectAlternativeName, expectedSan.c_str());
+    EXPECT_STREQ(rpcCredentials->vmName, "vm1");
+    EXPECT_STREQ(rpcCredentials->rootCertsPem, "root-certs-pem");
+    EXPECT_STREQ(rpcCredentials->certChainPem, "cert-chain-pem");
+    EXPECT_NE(rpcCredentials->privateKeyPem, nullptr);
+
+    // Deleting an unknown credentials pointer should not delete anything
+    ASDVGateway_RpcCredentials_t unknownCredentials{};
+    ASDVGateway_Client_deleteRpcCredentials(mClient, &unknownCredentials);
+    EXPECT_EQ(credentialsManager->getCredentialsCount(), 1);
+
+    // Deleting nullptr should not change count
+    ASDVGateway_Client_deleteRpcCredentials(mClient, nullptr);
+    EXPECT_EQ(credentialsManager->getCredentialsCount(), 1);
+
+    ASDVGateway_Client_deleteRpcCredentials(mClient, rpcCredentials);
+    EXPECT_EQ(credentialsManager->getCredentialsCount(), 0);
+}
+
+TEST_F(RpcCredentialsManagerTest, RpcCredentialsShouldFailWhenOutRpcCredentialsIsNull) {
+    StatusWithErrorMsg status;
+    ASSERT_EQ(ASDVGateway_Client_initComms(mClient, &kSdkInitCommsParams, &status),
+              ASDVGateway_StatusCode_OK)
+            << "Init comms failed: " << status.errorMessage;
+
+    EXPECT_EQ(ASDVGateway_Client_rpcCredentials(mClient, nullptr, &status),
+              ASDVGateway_StatusCode_INVALID_ARGUMENT);
+    EXPECT_THAT(status.errorMessage, ::testing::HasSubstr("outRpcCredentials is null"));
+}
+
+TEST_F(RpcCredentialsManagerTest, RpcCredentialsShouldFailWhenClientIsNull) {
+    ASDVGateway_RpcCredentials_t* rpcCredentials = nullptr;
+    StatusWithErrorMsg status;
+    EXPECT_EQ(ASDVGateway_Client_rpcCredentials(nullptr, &rpcCredentials, &status),
+              ASDVGateway_StatusCode_INVALID_ARGUMENT);
+    EXPECT_THAT(status.errorMessage, ::testing::HasSubstr("client is null"));
+}
+
+TEST_F(RpcCredentialsManagerTest, RpcCredentialsShouldFailWhenClientIsUninitialized) {
+    ASDVGateway_RpcCredentials_t* rpcCredentials = nullptr;
+    StatusWithErrorMsg status;
+    EXPECT_EQ(ASDVGateway_Client_rpcCredentials(mClient, &rpcCredentials, &status),
+              ASDVGateway_StatusCode_FAILED_PRECONDITION);
+    EXPECT_THAT(status.errorMessage, ::testing::HasSubstr("Comms is not initialized"));
+}
+
+TEST_F(RpcCredentialsManagerTest, DeleteRpcCredentialsWhenClientIsNullDoesNotCrash) {
+    ASDVGateway_Client_deleteRpcCredentials(nullptr, nullptr);
+    ASDVGateway_RpcCredentials_t unknownCredentials{};
+    ASDVGateway_Client_deleteRpcCredentials(nullptr, &unknownCredentials);
+}
+
+TEST_F(RpcCredentialsManagerTest, DeleteRpcCredentialsWhenClientIsUninitializedDoesNotCrash) {
+    ASDVGateway_Client_deleteRpcCredentials(mClient, nullptr);
+    ASDVGateway_RpcCredentials_t unknownCredentials{};
+    ASDVGateway_Client_deleteRpcCredentials(mClient, &unknownCredentials);
 }
 
 }  // namespace test
