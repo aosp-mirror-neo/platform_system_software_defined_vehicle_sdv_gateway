@@ -57,33 +57,36 @@ namespace android::sdv::gateway::client {
     return unitTypeResult.value();
 }
 
-::sdv::SdvResult<sdv_comms::sd::UnitNameDiscoveryArgs> toSdkUnitNameDiscoveryArgs(
-        const ::ASDVGateway_UnitNameDiscoveryArgs_t* unitName) {
-    if (unitName == nullptr) {
+namespace {
+
+template <typename T>
+::sdv::SdvResult<sdv_comms::sd::UnitNameDiscoveryArgs> toSdkUnitNameDiscoveryArgsImpl(
+        const T* params) {
+    if (params == nullptr) {
         return unexpected(
-                ::sdv::SdvStatus(::sdv::SdvStatusCode::kInvalidArgument, "unitName is null"));
+                ::sdv::SdvStatus(::sdv::SdvStatusCode::kInvalidArgument, "params is null"));
     }
 
     std::string sdvPackageName;
-    if (!charBufferToString(unitName->packageName, sdvPackageName)) {
+    if (!charBufferToString(params->packageName, sdvPackageName)) {
         return unexpected(::sdv::SdvStatus(::sdv::SdvStatusCode::kInvalidArgument,
                                            "packageName too long or not null terminated"));
     }
 
     std::string serviceBundleName;
-    if (!charBufferToString(unitName->serviceBundleName, serviceBundleName)) {
+    if (!charBufferToString(params->serviceBundleName, serviceBundleName)) {
         return unexpected(::sdv::SdvStatus(::sdv::SdvStatusCode::kInvalidArgument,
                                            "serviceBundleName too long or not null terminated"));
     }
 
     std::string serviceUnitName;
-    if (!charBufferToString(unitName->serviceUnitName, serviceUnitName)) {
+    if (!charBufferToString(params->serviceUnitName, serviceUnitName)) {
         return unexpected(::sdv::SdvStatus(::sdv::SdvStatusCode::kInvalidArgument,
                                            "serviceUnitName too long or not null terminated"));
     }
 
     std::string sdvVmName;
-    if (!charBufferToString(unitName->sdvVmName, sdvVmName)) {
+    if (!charBufferToString(params->sdvVmName, sdvVmName)) {
         return unexpected(::sdv::SdvStatus(::sdv::SdvStatusCode::kInvalidArgument,
                                            "sdvVmName too long or not null terminated"));
     }
@@ -96,6 +99,18 @@ namespace android::sdv::gateway::client {
     }
 
     return undaResult.value();
+}
+
+}  // namespace
+
+::sdv::SdvResult<sdv_comms::sd::UnitNameDiscoveryArgs> toSdkUnitNameDiscoveryArgs(
+        const ::ASDVGateway_UnitNameDiscoveryArgs_t* unitName) {
+    return toSdkUnitNameDiscoveryArgsImpl(unitName);
+}
+
+::sdv::SdvResult<sdv_comms::sd::UnitNameDiscoveryArgs> toSdkUnitNameDiscoveryArgs(
+        const ::ASDVGateway_FindRpcServerByNameParams_t* params) {
+    return toSdkUnitNameDiscoveryArgsImpl(params);
 }
 
 }  // namespace android::sdv::gateway::client

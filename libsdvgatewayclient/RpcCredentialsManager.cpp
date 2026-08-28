@@ -28,18 +28,13 @@
 #include <android/binder_manager.h>
 #include <log/log.h>
 
-namespace android::sdv::gateway::client {
-
-using aidl::google::sdv::identity::ServiceFqin;
 using ndk::ScopedAStatus;
-using ndk::SpAIBinder;
+
+namespace android::sdv::gateway::client {
 
 namespace {
 
 struct RpcCredentialsConfig {
-    bool useInsecureRpc = false;
-    std::string subjectAlternativeName;
-    std::string vmName;
     std::string rootCertsPem;
     std::string certChainPem;
     std::string privateKeyPem;
@@ -107,6 +102,8 @@ std::string fqinAsDns(const sdv_comms::id::ServiceFqin& fqin) {
 
 struct RpcCredentialsManager::RpcCredentialsEntry {
     ASDVGateway_RpcCredentials_t pointers;
+    std::string subjectAlternativeName;
+    std::string vmName;
     RpcCredentialsConfig clientConfig;
 };
 
@@ -161,6 +158,13 @@ RpcCredentialsManager::RpcCredentialsManager() {}
                                 "Failed to check if CA is enabled: " + caStatus.getDescription());
     }
 
+    mUseInsecureRpc = !isCaEnabled;
+    if (mUseInsecureRpc) {
+        return ::sdv::SdvStatus(::sdv::SdvStatusCode::kOk);
+    }
+
+    // Initialize config needed for secure RPC.
+
     auto self_identity_result = sdvComms.GetSelfIdentity();
     if (!self_identity_result.has_value()) {
         return ::sdv::SdvStatus(::sdv::SdvStatusCode::kInternal, "Unable to get self identity");
@@ -168,18 +172,10 @@ RpcCredentialsManager::RpcCredentialsManager() {}
     std::string subjectAlternativeName = fqinAsDns(self_identity_result.value().fqin());
 
     RpcCredentialsConfig& credentialsConfig = mOnAuthoritiesChangedState->rpcCredentialsConfig;
-    credentialsConfig.useInsecureRpc = !isCaEnabled;
-    credentialsConfig.subjectAlternativeName = subjectAlternativeName;
-
-    if (!isCaEnabled) {
-        return ::sdv::SdvStatus(::sdv::SdvStatusCode::kOk);
-    }
-
-    // Initialize config needed for secure RPC.
-    auto cryptoStatus = buildAndCertifyPKeyAndCertChain(credentialsConfig.subjectAlternativeName,
-                                                        *mCertificateAuthority,
-                                                        &credentialsConfig.privateKeyPem,
-                                                        &credentialsConfig.certChainPem);
+    auto cryptoStatus =
+            buildAndCertifyPKeyAndCertChain(subjectAlternativeName, *mCertificateAuthority,
+                                            &credentialsConfig.privateKeyPem,
+                                            &credentialsConfig.certChainPem);
     if (!cryptoStatus.isOk()) {
         return cryptoStatus;
     }
@@ -226,8 +222,7 @@ RpcCredentialsManager::~RpcCredentialsManager() {
 }
 
 bool RpcCredentialsManager::isUseInsecureRpc() const {
-    std::lock_guard guard(mOnAuthoritiesChangedState->mutex);
-    return mOnAuthoritiesChangedState->rpcCredentialsConfig.useInsecureRpc;
+    return mUseInsecureRpc;
 }
 
 void RpcCredentialsManager::setClientNotificationCallback(
@@ -237,45 +232,31 @@ void RpcCredentialsManager::setClientNotificationCallback(
     mOnAuthoritiesChangedState->userData = userData;
 }
 
-::sdv::SdvStatus RpcCredentialsManager::createRpcCredentials(
-        std::optional<std::string> subjectAlternativeName, std::optional<std::string> vmName,
-        ASDVGateway_RpcCredentials_t** outRpcCredentialsConfig) {
-    if (outRpcCredentialsConfig == nullptr) {
-        return ::sdv::SdvStatus(::sdv::SdvStatusCode::kInvalidArgument,
-                                "outRpcCredentialsConfig is null");
+::sdv::SdvResult<ASDVGateway_RpcCredentials_t*> RpcCredentialsManager::createRpcCredentials(
+        const sdv_comms::id::ServiceFqin& fqin) {
+    if (mUseInsecureRpc) {
+        return nullptr;
     }
 
     auto credentials = std::make_unique<RpcCredentialsEntry>();
+    credentials->subjectAlternativeName = fqinAsDns(fqin);
+    credentials->vmName = fqin.sdv_vm_name();
     {
         std::unique_lock<std::recursive_mutex> stateGuard(mOnAuthoritiesChangedState->mutex);
         credentials->clientConfig = mOnAuthoritiesChangedState->rpcCredentialsConfig;
     }
 
-    if (credentials->clientConfig.useInsecureRpc) {
-        *outRpcCredentialsConfig = nullptr;
-        return ::sdv::SdvStatus(::sdv::SdvStatusCode::kOk);
-    }
-
-    if (subjectAlternativeName.has_value()) {
-        credentials->clientConfig.subjectAlternativeName = *subjectAlternativeName;
-    }
-    if (vmName.has_value()) {
-        credentials->clientConfig.vmName = *vmName;
-    }
-
-    credentials->pointers.subjectAlternativeName =
-            credentials->clientConfig.subjectAlternativeName.c_str();
-    credentials->pointers.vmName = credentials->clientConfig.vmName.c_str();
+    credentials->pointers.subjectAlternativeName = credentials->subjectAlternativeName.c_str();
+    credentials->pointers.vmName = credentials->vmName.c_str();
     credentials->pointers.rootCertsPem = credentials->clientConfig.rootCertsPem.c_str();
     credentials->pointers.certChainPem = credentials->clientConfig.certChainPem.c_str();
     credentials->pointers.privateKeyPem = credentials->clientConfig.privateKeyPem.c_str();
 
-    *outRpcCredentialsConfig = &credentials->pointers;
-
+    auto* rpcCredentials = &credentials->pointers;
     std::lock_guard guard(mMutex);
-    mRpcCredentials.insert({&credentials->pointers, std::move(credentials)});
+    mRpcCredentials.insert({rpcCredentials, std::move(credentials)});
 
-    return ::sdv::SdvStatus(::sdv::SdvStatusCode::kOk);
+    return rpcCredentials;
 }
 
 void RpcCredentialsManager::deleteRpcCredentials(ASDVGateway_RpcCredentials_t* rpcCredentials) {

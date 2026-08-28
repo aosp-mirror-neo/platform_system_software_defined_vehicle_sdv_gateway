@@ -17,6 +17,7 @@
 #pragma once
 
 #include "MockCertificateAuthority.h"
+#include "MockRpcAgent.h"
 #include "SdvGatewayClientSdkImpl.h"
 #include "StatusWithErrorMsg.h"
 #include "libsdvgatewayclient.h"
@@ -49,6 +50,7 @@ protected:
     ::testing::NiceMock<sdv_comms::MockSdvComms> mMockSdvComms;
     std::shared_ptr<::android::sdv::gateway::client::test::CertificateAuthority>
             mCertificateAuthority;
+    std::shared_ptr<::android::sdv::gateway::test::MockRpcAgent> mRpcAgent;
     ASDVGateway_Client* mClient{nullptr};
 };
 

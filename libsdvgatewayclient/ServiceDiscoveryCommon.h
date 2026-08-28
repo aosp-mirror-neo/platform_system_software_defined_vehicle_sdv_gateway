@@ -28,4 +28,7 @@ namespace android::sdv::gateway::client {
 ::sdv::SdvResult<sdv_comms::sd::UnitNameDiscoveryArgs> toSdkUnitNameDiscoveryArgs(
         const ::ASDVGateway_UnitNameDiscoveryArgs_t* unitName);
 
+::sdv::SdvResult<sdv_comms::sd::UnitNameDiscoveryArgs> toSdkUnitNameDiscoveryArgs(
+        const ::ASDVGateway_FindRpcServerByNameParams_t* params);
+
 }  // namespace android::sdv::gateway::client

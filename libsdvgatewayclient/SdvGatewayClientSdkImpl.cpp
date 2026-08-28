@@ -85,6 +85,21 @@ ASDVGateway_StatusCode_t fillStatusIfFirstError(const ::sdv::SdvStatus& sdvStatu
     return fillStatusIfFirstError(statusCode, sdvStatus.getMessage(), outStatus);
 }
 
+::sdv::SdvStatus toSdvStatus(const ndk::ScopedAStatus& binderStatus) {
+    if (binderStatus.isOk()) {
+        return ::sdv::SdvStatus(::sdv::SdvStatusCode::kOk);
+    }
+    const char* message = binderStatus.getMessage();
+    std::string msgStr =
+            (message != nullptr && *message != '\0') ? message : binderStatus.getDescription();
+    if (binderStatus.getExceptionCode() == EX_SERVICE_SPECIFIC) {
+        return ::sdv::SdvStatus(static_cast<::sdv::SdvStatusCode>(
+                                        binderStatus.getServiceSpecificError()),
+                                msgStr);
+    }
+    return ::sdv::SdvStatus(::sdv::SdvStatusCode::kInternal, msgStr);
+}
+
 namespace {
 
 // Unknown VM name; placeholder to allow us to construct a ServiceFqin to pass to GetSdvComms,
