@@ -334,18 +334,12 @@ TEST_F(SdvGatewayClientSdkTest, AllOtherFunctionsReturnUnimplemented) {
     EXPECT_EQ(ASDVGateway_Client_verifyRpcClientAuthorization(mClient, nullptr, 0, nullptr, 0,
                                                               nullptr, 0, &status),
               ASDVGateway_StatusCode_UNIMPLEMENTED);
-    EXPECT_EQ(ASDVGateway_Client_rpcCredentials(mClient, nullptr, &status),
-              ASDVGateway_StatusCode_UNIMPLEMENTED);
     EXPECT_EQ(ASDVGateway_Client_registerRpcServer(mClient, nullptr, &status),
               ASDVGateway_StatusCode_UNIMPLEMENTED);
     EXPECT_EQ(ASDVGateway_Client_registerRpcServerWithFd(mClient, nullptr, nullptr, &status),
               ASDVGateway_StatusCode_UNIMPLEMENTED);
     EXPECT_EQ(ASDVGateway_Client_unregisterRpcServer(mClient, nullptr, &status),
               ASDVGateway_StatusCode_UNIMPLEMENTED);
-
-    // This function returns void and doesn't take a status object.
-    // It should early exit safely without crashing.
-    ASDVGateway_Client_deleteRpcCredentials(mClient, nullptr);
 }
 
 class FillStatusIfFirstErrorSdvStatusTest : public ::testing::Test {

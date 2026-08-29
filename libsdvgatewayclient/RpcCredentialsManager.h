@@ -93,6 +93,13 @@ public:
      */
     void deleteRpcCredentials(ASDVGateway_RpcCredentials_t* rpcCredentials);
 
+    /**
+     * Returns the count of credentials in the internal map.
+     *
+     * \return Number of credentials entries currently stored.
+     */
+    size_t getCredentialsCount() const;
+
 private:
     struct RpcCredentialsEntry;
     struct OnAuthoritiesChangedState;
@@ -105,7 +112,7 @@ private:
                                      const std::string& authoritiesListPem);
 
     bool mUseInsecureRpc = false;
-    std::mutex mMutex;
+    mutable std::mutex mMutex;
     std::unordered_map<ASDVGateway_RpcCredentials_t*, std::unique_ptr<RpcCredentialsEntry>>
             mRpcCredentials;
 
